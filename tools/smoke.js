@@ -69,12 +69,15 @@ const browser = await launchBrowser(browserName);
 const started = Date.now();
 let failed = 0;
 
+const HAENGT = opts.zeichnen ? 90000 : 45000; // so lange darf eine Prüfung höchstens dauern (ms)
+
 async function visit({ hash, size, shot, check }) {
   const problems = [];
   const warnings = [];
   const { name, ...options } = size;
   const context = await browser.newContext({ serviceWorkers: 'block', ...options });
-  context.setDefaultTimeout(20000);
+  /* Echtes 3D ohne Grafikkarte (--zeichnen): die CPU rechnet jedes Bild, Laden dauert dann viel länger */
+  context.setDefaultTimeout(opts.zeichnen ? 60000 : 20000);
   /* Fremde Server werden gesperrt und gemeldet (Supabase stellt mockSupabase nach). */
   await context.route((u) => !u.href.startsWith(url) && u.hostname !== 'test.supabase.co' && /^https?:/.test(u.protocol), (route) => {
     problems.push(`Zugriff auf fremden Server: ${route.request().url()}`);
@@ -87,14 +90,14 @@ async function visit({ hash, size, shot, check }) {
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`Konsole: ${m.text()}`); });
   page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url().replace(url, '')}`); });
   try {
-    await page.goto(url + hash, { waitUntil: 'load', timeout: 30000 });
+    await page.goto(url + hash, { waitUntil: 'load', timeout: opts.zeichnen ? 60000 : 30000 });
     await page.waitForTimeout(1500);
     /* Eine hängende Prüfung (z. B. ein Bild, das nie lädt) darf den Lauf nicht blockieren */
     if (check) {
       let timer;
       await Promise.race([
         check(page, problems, warnings),
-        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Prüfung hängt (über 45 s)')), 45000); }),
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`Prüfung hängt (über ${HAENGT / 1000} s)`)), HAENGT); }),
       ]).finally(() => clearTimeout(timer));
     }
     if (!opts.zeichnen) await zeichnenAn(page, true);
@@ -213,7 +216,8 @@ for (const size of sizes) {
   }
   for (const g of games) visits.push({ label: `${g.key} (${size.name})`, hash: `#/spiele/${g.key}`, size, shot: g.key, check: checkGame(g, size) });
 }
-const parallel = Number(opts.parallel) || PARALLEL;
+/* mit echtem 3D höchstens 2 Seiten gleichzeitig – sonst teilen sich zu viele Seiten die CPU */
+const parallel = Number(opts.parallel) || (opts.zeichnen ? Math.min(2, PARALLEL) : PARALLEL);
 console.log(`${visits.length} Seiten mit ${browserName}, ${Math.min(parallel, visits.length)} gleichzeitig.`);
 
 await pool(visits, parallel, async (v) => {
