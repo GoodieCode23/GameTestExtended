@@ -82,6 +82,21 @@ und melden Ergebnisse und Spielstand direkt über `GameTest.reportScore(...)` / 
   erst nach dem Deploy einspielen. `tools/check.js` prüft beides; die RPCs in `mockSupabase` nachstellen.
   Derzeit nutzt kein Spiel diesen Weg.
 
+## Gruppen, Freigaben und Rechte
+
+- Datenmodell (n:m): `groups`, `user_groups` (Spieler ↔ Gruppe), `game_groups` (Spiel ↔ Gruppe).
+  Ein Spieler sieht und spielt ein Spiel, wenn es mindestens einer seiner Gruppen zugewiesen ist
+  (`can_play`, Admins: alle). Admins zählen überall als Mitglied aller Gruppen (`my_group_ids()`).
+- **Bestenliste nur über die DB-Funktion `highscore_list(p_game_key?, p_limit?)`** (security definer,
+  Migration `20261129120000_gruppen_rechte.sql`): pro Spiel und Variante eine Liste, jeder Spieler einmal
+  mit bestem Ergebnis, nur Spieler mit einer gemeinsamen Gruppe, der das Spiel zugewiesen ist; Spalte
+  `groups` = genau diese gemeinsamen Gruppen, `is_me` = eigene Zeile. Fremde Gruppen gibt sie nie heraus.
+- Direkt aus den Tabellen liest ein Spieler nur: eigene Gruppen (`groups`), Freigaben eigener Gruppen
+  (`game_groups`), eigene Mitgliedschaften, eigenes Profil, eigene Ergebnisse und Spielstände.
+  Mitspieler nie direkt aus `profiles`/`user_groups`/`game_scores` lesen – dafür `highscore_list` erweitern.
+- Schreiben: Gruppen und alle Zuordnungen nur Admins (RLS mit `is_admin()`); Ergebnisse nur eigene
+  eintragen, nie ändern oder löschen (kein GRANT dafür).
+
 ## Spielstand pro Spieler
 
 - Fortschritt, der bleiben soll (Münzen/Zahnräder, gekaufte Teile, Stufen), gehört in die Tabelle `game_states`

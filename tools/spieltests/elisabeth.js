@@ -116,11 +116,17 @@ export default async function (t) {
   }
 
   const page = await t.newPage(t.PHONE, {
-    highscores: [{ id: 1, game_key: 'elisabeth', variant: '', group_id: 1, rank: 1, username: 'testkind', points: 1, max_points: null, seconds: 300, created_at: '2026-11-21T08:00:00Z' }],
+    highscores: [
+      { game_key: 'elisabeth', variant: '', rank: 1, username: 'ben', groups: ['1a', '3c'], points: 0, max_points: null, seconds: 240, created_at: '2026-11-20T08:00:00Z', is_me: false },
+      { game_key: 'elisabeth', variant: '', rank: 2, username: 'testkind', groups: ['3c'], points: 1, max_points: null, seconds: 300, created_at: '2026-11-21T08:00:00Z', is_me: true },
+    ],
   });
   await page.goto(t.url.replace(/#.*/, '#/highscores'), { waitUntil: 'load' });
   await page.click('main .tabs button:has-text("Elisabeth")');
   await page.waitForSelector('table');
   t.check('Bestenliste zeigt Fehlversuche und Zeit', /Fehlversuche[\s\S]*Zeit/.test(await page.textContent('thead')) && (await page.textContent('tbody')).includes('5:00 min'));
+  t.check('Bestenliste: eine Liste mit den gemeinsamen Gruppen je Spieler', (await page.locator('tbody tr').count()) === 2
+    && (await page.textContent('tbody tr:first-child')).includes('1a, 3c'));
+  t.check('Bestenliste: eigene Zeile hervorgehoben', (await page.locator('tbody tr.me').textContent()).includes('testkind'));
   await t.shot(page, 'bestenliste-handy');
 }
