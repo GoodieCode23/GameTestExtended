@@ -36,7 +36,7 @@ export default async function (t) {
       const anders = await game.evaluate((s) => SPIEL.blasen().find((b) => b.text !== s).text, soll);
       await tippe(anders);
       const text = await game.textContent('#rueckmeldung');
-      t.check(`${size}: falsche Blase → freundlicher Hinweis, neuer Versuch`, /Noch|Fast/.test(text) && (await game.evaluate(() => SPIEL.state().phase)) === 'bauen', text);
+      t.check(`${size}: falsche Blase → freundlicher Hinweis, neuer Versuch`, /^🤔/.test(text.trim()) && (await game.evaluate(() => SPIEL.state().phase)) === 'bauen', text);
     };
 
     /* Handy: zuerst Wort-Blasen anspielen und die laufende Szene fotografieren, dann über die Pause zurück */

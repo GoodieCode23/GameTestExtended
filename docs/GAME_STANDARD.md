@@ -276,6 +276,10 @@ Die Browser-Werkzeuge öffnen mehrere Seiten gleichzeitig (`--parallel`, Standar
 - **Keine festen Pausen** (`waitForTimeout`) für Spielabläufe: auf einen Zustand warten
   (`waitForFunction`, `waitForSelector`) oder den Test-Zugang des Spiels nutzen (`window.SPIEL`, Zeitraffer).
 - Ein Durchspiel-Test soll lokal unter einer Minute bleiben.
+- **Mit echtem 3D** (`--zeichnen`, ausführlicher Test) gelten längere Zeitlimits: `smoke.js` 60 s je Schritt und
+  höchstens 2 Seiten gleichzeitig, `spieltest.js` 90 s. Ohne `--zeichnen` bleiben sie kurz (20 s bzw. Playwright-Standard).
+- **Zufall im Spiel:** Prüfungen nicht an einen bestimmten Hinweistext hängen, wenn das Spiel je nach Aufgabe
+  verschiedene Texte zeigt – auf das Gemeinsame prüfen (z. B. Lernwörter: jeder Hinweis beginnt mit „🤔“).
 
 ### Laufzeiten vorher / nachher
 

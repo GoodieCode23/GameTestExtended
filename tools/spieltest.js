@@ -77,6 +77,8 @@ async function run(key) {
     check,
     async newPage(options, login) {
       const context = await browser.newContext({ serviceWorkers: 'block', ...(options || {}) });
+      /* Echtes 3D ohne Grafikkarte (--zeichnen): die CPU rechnet jedes Bild, Laden dauert dann viel länger */
+      if (opts.zeichnen) context.setDefaultTimeout(90000);
       contexts.push(context);
       if (!opts.zeichnen) await ohne3dZeichnen(context);
       const { scores, states } = await mockSupabase(context, login);
