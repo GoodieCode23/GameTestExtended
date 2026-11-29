@@ -187,6 +187,27 @@ Retina, dt, kein Seiten-Scrollen; Spielregeln und Fragen bleiben gleich) wurde e
 gelten die Regeln als Fehler. Seit November 2026 sind alle 13 Spiele umgestellt (auch die früheren React-Spiele
 Labyrinth und Rohr-Flitzer) und die Liste ist leer. Neue Spiele kommen nie auf die Liste.
 
+### Kit-Struktur (`STRUKTUR_ALT`)
+
+Kit einbinden reicht nicht: Ein Spiel soll aufgebaut sein wie die Vorlage, damit Änderungen am Kit (Design, Fenster,
+Speicher) alle Spiele erreichen. `tools/check.js` prüft dafür:
+
+- Spielcode in `game.js` (ES-Modul), höchstens 30 Zeilen Inline-Skript in `index.html`,
+- Start- und Ende-Fenster im Kit-Design (`gt-card`, `gt-btn` aus `theme.css`),
+- Ergebnis und Spielstand über `kit.storage.saveScore` / `saveProgress`, nicht `GameTest.*`.
+
+Die 11 Spiele, die das noch nicht erfüllen, stehen in `STRUKTUR_ALT` (nur Hinweise `[Kit-Struktur offen]`).
+Die Liste darf nur kürzer werden: Erfüllt ein Spiel die Struktur, verlangt `check.js` das Austragen; neue Spiele
+kommen nie darauf. Beim Umstellen bleiben Inhalt, Fragen und Ablauf gleich; das Aussehen darf nur besser werden
+(Screenshots Handy hoch/quer vorher und nachher vergleichen).
+
+Reihenfolge der Umstellung (größter Nutzen zuerst):
+1. Flugspiele (`europaflug`, `deutschlandflug`, `weltflug`) – eine gemeinsame Flug-Engine in
+   `public/games/shared/flug/`, je Spiel nur Daten und eine kleine `game.js` (Test: `tools/flugtest.js`).
+2. Quiz-Spiele (`deutsch-wortmonster`, `mathe-formen`, `mathe-robi`, `sachunterricht-getreide`,
+   `sachunterricht-getreideernte`, `elisabeth`) – nach gemeinsamen Kit-Bausteinen für Quiz- und Ende-Fenster.
+3. Bewegungsspiele (`ski-flitzer`, `liftschlange`).
+
 ## 12. Test-Strategie
 
 Ziel: Bei jedem Push in unter 2 Minuten wissen, ob etwas kaputt ist – und trotzdem regelmäßig alles gründlich

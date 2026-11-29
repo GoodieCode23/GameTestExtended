@@ -57,10 +57,12 @@ Auto-Pause, Drehen-Hinweis, Eingaben, Ton, Speicher und Design – nichts davon 
 | eigene Ergebnisse („Dein Rekord“) | `await kit.storage.getScores()` |
 | Zurück zur Übersicht | Leiste des Kits, im Start- und Ende-Fenster `<a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>` |
 
-Alle Spiele sind auf das Kit umgestellt (Liste `ALTBESTAND` in `tools/check.js` ist leer, neue Spiele kommen nie
-darauf). Einige ältere Spiele binden das Kit aus einem klassischen Skript ein (`import('../shared/kit/kit.js')`)
-und melden Ergebnisse und Spielstand direkt über `GameTest.reportScore(...)` / `GameTest.saveState(...)`
-(`public/games/shared/game-test.js`) – das ist erlaubt, neue Spiele nehmen `kit.storage`.
+Alle Spiele binden das Kit ein (Liste `ALTBESTAND` in `tools/check.js` ist leer). Die **Kit-Struktur** der Vorlage
+erfüllen aber erst 6 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
+`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 11 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
+Design, `GameTest.reportScore(...)` / `GameTest.saveState(...)`) stehen in `STRUKTUR_ALT` in `tools/check.js` und
+bekommen dafür nur Hinweise. Die Liste darf nur kürzer werden: beim Umstellen austragen (check.js meldet es),
+neue Spiele kommen nie darauf. Reihenfolge der Umstellung: `docs/GAME_STANDARD.md`, Abschnitt 11.
 
 ## Highscores
 

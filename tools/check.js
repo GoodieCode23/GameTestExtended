@@ -32,6 +32,16 @@ const MAX_BYTES = 3 * 1024 * 1024; // Ladegröße je Spiel (3D-Spiele dürfen be
    nie auf diese Liste. */
 const ALTBESTAND = [];
 
+/* Spiele, die das Kit nur für Leiste und Pause benutzen, sonst aber noch alles selbst machen (großes Inline-Skript
+   in index.html, eigenes Design ohne gt-btn, Ergebnis über GameTest.reportScore). Für sie ist die Kit-Struktur
+   (docs/GAME_STANDARD.md, Abschnitt 11) nur ein Hinweis. Die Liste darf nur kürzer werden: ein umgestelltes Spiel
+   austragen (check.js meldet das), neue Spiele kommen nie darauf. */
+const STRUKTUR_ALT = [
+  'deutsch-wortmonster', 'deutschlandflug', 'elisabeth', 'europaflug', 'liftschlange', 'mathe-formen',
+  'mathe-robi', 'sachunterricht-getreide', 'sachunterricht-getreideernte', 'ski-flitzer', 'weltflug',
+];
+const MAX_INLINE_ZEILEN = 30; // mehr Spielcode gehört in game.js (ES-Modul)
+
 /* Breite und Höhe aus einer JPEG-Datei lesen (SOF-Abschnitt). */
 function jpegSize(buf) {
   if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
@@ -176,6 +186,7 @@ function checkHtmlGame(g, dir) {
   }
   checkScripts(dir, html, where);
   checkStandard(g, dir, html, code);
+  checkStruktur(g, html, code);
   return code;
 }
 
@@ -225,6 +236,23 @@ function checkStandard(g, dir, html, code) {
     if (fs.existsSync(full)) bytes += fs.statSync(full).size;
   }
   if (bytes > MAX_BYTES) warn(where, `lädt ${(bytes / 1024 / 1024).toFixed(1)} MB (Ziel unter 3 MB; bei 3D-Spielen in readme.md begründen).`);
+}
+
+/* Kit-Struktur wie die Vorlage: Spielcode in game.js, Design aus theme.css, Ergebnis über kit.storage. */
+function checkStruktur(g, html, code) {
+  const where = `public/games/${g.key}/`;
+  const mangel = [];
+  const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .reduce((n, m) => n + m[1].split('\n').length, 0);
+  if (inline > MAX_INLINE_ZEILEN) mangel.push(`${inline} Zeilen Inline-Skript in index.html (Spielcode in game.js als ES-Modul, höchstens ${MAX_INLINE_ZEILEN} Zeilen inline)`);
+  if (!/\bgt-btn\b/.test(code)) mangel.push('Start- und Ende-Fenster ohne Kit-Design (gt-card, gt-btn aus theme.css)');
+  if (/GameTest\.(reportScore|saveState)\s*\(/.test(code)) mangel.push('Ergebnis/Spielstand über GameTest.* statt kit.storage.saveScore / saveProgress');
+  if (STRUKTUR_ALT.includes(g.key)) {
+    if (mangel.length) warn(where, `[Kit-Struktur offen] ${mangel.join('; ')}.`);
+    else err(where, 'erfüllt jetzt die Kit-Struktur – aus STRUKTUR_ALT in tools/check.js austragen.');
+  } else {
+    mangel.forEach((m) => err(where, `Kit-Struktur: ${m}.`));
+  }
 }
 
 function checkReactGame(g) {
@@ -356,6 +384,8 @@ function main() {
     if (d.isDirectory() && !seen.has(d.name)) err(`src/games/${d.name}/`, 'hat keinen Eintrag in src/games/games.json.');
   }
   Object.keys(db).filter((k) => !seen.has(k)).forEach((k) => warn(`Tabelle games (${db[k].file})`, `Spiel "${k}" steht in der Datenbank, aber nicht in games.json.`));
+
+  STRUKTUR_ALT.filter((k) => !seen.has(k)).forEach((k) => err('tools/check.js', `STRUKTUR_ALT nennt "${k}", das es in games.json nicht gibt – austragen.`));
 
   /* Durchspiel-Tests nur für vorhandene Spiele */
   const testDir = path.join(ROOT, 'tools/spieltests');
