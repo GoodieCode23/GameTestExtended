@@ -88,10 +88,27 @@ export default async function (t) {
       const sammel = await game.evaluate(() => SPIEL.SAMMEL);
       const punkte = Object.values(sammel).map((d) => d.punkte);
       t.check('Sammeldinge mit unterschiedlich vielen Punkten', new Set(punkte).size === punkte.length && punkte.length >= 6, JSON.stringify(punkte));
+      /* Druck genau um das Bild herum messen, in dem eingesammelt wird: Der Druck steigt im Spiel von selbst,
+         über den ganzen Anlauf gemessen (unter Last länger) würde das die Änderung durch das Sammelding verfälschen. */
+      const sammle = (art) => game.evaluate(async (art) => {
+        await new Promise((ok) => { const f = () => (SPIEL.state().sturz === 0 && SPIEL.state().halt === 0 ? ok() : setTimeout(f, 10)); f(); });
+        const o = SPIEL.objekte(art)[0];
+        SPIEL.setDruck(40);
+        SPIEL.setze(o.z - 3, o.x);
+        return new Promise((ok) => {
+          let vorher = SPIEL.state();
+          const f = () => {
+            const jetzt = SPIEL.state();
+            if (jetzt.sammelPunkte !== vorher.sammelPunkte || jetzt.z > o.z + 1) { ok({ vorher, nachher: jetzt }); return; }
+            vorher = jetzt; SPIEL.halteX(o.x); requestAnimationFrame(f);
+          };
+          requestAnimationFrame(f);
+        });
+      }, art);
       for (const [art, d] of Object.entries(sammel)) {
         if (art === 'knoedel') continue;
         const anzahl = await game.evaluate((a) => SPIEL.objekte(a).length, art);
-        r = await ereignis(art, 0);
+        r = await sammle(art);
         const plus = r.nachher.sammelPunkte - r.vorher.sammelPunkte;
         const dd = r.nachher.druck - r.vorher.druck;
         t.check(`${d.name} (${anzahl}×): +${d.punkte} Punkte, Druck ${d.druck >= 0 ? '+' : ''}${d.druck}`,
