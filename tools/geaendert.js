@@ -15,6 +15,7 @@
      public/games/<key>/, src/games/<key>/,
      tools/spieltests/<key>.js                            → dieses Spiel
      Werkzeug, das Durchspiel-Tests einbinden (flugtest)  → die Spiele, deren Test es einbindet
+     public/games/shared/<modul>/ (außer kit, vendor)      → die Spiele, die das Modul einbinden (z. B. flug)
      src/games/games.json                                 → Spiele mit geändertem Eintrag (+ Übersicht)
      alles andere: App (src/), shared/, Vorlage, Werkzeuge, Workflows, package.json … → alle Spiele
    Zusätzlich: Vorlage, Kit oder neues-spiel.js geändert → "vorlage" in durchspielen (tools/vorlage-test.js).
@@ -81,6 +82,13 @@ function testsImporting(file) {
   return testKeys.filter((k) => fs.readFileSync(path.join(ROOT, 'tools/spieltests', `${k}.js`), 'utf8').includes(`'../${name}'`));
 }
 
+/* Gemeinsame Spiel-Module (public/games/shared/<modul>/, außer kit und vendor) → Spiele, die sie einbinden */
+function gamesUsing(modul) {
+  const dir = path.join(ROOT, 'public/games');
+  return fs.readdirSync(dir).filter((k) => k !== 'shared' && fs.statSync(path.join(dir, k)).isDirectory()
+    && fs.readdirSync(path.join(dir, k)).some((f) => /\.(html|m?js)$/.test(f) && fs.readFileSync(path.join(dir, k, f), 'utf8').includes(`shared/${modul}/`)));
+}
+
 function classify(files, base) {
   const games = new Set(loadGames().map((g) => g.key));
   const affected = new Set();
@@ -94,6 +102,9 @@ function classify(files, base) {
       reasons.push(`${f}: Datenbank (check.js)`);
     } else if ((m = /^public\/games\/([^/]+)\//.exec(f)) && m[1] !== 'shared') {
       affected.add(m[1]); browser = true; reasons.push(`${f}: ${m[1]}`);
+    } else if ((m = /^public\/games\/shared\/([^/]+)\//.exec(f)) && !['kit', 'vendor'].includes(m[1])) {
+      const keys = gamesUsing(m[1]);
+      keys.forEach((k) => affected.add(k)); browser = true; reasons.push(`${f}: ${keys.join(', ') || 'von keinem Spiel benutzt'}`);
     } else if ((m = /^src\/games\/([^/]+)\//.exec(f))) {
       affected.add(m[1]); browser = true; reasons.push(`${f}: ${m[1]}`);
     } else if ((m = /^tools\/spieltests\/([^/]+)\.js$/.exec(f))) {

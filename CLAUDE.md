@@ -23,6 +23,7 @@ src/pages/AdminStats.tsx      Admin-Dashboard #/admin/statistik, Zahlen aus der 
 src/games/HtmlGame.tsx        zeigt HTML-Spiele im iframe, nimmt deren Ergebnisse an
 src/games/<key>/index.tsx     React-Spiel – derzeit keins; nur für Spiele mit "serverScored" (Spiellogik in der DB)
 public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg (900×600)
+public/games/shared/flug/     Flug-Engine der Flugspiele (flug.js, karte.js, flug.css) – Spiel liefert nur Daten und Karte
 public/games/shared/kit/      gemeinsame Bausteine: theme.css (Design), kit.js (startKit: Leiste, Pause, Ton,
                               Vollbild, Auto-Pause, Drehen-Hinweis), viewport, loop, input, sound, storage, quality
 public/games/shared/          zoom-schutz.js, game-test.js (Verbindung HTML-Spiel ↔ App)
@@ -34,6 +35,7 @@ tools/                        neues-spiel.js, check.js, smoke.js, spieltest.js, 
                               thumbnail.js, lib.js
 tools/spieltests/<key>.js     Durchspiel-Test pro Spiel
 tools/flugtest.js             gemeinsamer Durchspiel-Test der Flugspiele (europaflug, deutschlandflug, weltflug)
+                              – ein neues Flugspiel: createFlug aus shared/flug/flug.js, Vorbild europaflug/game.js
 tools/vorlage/                Startpunkt für neue Spiele: lauffähiges Mini-Spiel mit dem Kit (index.html, game.js),
                               readme, Migration, Durchspiel-Test – geprüft mit tools/vorlage-test.js
 .github/workflows/pruefen.yml „Spiele prüfen“ bei jedem Push: schnelle Checks, geänderte Spiele durchspielen,
@@ -57,10 +59,12 @@ Auto-Pause, Drehen-Hinweis, Eingaben, Ton, Speicher und Design – nichts davon 
 | eigene Ergebnisse („Dein Rekord“) | `await kit.storage.getScores()` |
 | Zurück zur Übersicht | Leiste des Kits, im Start- und Ende-Fenster `<a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>` |
 
-Alle Spiele sind auf das Kit umgestellt (Liste `ALTBESTAND` in `tools/check.js` ist leer, neue Spiele kommen nie
-darauf). Einige ältere Spiele binden das Kit aus einem klassischen Skript ein (`import('../shared/kit/kit.js')`)
-und melden Ergebnisse und Spielstand direkt über `GameTest.reportScore(...)` / `GameTest.saveState(...)`
-(`public/games/shared/game-test.js`) – das ist erlaubt, neue Spiele nehmen `kit.storage`.
+Alle Spiele binden das Kit ein (Liste `ALTBESTAND` in `tools/check.js` ist leer). Die **Kit-Struktur** der Vorlage
+erfüllen aber erst 9 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
+`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 8 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
+Design, `GameTest.reportScore(...)` / `GameTest.saveState(...)`) stehen in `STRUKTUR_ALT` in `tools/check.js` und
+bekommen dafür nur Hinweise. Die Liste darf nur kürzer werden: beim Umstellen austragen (check.js meldet es),
+neue Spiele kommen nie darauf. Reihenfolge der Umstellung: `docs/GAME_STANDARD.md`, Abschnitt 11.
 
 ## Highscores
 

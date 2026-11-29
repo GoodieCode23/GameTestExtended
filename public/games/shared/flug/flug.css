@@ -1,0 +1,40 @@
+/* Flugspiele (flug.js): Anzeigen und Steuerung über der Szene. Fenster, Knöpfe, Antworten: theme.css des Kits. */
+:root { --mw: 150px; }
+@media (min-width: 500px) { :root { --mw: 180px; } }
+@media (min-width: 900px) { :root { --mw: 240px; } }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; }
+#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hud { position: fixed; z-index: 5; pointer-events: none; }
+.hidden { display: none !important; }
+
+#left { top: var(--gt-top); left: var(--gt-left); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: calc(100vw - var(--gt-bar-space) - 20px); }
+#mission { background: var(--gt-panel); border-radius: var(--gt-radius); padding: 8px 14px 8px 10px; display: flex; align-items: center; gap: 10px; box-shadow: var(--gt-shadow); max-width: 100%; }
+#arrow { width: 46px; height: 46px; flex: none; transition: transform .08s linear; }
+#mission .lbl { font-size: 12px; opacity: .7; line-height: 1; }
+#mission .tgt { font-size: 20px; font-weight: 800; line-height: 1.15; }
+#mission .tgt.long { font-size: 15px; }
+#mission .dst { font-size: 12px; opacity: .7; }
+#score { background: var(--gt-panel); border-radius: 14px; padding: 6px 12px; font-weight: 800; font-size: 15px; box-shadow: 0 3px 10px rgba(0, 0, 0, .18); }
+#bN { pointer-events: auto; min-height: 40px; border-radius: 14px; border: var(--gt-border); background: rgba(255, 255, 255, .85); font-size: 14px; font-weight: 700; padding: 6px 10px; color: var(--gt-ink); cursor: pointer; font-family: inherit; }
+#mini { top: calc(var(--gt-top) + 58px); right: var(--gt-right); border-radius: 12px; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); border: var(--gt-border); background: #3b9fd8; width: auto; height: auto; max-width: var(--mw);
+  /* nie in die Steuerknöpfe unten rechts ragen (Handy quer, hohe Karten wie Deutschland) */
+  max-height: calc(var(--gt-vh) - var(--gt-top) - 58px - 210px - env(safe-area-inset-bottom)); }
+
+/* Steuerknöpfe: links/rechts unten, Schneller darüber */
+.btnrow { position: fixed; z-index: 6; bottom: calc(20px + env(safe-area-inset-bottom)); }
+.ctl { width: 88px; height: 88px; border-radius: 50%; background: var(--gt-glass); border: 4px solid rgba(255, 255, 255, .95); font-size: 42px; color: var(--gt-ink); display: flex; align-items: center; justify-content: center; touch-action: none; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); font-weight: 900; cursor: pointer; }
+.ctl.on { background: var(--gt-active); }
+#bL { left: max(16px, env(safe-area-inset-left)); }
+#bR { right: max(16px, env(safe-area-inset-right)); }
+#bB { right: max(22px, env(safe-area-inset-right)); bottom: calc(122px + env(safe-area-inset-bottom)); width: 70px; height: 70px; font-size: 30px; }
+
+#land { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 7; background: linear-gradient(var(--gt-primary-1), var(--gt-primary-2)); color: #fff; border: 4px solid #fff; border-radius: 999px; font-size: 22px; font-weight: 900; padding: 16px 26px; box-shadow: 0 6px 18px rgba(0, 0, 0, .35); cursor: pointer; animation: flug-pulse 1s infinite; max-width: calc(100vw - 230px); font-family: inherit; }
+@media (max-width: 600px) { #land { bottom: calc(206px + env(safe-area-inset-bottom)); max-width: calc(100vw - 40px); font-size: 19px; padding: 12px 20px; } }
+@keyframes flug-pulse { 50% { transform: translateX(-50%) scale(1.07); } }
+
+/* Fragen: Flaggen als Bilder in zwei Spalten */
+.flags { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gt-option.flagopt { display: flex; align-items: center; justify-content: center; padding: 10px; margin: 0; min-height: 96px; }
+.flagopt img { max-width: 100%; max-height: 72px; border: 1px solid #bbb; border-radius: 4px; pointer-events: none; }
+.stars { font-size: 44px; letter-spacing: 4px; }

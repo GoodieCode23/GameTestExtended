@@ -25,6 +25,7 @@ public/games/<key>/
   readme.md                     Inhalt, Steuerung, Highscore, Besonderheiten
 public/games/shared/
   kit/                          gemeinsame Bausteine (Abschnitt 5) und Design (theme.css)
+  flug/                         Flug-Engine für Flugspiele (flug.js, karte.js, flug.css) – game.js liefert Daten und Karte
   game-test.js, zoom-schutz.js  Verbindung zur App, Zoom-Schutz (in jedem Spiel im <head>)
   vendor/                       Bibliotheken aus der festen Liste (Abschnitt 8)
 tools/vorlage/                  Vorlage für neue Spiele (lauffähiges Mini-Spiel)
@@ -187,6 +188,28 @@ Retina, dt, kein Seiten-Scrollen; Spielregeln und Fragen bleiben gleich) wurde e
 gelten die Regeln als Fehler. Seit November 2026 sind alle 13 Spiele umgestellt (auch die früheren React-Spiele
 Labyrinth und Rohr-Flitzer) und die Liste ist leer. Neue Spiele kommen nie auf die Liste.
 
+### Kit-Struktur (`STRUKTUR_ALT`)
+
+Kit einbinden reicht nicht: Ein Spiel soll aufgebaut sein wie die Vorlage, damit Änderungen am Kit (Design, Fenster,
+Speicher) alle Spiele erreichen. `tools/check.js` prüft dafür:
+
+- Spielcode in `game.js` (ES-Modul), höchstens 30 Zeilen Inline-Skript in `index.html`,
+- Start- und Ende-Fenster im Kit-Design (`gt-card`, `gt-btn` aus `theme.css`),
+- Ergebnis und Spielstand über `kit.storage.saveScore` / `saveProgress`, nicht `GameTest.*`.
+
+Die Spiele, die das noch nicht erfüllen, stehen in `STRUKTUR_ALT` (nur Hinweise `[Kit-Struktur offen]`).
+Die Liste darf nur kürzer werden: Erfüllt ein Spiel die Struktur, verlangt `check.js` das Austragen; neue Spiele
+kommen nie darauf. Beim Umstellen bleiben Inhalt, Fragen und Ablauf gleich; das Aussehen darf nur besser werden
+(Screenshots Handy hoch/quer vorher und nachher vergleichen).
+
+Reihenfolge der Umstellung (größter Nutzen zuerst):
+1. ✓ Flugspiele (`europaflug`, `deutschlandflug`, `weltflug`, November 2026) – gemeinsame Flug-Engine in
+   `public/games/shared/flug/` (`flug.js`, `karte.js`, `flug.css`), je Spiel nur Daten, Texte und Kartenbau in
+   `game.js` (Weltflug zusätzlich `bauwerke.js` als `extras`). Test: `tools/flugtest.js`.
+2. Quiz-Spiele (`deutsch-wortmonster`, `mathe-formen`, `mathe-robi`, `sachunterricht-getreide`,
+   `sachunterricht-getreideernte`, `elisabeth`) – nach gemeinsamen Kit-Bausteinen für Quiz- und Ende-Fenster.
+3. Bewegungsspiele (`ski-flitzer`, `liftschlange`).
+
 ## 12. Test-Strategie
 
 Ziel: Bei jedem Push in unter 2 Minuten wissen, ob etwas kaputt ist – und trotzdem regelmäßig alles gründlich
@@ -215,6 +238,7 @@ abgebrochen wurde), auf `main` mit dem vorigen Stand.
 | `supabase/` | nichts (`check.js` prüft games.json ↔ Migrationen) |
 | `public/games/<key>/`, `src/games/<key>/`, `tools/spieltests/<key>.js` | dieses Spiel |
 | ein Werkzeug, das Durchspiel-Tests einbinden (z. B. `tools/flugtest.js`) | die Spiele mit diesem Test |
+| `public/games/shared/<modul>/` außer `kit/` und `vendor/` (z. B. `shared/flug/`) | die Spiele, die das Modul einbinden |
 | `src/games/games.json` | Spiele mit geändertem Eintrag |
 | alles andere: App (`src/`), `public/games/shared/`, Vorlage, Werkzeuge, Workflows, `package.json` | alle Spiele |
 

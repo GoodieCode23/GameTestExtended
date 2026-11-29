@@ -44,7 +44,7 @@ Hinweise zu den Inhalten:
 
 Technik und Quellen:
 - Grenzen: [Natural Earth](https://www.naturalearthdata.com/) 1:50 Mio. (gemeinfrei), über das npm-Paket
-  `world-atlas@2.0.2`, mit `mapshaper` vereinfacht und direkt in `index.html` eingebettet.
+  `world-atlas@2.0.2`, mit `mapshaper` vereinfacht und direkt in `game.js` eingebettet.
   Die Karte wird als Flächen (Dreiecke) gezeichnet und dreimal nebeneinander gelegt.
 - Flaggen: `flag-icons@7.6.0` (MIT-Lizenz), lokal in `public/games/shared/vendor/flag-icons-7.6.0/` – nur die 193 benötigten.
 - Three.js wird aus `public/games/shared/vendor/` geladen, das Spiel braucht keine fremden Server.
@@ -65,8 +65,10 @@ Zu den Bauwerken:
 
 Übernommen aus dem Repository 3c-Lernspiele (Ordner `games/weltflug/`). Läuft in der App im iframe (`src/games/HtmlGame.tsx`).
 Angepasst: Zoom-Schutz und `game-test.js` aus `../shared/`, Three.js und die Flaggen (flag-icons) aus `../shared/vendor/`, die Links „🏠 Alle Spiele“ führen zur App-Übersicht (`../../#/`, `target="_top"`).
-Zusätzlich meldet das Spiel nach jedem neu besuchten Ziel (und jedem neuen Bauwerk) den Punktestand mit `GameTest.reportScore` an die Bestenliste.
+Zusätzlich meldet das Spiel nach jedem neu besuchten Ziel (und jedem neuen Bauwerk) den Punktestand mit `kit.storage.saveScore` an die Bestenliste.
 Highscore: Punkte (mehr ist besser) – es zählt der beste gemeldete Punktestand. Für den Durchspiel-Test bietet das Spiel mit `?test` den Zugang `window.FLUGTEST` (`tools/flugtest.js`).
-Hinweis: Der Spielstand liegt im Browser (`localStorage`), nicht beim Login. Spielen zwei Kinder auf demselben Gerät, teilen sie sich den Spielstand.
+Der Spielstand (besuchte Ziele, Punkte, Bauwerke) wird pro Spieler gespeichert (`saveKey` `weltflug_v1`, `kit.storage.saveProgress`).
+
+Aufbau: Das Spiel nutzt die gemeinsame Flug-Engine `public/games/shared/flug/` (`flug.js`: Flugzeug, Steuerung, Stecknadeln, Fragen, Start- und Gewinn-Fenster, Minikarte, Spielstand; `karte.js`: Kartenbausteine; `flug.css`). In `game.js` stehen nur die Daten, die Texte und der Bau der Karte – die Bauwerke liegen in `bauwerke.js`. Durchspiel-Test: `tools/flugtest.js` (gemeinsam für alle Flugspiele).
 
 Durchspiel-Test: `node tools/spieltest.js weltflug`
