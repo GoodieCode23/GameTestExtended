@@ -76,7 +76,7 @@ async function run(key) {
     PHONE_QUER: { viewport: { width: 844, height: 390 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
     check,
     async newPage(options, login) {
-      const context = await browser.newContext(options || {});
+      const context = await browser.newContext({ serviceWorkers: 'block', ...(options || {}) });
       contexts.push(context);
       if (!opts.zeichnen) await ohne3dZeichnen(context);
       const { scores, states } = await mockSupabase(context, login);

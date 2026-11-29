@@ -108,7 +108,7 @@ h2.section { margin-top: 32px; }
 }
 .chip.on { background: var(--accent); color: #fff; border: 1px solid var(--accent); }
 .form-groups { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
-.game-tile-img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+.game-tile-img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
 .game-tile-body .game-tile-age + .game-tile-age { margin-left: 6px; }
 
 /* Eigenständige HTML-Spiele (src/games/HtmlGame.tsx): bildschirmfüllend über der App */

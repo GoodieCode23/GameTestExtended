@@ -17,11 +17,12 @@ funktionieren sie auch – dann speichern sie nur im Gerät.
 ```
 src/games/games.json            Liste aller Spiele (Manifest) – Übersicht, Routen, Highscores, Werkzeuge
 public/manifest.webmanifest     Home-Bildschirm-App (PWA), Icons in public/icons/
+public/sw.js                    Service Worker: schneller Start, Spiele ohne Netz (siehe Abschnitt 9)
 public/games/<key>/
   index.html                    Gerüst: Szene, Anzeigen, Fenster (Start, Ende, …)
   game.js                       Spiellogik (ES-Modul)
   assets/                       Bilder (WebP/JPEG/SVG), Töne (MP3)
-  thumbnail.jpg                 Vorschaubild 900×600 (node tools/thumbnail.js)
+  thumbnail.jpg, thumbnail.webp Vorschaubild 900×600 (node tools/thumbnail.js erzeugt beide; die Übersicht lädt WebP)
   readme.md                     Inhalt, Steuerung, Highscore, Besonderheiten
 public/games/shared/
   kit/                          gemeinsame Bausteine (Abschnitt 5) und Design (theme.css)
@@ -159,8 +160,14 @@ Ziel: flüssige 60 Bilder/s auf einem mittleren iPhone/iPad, ohne dass das Gerä
 - **Nichts zeichnen, was niemand sieht:** in der Pause und im Hintergrund kein `requestAnimationFrame` (`loop.pause()`),
   im Menü und hinter Fenstern höchstens 15–20 Bilder/s (`loop.setMaxFps()`). `npm run leistung` zeigt, ob ein Spiel
   im Menü dauernd zeichnet.
-- **Assets erst laden, wenn das Spiel startet**, nicht auf der Übersicht (die lädt nur Vorschaubilder, und die erst
-  beim Scrollen).
+- **Assets erst laden, wenn das Spiel startet**, nicht auf der Übersicht (die lädt nur Vorschaubilder als WebP,
+  und die erst beim Scrollen).
+- **Service Worker** (`public/sw.js`): Online kommen Seiten, Spiele, Kit und Flug-Engine immer frisch aus dem Netz
+  (nach 4 s ohne Antwort aus dem Speicher). Bibliotheken (`shared/vendor/`) und App-Dateien (`assets/`, mit Hash)
+  kommen aus dem Speicher, Vorschaubilder sofort aus dem Speicher und werden im Hintergrund erneuert. Ein einmal
+  gespieltes Spiel startet auch ohne Netz; Punkte und Spielstand werden dann nicht gespeichert (Hinweis im Spiel).
+  Darum: Bibliotheken nie im selben Ordner austauschen, sondern mit neuer Version im Ordnernamen ablegen.
+  `tools/smoke.js` prüft den Start ohne Netz (Übersicht und ein Spiel).
 - **3D:** Pixeldichte höchstens 2, Texturen klein und komprimiert, gleiche Objekte zusammenfassen
   (`InstancedMesh`, gemeinsame Materialien – wenige Zeichenaufrufe), `createQuality({ renderer })` senkt die
   Detailstufe automatisch auf schwachen Geräten.
@@ -176,7 +183,7 @@ Ein Spiel (neu oder umgebaut) ist fertig, wenn:
 - [ ] Desktop (Chrome/Safari/Edge) und Android (Chrome) geprüft (✓ smoke.js: Computer, Tablet, Handy hoch und quer)
 - [ ] Pause, Ton, Vollbild und „🏠 Alle Spiele“ funktionieren, Auto-Pause im Hintergrund (Kit, ✓ Durchspiel-Test)
 - [ ] Highscore wird gespeichert (✓ `page.scores` im Durchspiel-Test)
-- [ ] Vorschaubild vorhanden und angesehen (✓ 900×600)
+- [ ] Vorschaubild vorhanden und angesehen (✓ 900×600, JPEG und WebP)
 - [ ] Screenshots der **laufenden** Szene auf Handy hoch und quer angesehen und mit „Flug über die Welt“ verglichen
 - [ ] `npm run test:schnell` grün, vor dem Pull Request `npm test`; auf GitHub „Schnelle Checks“ grün
 

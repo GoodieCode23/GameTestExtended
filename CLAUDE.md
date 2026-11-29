@@ -22,13 +22,16 @@ src/games/plays.ts            useGamePlay – meldet Spielstart + Spielzeit (Tab
 src/pages/AdminStats.tsx      Admin-Dashboard #/admin/statistik, Zahlen aus der DB-Funktion admin_stats
 src/games/HtmlGame.tsx        zeigt HTML-Spiele im iframe, nimmt deren Ergebnisse an
 src/games/<key>/index.tsx     React-Spiel – derzeit keins; nur für Spiele mit "serverScored" (Spiellogik in der DB)
-public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg (900×600)
+public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg + thumbnail.webp (900×600)
 public/games/shared/flug/     Flug-Engine der Flugspiele (flug.js, karte.js, flug.css) – Spiel liefert nur Daten und Karte
 public/games/shared/kit/      gemeinsame Bausteine: theme.css (Design), kit.js (startKit: Leiste, Pause, Ton,
                               Vollbild, Auto-Pause, Drehen-Hinweis), viewport, loop, input, sound, storage, quality
 public/games/shared/          zoom-schutz.js, game-test.js (Verbindung HTML-Spiel ↔ App)
 public/games/shared/vendor/   Bibliotheken aus der festen Liste (Three.js r128, flag-icons 7.6.0, mit Lizenz)
 public/manifest.webmanifest   Home-Bildschirm-App (PWA), Icons in public/icons/ (node tools/icons.js)
+public/sw.js                  Service Worker (registriert in src/main.tsx, nur im Build): online immer neueste Fassung,
+                              ohne Netz aus dem Speicher; vendor/ und assets/ aus dem Speicher – neue Fassung: VERSION erhöhen
+src/lib/offline.ts            letztes Profil und Freigaben pro Spieler merken, damit die App ohne Netz startet
 supabase/migrations/          Datenbank; jedes Spiel braucht eine Zeile in der Tabelle games
                               Kategorien der Übersicht (Schulfächer): Tabellen categories, game_categories (pflegt der Admin)
 tools/                        neues-spiel.js, check.js, smoke.js, spieltest.js, geaendert.js, schnell.js, leistung.js,
@@ -140,7 +143,7 @@ Details: `docs/GAME_STANDARD.md`, Abschnitte 2 (Darstellung) und 6 (Design).
 | --- | --- |
 | `node tools/neues-spiel.js <key> "<Titel>" [--zielgruppe kinder\|erwachsene] [--ausrichtung beide\|quer\|hoch] [--status live\|beta\|entwurf] [--ohne-highscore] [--alter "…"] [--gruppe "…"] [--emoji "…"] [--kategorie "…"]` | Spiel aus der Vorlage anlegen: index.html, game.js, readme, games.json, Migration, Durchspiel-Test. Überschreibt nichts. |
 | `node tools/vorlage-test.js` | legt in einer Kopie ein Spiel aus der Vorlage an und prüft es komplett (nach Änderungen an Vorlage/Kit) |
-| `node tools/thumbnail.js <key> [--klick "<css>"] [--tippen "<css>" "<text>"] [--verstecken "<css>"] [--warten <ms>]` | `thumbnail.jpg` 900×600 als Screenshot |
+| `node tools/thumbnail.js <key> [--klick "<css>"] [--tippen "<css>" "<text>"] [--verstecken "<css>"] [--warten <ms>]` | `thumbnail.jpg` 900×600 als Screenshot, dazu `thumbnail.webp` (lädt die Übersicht); `--nur-webp [key …]` wandelt vorhandene JPEGs um |
 | `node tools/check.js` | Regeln prüfen ohne Browser – muss ohne Fehler durchlaufen |
 | `node tools/smoke.js [key …] [--groesse handy,…] [--browser webkit]` | Übersicht, Highscores und Spiele im Browser öffnen (Computer, Tablet, Handy hoch und quer – mit hoher Pixeldichte wie iPad/iPhone; mit WebKit iPhone/iPad), Größe der Spielfläche prüfen, Screenshots in `test-ergebnisse/` |
 | `node tools/spieltest.js [key …] [--zeichnen]` | Spiele mit Testdatei in `tools/spieltests/` automatisch durchspielen (mehrere gleichzeitig) |
@@ -149,6 +152,8 @@ Details: `docs/GAME_STANDARD.md`, Abschnitte 2 (Darstellung) und 6 (Design).
 | `npm run leistung` | Ladegröße, Zeichnen im Menü, 3D-Detailstufe je Spiel |
 | `npm test` | alles zusammen (tsc, check, smoke, spieltest) – vor dem Pull Request |
 
+Der Service Worker ist in allen Test-Kontexten gesperrt (`serviceWorkers: 'block'`), damit `mockSupabase` jede
+Anfrage sieht; nur die Offline-Prüfung in `tools/smoke.js` (Lauf mit Übersicht) lässt ihn zu.
 Die Browser-Werkzeuge bauen die App mit Test-Zugangsdaten (`.test-build/`) und stellen Supabase nach
 (`mockSupabase` in `tools/lib.js`): eingeloggt als „testkind“, alle Spiele freigegeben, gespeicherte
 Ergebnisse landen in `page.scores`. Es wird nie die echte Datenbank benutzt.

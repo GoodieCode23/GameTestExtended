@@ -42,6 +42,16 @@ const STRUKTUR_ALT = [
 ];
 const MAX_INLINE_ZEILEN = 30; // mehr Spielcode gehört in game.js (ES-Modul)
 
+/* Breite und Höhe aus einer WebP-Datei lesen (VP8, VP8L oder VP8X). */
+function webpSize(buf) {
+  if (buf.length < 30 || buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8 ') return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+  if (chunk === 'VP8L') { const b = buf.readUInt32LE(21); return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 }; }
+  if (chunk === 'VP8X') return { width: buf.readUIntLE(24, 3) + 1, height: buf.readUIntLE(27, 3) + 1 };
+  return null;
+}
+
 /* Breite und Höhe aus einer JPEG-Datei lesen (SOF-Abschnitt). */
 function jpegSize(buf) {
   if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
@@ -335,6 +345,15 @@ function main() {
       else if (size.width !== 900 || size.height !== 600) err(base + 'thumbnail.jpg', `ist ${size.width}×${size.height} statt 900×600.`);
       if (buf.length > 250 * 1024) warn(base + 'thumbnail.jpg', `ist ${Math.round(buf.length / 1024)} KB groß – unter 250 KB lädt die Übersicht schneller.`);
     }
+    /* WebP-Fassung: lädt die Übersicht (JPEG ist der Ersatz für alte Browser) */
+    if (!files.includes('thumbnail.webp')) err(base, `thumbnail.webp fehlt – node tools/thumbnail.js --nur-webp ${g.key}`);
+    else {
+      const wbuf = fs.readFileSync(path.join(dir, 'thumbnail.webp'));
+      const wsize = webpSize(wbuf);
+      if (!wsize) err(base + 'thumbnail.webp', 'ist keine WebP-Datei.');
+      else if (wsize.width !== 900 || wsize.height !== 600) err(base + 'thumbnail.webp', `ist ${wsize.width}×${wsize.height} statt 900×600.`);
+      if (files.includes('thumbnail.jpg') && wbuf.length > fs.statSync(thumb).size) warn(base + 'thumbnail.webp', `ist größer als thumbnail.jpg – neu erzeugen: node tools/thumbnail.js --nur-webp ${g.key}`);
+    }
 
     const readme = files.find((f) => f.toLowerCase() === 'readme.md');
     if (!readme) err(base, 'readme.md fehlt (Inhalt, Steuerung, Highscore, Besonderheiten).');
@@ -384,6 +403,10 @@ function main() {
       }
     }
   }
+  /* Service Worker: schneller Start und Spielen ohne Netz (public/sw.js, registriert in src/main.tsx) */
+  if (!fs.existsSync(path.join(ROOT, 'public/sw.js'))) err('public/sw.js', 'fehlt (Service Worker der App).');
+  else checkSyntax('public/sw.js', fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf8'));
+  if (!/serviceWorker\.register\(\s*["']sw\.js["']/.test(fs.readFileSync(path.join(ROOT, 'src/main.tsx'), 'utf8'))) err('src/main.tsx', 'registriert den Service Worker nicht: navigator.serviceWorker.register("sw.js").');
   const indexHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   for (const [re, text] of [[/rel=["']manifest["']/, '<link rel="manifest">'], [/apple-mobile-web-app-capable/, 'apple-mobile-web-app-capable'], [/rel=["']apple-touch-icon["']/, 'apple-touch-icon'], [/viewport-fit=cover/, 'viewport-fit=cover']]) {
     if (!re.test(indexHtml)) err('index.html', `${text} fehlt (Home-Bildschirm-App auf iPhone/iPad).`);
