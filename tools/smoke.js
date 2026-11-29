@@ -3,7 +3,8 @@
    wie bei iPad und iPhone) mit nachgestelltem Login und meldet:
    JavaScript-Fehler, fehlende Dateien, Zugriffe auf fremde Server, Kacheln und Bilder der
    Übersicht, Seite breiter als der Bildschirm, fehlender Link „🏠 Alle Spiele“ im Spiel,
-   Spielfläche (<canvas>) größer als der Bildschirm, Spielfläche auf Tablet/Handy (hoch und quer) zu klein.
+   Spielfläche (<canvas>) größer als der Bildschirm, Spielfläche auf Tablet/Handy (hoch und quer) zu klein,
+   App und ein Spiel ohne Netz (Service Worker, nur beim Lauf mit Übersicht).
    Screenshots landen in test-ergebnisse/ zum Ansehen.
 
    Aufruf:  node tools/smoke.js                       Übersicht, Highscores und alle Spiele
@@ -72,7 +73,7 @@ async function visit({ hash, size, shot, check }) {
   const problems = [];
   const warnings = [];
   const { name, ...options } = size;
-  const context = await browser.newContext(options);
+  const context = await browser.newContext({ serviceWorkers: 'block', ...options });
   context.setDefaultTimeout(20000);
   /* Fremde Server werden gesperrt und gemeldet (Supabase stellt mockSupabase nach). */
   await context.route((u) => !u.href.startsWith(url) && u.hostname !== 'test.supabase.co' && /^https?:/.test(u.protocol), (route) => {
@@ -142,6 +143,9 @@ async function checkOverview(page, problems) {
   await page.evaluate(() => Promise.all([...document.images].map((i) => { i.loading = 'eager'; return i.decode().catch(() => {}); })));
   const broken = await page.evaluate(() => [...document.images].filter((i) => !i.naturalWidth).map((i) => i.getAttribute('src')));
   broken.forEach((src) => problems.push(`Vorschaubild lädt nicht: ${src}`));
+  /* Die Übersicht lädt die WebP-Fassung (thumbnail.webp), JPEG nur als Ersatz */
+  const notWebp = await page.evaluate(() => [...document.querySelectorAll('.game-tile-img')].filter((i) => i.currentSrc && !/\.webp$/.test(i.currentSrc)).map((i) => i.currentSrc));
+  if (notWebp.length) problems.push(`Vorschaubilder nicht als WebP geladen: ${notWebp.slice(0, 3).join(', ')}`);
   await noOverflow(page, problems);
 }
 
@@ -217,6 +221,48 @@ await pool(visits, parallel, async (v) => {
   console.log([`${problems.length ? '✗' : '✓'} ${v.label}`, ...problems.map((p) => `    ${p}`), ...warnings.map((w) => `    ⚠ ${w}`)].join('\n'));
   if (problems.length) failed++;
 });
+
+/* Service Worker (public/sw.js): nach einem Besuch startet die App auch ohne Netz, und ein schon gespieltes
+   Spiel lässt sich offline öffnen. In allen anderen Besuchen ist der Service Worker gesperrt. */
+async function checkOffline() {
+  const problems = [];
+  const context = await browser.newContext({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  context.setDefaultTimeout(20000);
+  await ohne3dZeichnen(context);
+  await mockSupabase(context);
+  /* ohne Netz antwortet auch Supabase nicht (später eingetragene Routen gehen vor) */
+  let offline = false;
+  await context.route((u) => u.hostname === 'test.supabase.co', (route) => (offline ? route.abort('internetdisconnected') : route.fallback()));
+  const page = await context.newPage();
+  page.on('pageerror', (e) => problems.push(`JavaScript-Fehler: ${e.message}`));
+  const probe = all.find((g) => g.key === 'europaflug') || all.find((g) => g.type === 'html');
+  try {
+    await page.goto(`${url}#/`, { waitUntil: 'load' });
+    await page.waitForSelector('.game-tile');
+    const aktiv = await page.evaluate(async () => {
+      await Promise.race([navigator.serviceWorker.ready, new Promise((r) => setTimeout(r, 10000))]);
+      for (let i = 0; i < 50 && !navigator.serviceWorker.controller; i++) await new Promise((r) => setTimeout(r, 100));
+      return !!navigator.serviceWorker.controller;
+    });
+    if (!aktiv) problems.push('Service Worker (sw.js) ist nicht aktiv.');
+    await page.goto(`${url}games/${probe.key}/index.html`, { waitUntil: 'load' });
+    await page.waitForSelector('a[href="../../#/"]', { state: 'visible' });
+    await context.setOffline(true);
+    offline = true;
+    await page.goto(`${url}#/`, { waitUntil: 'load' }).catch((e) => problems.push(`Übersicht offline: ${e.message.split('\n')[0]}`));
+    if (!(await page.waitForSelector('.game-tile', { timeout: 15000 }).catch(() => null))) problems.push('Übersicht zeigt offline keine Kacheln.');
+    await page.locator('.game-tile', { hasText: probe.title }).first().click();
+    const frame = await gameFrame(page).catch(() => null);
+    if (!frame || !(await frame.waitForSelector('a[href="../../#/"]', { state: 'visible', timeout: 20000 }).catch(() => null))) problems.push(`${probe.key} startet offline in der App nicht.`);
+    await page.screenshot({ path: path.join(OUT, `offline-${probe.key}.png`) });
+  } catch (e) {
+    problems.push(`Offline-Prüfung: ${e.message.split('\n')[0]}`);
+  }
+  await context.close();
+  console.log([`${problems.length ? '✗' : '✓'} Offline (Service Worker, ${probe.key})`, ...problems.map((p) => `    ${p}`)].join('\n'));
+  if (problems.length) failed++;
+}
+if (withPages && browserName === 'chromium') await checkOffline();
 
 await browser.close();
 server.close();

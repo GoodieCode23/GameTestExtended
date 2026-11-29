@@ -19,7 +19,10 @@ type Area = "alle" | Zielgruppe;
 function GameTile({ g }: { g: GameInfo }) {
   return (
     <Link to={g.path} className="game-tile">
-      <img className="game-tile-img" src={g.image} alt="" loading="lazy" style={{ background: g.color }} />
+      <picture>
+        <source srcSet={g.imageWebp} type="image/webp" />
+        <img className="game-tile-img" src={g.image} alt="" loading="lazy" decoding="async" width={900} height={600} style={{ background: g.color }} />
+      </picture>
       <div className="game-tile-body">
         <h3>{g.title}</h3>
         <p className="muted">{g.description}</p>

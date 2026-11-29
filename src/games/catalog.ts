@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase, type Category } from "../lib/supabase";
+import { isNetworkError, recall, remember } from "../lib/offline";
 import { useAuth } from "../auth/AuthProvider";
 import gamesJson from "./games.json";
 
@@ -17,7 +18,7 @@ import gamesJson from "./games.json";
  *   highscore    HighscoreConfig oder null (= Spiel ohne Highscores, in games: 'none')
  *   saveKey      optional, nur HTML-Spiele: localStorage-Schlüssel des Spielstands. Die App lädt ihn
  *                pro Spieler aus Supabase (Tabelle game_states), das Spiel meldet Änderungen mit GameTest.saveState.
- * Abgeleitet, nicht eintragen: path (#/spiele/<key>), image (games/<key>/thumbnail.jpg), html.
+ * Abgeleitet, nicht eintragen: path (#/spiele/<key>), image (games/<key>/thumbnail.jpg), imageWebp (…/thumbnail.webp), html.
  */
 
 /** Highscore-Einstellungen eines Spiels. Muss zur Spalte games.highscore passen (prüft tools/check.js). */
@@ -70,8 +71,10 @@ export interface GameEntry {
 export interface GameInfo extends GameEntry {
   /** Route in der App (#/spiele/<key>) */
   path: string;
-  /** Vorschaubild 900×600 */
+  /** Vorschaubild 900×600 (JPEG, Ersatz für alte Browser) */
   image: string;
+  /** dasselbe Vorschaubild als WebP (etwa halb so groß) – lädt die Übersicht */
+  imageWebp: string;
   /** nur HTML-Spiele: Adresse der Spieldatei */
   html?: string;
 }
@@ -80,6 +83,7 @@ export const GAMES: GameInfo[] = (gamesJson as GameEntry[]).map((g) => ({
   ...g,
   path: `/spiele/${g.key}`,
   image: `games/${g.key}/thumbnail.jpg`,
+  imageWebp: `games/${g.key}/thumbnail.webp`,
   html: g.type === "html" ? `games/${g.key}/index.html` : undefined,
 }));
 
@@ -104,8 +108,12 @@ export function useAllowedGames(): { games: GameInfo[] | null; error: string | n
     (async () => {
       // RLS liefert nur Freigaben der eigenen Gruppen (Policy "game_groups: read own or admin").
       const { data, error: e } = await supabase.from("game_groups").select("game_key");
-      if (e) throw e;
-      const keys = new Set((data ?? []).map((r) => r.game_key as string));
+      // Ohne Netz: die zuletzt geladenen Freigaben dieses Spielers
+      const cached = isNetworkError(e) ? recall<string[]>("freigaben", profile.id) : null;
+      if (e && !cached) throw e;
+      const list = cached ?? (data ?? []).map((r) => r.game_key as string);
+      if (!e) remember("freigaben", profile.id, list);
+      const keys = new Set(list);
       if (active) setGames(GAMES.filter((g) => keys.has(g.key) && visible(g)));
     })().catch((e) => active && setError((e as Error).message));
     return () => { active = false; };

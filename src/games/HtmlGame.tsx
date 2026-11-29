@@ -61,7 +61,12 @@ export default function HtmlGame({ game }: { game: GameInfo }) {
         let owner: string | null = null;
         storage(() => { owner = localStorage.getItem(ownerKey(game.key)); });
         if (owner && owner !== userId) storage(() => localStorage.removeItem(saveKey));
-        setToast({ text: "Spielstand konnte nicht geladen werden – er wird diesmal nicht gespeichert.", error: true });
+        setToast({
+          text: navigator.onLine
+            ? "Spielstand konnte nicht geladen werden – er wird diesmal nicht gespeichert."
+            : "Kein Internet: Du kannst spielen, aber dein Spielstand und deine Punkte werden diesmal nicht gespeichert.",
+          error: true,
+        });
       })
       .finally(() => active && setReady(true));
     return () => { active = false; };

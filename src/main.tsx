@@ -11,3 +11,11 @@ createRoot(document.getElementById("root")!).render(
     </AuthProvider>
   </StrictMode>,
 );
+
+/* Service Worker (public/sw.js): schneller Start und Spielen ohne Netz. Nur im fertigen Build –
+   beim Entwickeln (vite) würde er alte Dateien festhalten. Fehler sind egal: die App läuft auch ohne. */
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* z. B. privates Fenster */ });
+  });
+}

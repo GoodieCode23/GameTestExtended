@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase, usernameToEmail, type Profile } from "../lib/supabase";
+import { isNetworkError, recall, remember } from "../lib/offline";
 
 interface AuthState {
   session: Session | null;
@@ -39,8 +40,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("id, username, role, created_at")
       .eq("id", userId)
       .single()
-      .then(({ data }) => {
-        setProfile(data as Profile | null);
+      .then(({ data, error }) => {
+        // Ohne Netz: das zuletzt geladene Profil dieses Spielers (sonst stünde das Kind vor dem Login)
+        const p = data ? (data as Profile) : isNetworkError(error) ? recall<Profile>("profil", userId) : null;
+        if (data) remember("profil", userId, data);
+        setProfile(p);
         setLoading(false);
       });
   }, [userId]);

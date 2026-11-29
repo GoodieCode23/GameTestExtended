@@ -75,7 +75,7 @@ function messen() {
 }
 
 for (const g of games) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await context.addInitScript(messen);
   await mockSupabase(context);
   const page = await context.newPage();
