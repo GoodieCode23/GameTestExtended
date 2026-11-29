@@ -37,8 +37,8 @@ const ALTBESTAND = [];
    (docs/GAME_STANDARD.md, Abschnitt 11) nur ein Hinweis. Die Liste darf nur kürzer werden: ein umgestelltes Spiel
    austragen (check.js meldet das), neue Spiele kommen nie darauf. */
 const STRUKTUR_ALT = [
-  'deutsch-wortmonster', 'deutschlandflug', 'elisabeth', 'europaflug', 'liftschlange', 'mathe-formen',
-  'mathe-robi', 'sachunterricht-getreide', 'sachunterricht-getreideernte', 'ski-flitzer', 'weltflug',
+  'deutsch-wortmonster', 'elisabeth', 'liftschlange', 'mathe-formen',
+  'mathe-robi', 'sachunterricht-getreide', 'sachunterricht-getreideernte', 'ski-flitzer',
 ];
 const MAX_INLINE_ZEILEN = 30; // mehr Spielcode gehört in game.js (ES-Modul)
 
@@ -194,7 +194,25 @@ function checkHtmlGame(g, dir) {
 function gameCode(dir, html) {
   const files = fs.readdirSync(dir, { recursive: true })
     .filter((f) => /\.m?js$/.test(f) && !/\.min\.js$/.test(f) && !f.split(path.sep).includes('vendor'));
-  return [html, ...files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))].join('\n');
+  const own = [html, ...files.map((f) => fs.readFileSync(path.join(dir, f), 'utf8'))].join('\n');
+  return [own, ...sharedModules(own).map((f) => fs.readFileSync(f, 'utf8'))].join('\n');
+}
+
+/* Gemeinsame Spiel-Module, die ein Spiel einbindet (z. B. ../shared/flug/flug.js) – zählen zum Spielcode.
+   Kit und Bibliotheken nicht: die prüft check.js getrennt. */
+function sharedModules(code) {
+  const found = new Set();
+  const scan = (text, base) => {
+    for (const m of text.matchAll(/(?:from\s+|import\s*\(\s*)["'](\.{1,2}\/[^"']+\.js)["']/g)) {
+      const full = path.resolve(base, m[1]);
+      const rel = path.relative(path.join(PUBLIC_GAMES, 'shared'), full);
+      if (rel.startsWith('..') || /^(kit|vendor)[\\/]/.test(rel) || found.has(full) || !fs.existsSync(full)) continue;
+      found.add(full);
+      scan(fs.readFileSync(full, 'utf8'), path.dirname(full));
+    }
+  };
+  scan(code, path.join(PUBLIC_GAMES, 'x'));
+  return [...found];
 }
 
 /* Regeln aus docs/GAME_STANDARD.md, die sich ohne Browser prüfen lassen. Altbestand: nur Hinweise. */
