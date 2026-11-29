@@ -102,17 +102,10 @@ export function useAllowedGames(): { games: GameInfo[] | null; error: string | n
     const visible = (g: GameInfo) => g.status !== "entwurf"; // Entwürfe sehen nur Admins
     let active = true;
     (async () => {
-      const { data: mine, error: e1 } = await supabase
-        .from("user_groups").select("group_id").eq("user_id", profile.id);
-      if (e1) throw e1;
-      const groupIds = (mine ?? []).map((r) => r.group_id as number);
-      let keys = new Set<string>();
-      if (groupIds.length) {
-        const { data: gg, error: e2 } = await supabase
-          .from("game_groups").select("game_key").in("group_id", groupIds);
-        if (e2) throw e2;
-        keys = new Set((gg ?? []).map((r) => r.game_key as string));
-      }
+      // RLS liefert nur Freigaben der eigenen Gruppen (Policy "game_groups: read own or admin").
+      const { data, error: e } = await supabase.from("game_groups").select("game_key");
+      if (e) throw e;
+      const keys = new Set((data ?? []).map((r) => r.game_key as string));
       if (active) setGames(GAMES.filter((g) => keys.has(g.key) && visible(g)));
     })().catch((e) => active && setError((e as Error).message));
     return () => { active = false; };

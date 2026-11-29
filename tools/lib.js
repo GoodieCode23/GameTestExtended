@@ -103,7 +103,8 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
      role        'user' (Standard) oder 'admin'
      username    Name des Testkinds (Standard 'testkind')
      games       Spiele, die für die Gruppe des Kinds freigegeben sind (Standard: alle)
-     highscores  Zeilen für die View game_highscores
+     highscores  Zeilen, die die Datenbank-Funktion highscore_list liefert
+                 ({ game_key, variant, rank, username, groups, points, max_points, seconds, created_at, is_me })
      states      gespeicherte Spielstände je Spiel, z. B. { 'mathe-robi': { bank: 500 } } (Tabelle game_states)
    Rückgabe: { scores, states }
      scores  jedes gespeicherte Ergebnis (Inhalt des Inserts in game_scores)
@@ -139,6 +140,10 @@ export async function mockSupabase(context, options = {}) {
       for (const row of Array.isArray(body) ? body : [body]) { states.push(row); saved[row.game_key] = row.data; }
       return route.fulfill({ status: 201, body: '' });
     }
+    if (req.method() === 'POST' && table === 'highscore_list') {
+      const key = req.postDataJSON()?.p_game_key ?? null;
+      return json(highscores.filter((h) => key === null || h.game_key === key));
+    }
     if (req.method() !== 'GET') return json({});
     switch (table) {
       case 'profiles':
@@ -153,8 +158,6 @@ export async function mockSupabase(context, options = {}) {
         return json(TEST_CATEGORIES);
       case 'game_categories':
         return json(games.map((k, i) => ({ game_key: k, category_id: TEST_CATEGORIES[i % TEST_CATEGORIES.length].id })));
-      case 'game_highscores':
-        return json(highscores);
       case 'game_scores': {
         /* eigene Ergebnisse (loadMyScores) = die in diesem Test gespeicherten */
         const key = (url.searchParams.get('game_key') || '').replace(/^eq\./, '');

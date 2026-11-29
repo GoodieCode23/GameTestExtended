@@ -68,6 +68,9 @@ button.secondary { background: transparent; color: var(--text); border: 1px soli
 button.danger { background: var(--danger); }
 table { width: 100%; border-collapse: collapse; margin-top: 16px; }
 th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+tr.me td { font-weight: 700; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.player-groups { font-size: 0.8em; font-weight: 400; color: var(--muted); }
+.nowrap { white-space: nowrap; }
 td.actions { display: flex; gap: 6px; justify-content: flex-end; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); }

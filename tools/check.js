@@ -364,6 +364,16 @@ function main() {
       .filter((k) => !seen.has(k)).forEach((k) => err(`tools/spieltests/${k}.js`, 'gehört zu keinem Spiel in games.json.'));
   }
 
+  /* Bestenlisten und Gruppen-Rechte (20261129120000_gruppen_rechte.sql): Bestenlisten nur über die
+     Datenbank-Funktion highscore_list – die alten Views gibt es nach dem Deploy nicht mehr, und Spieler
+     dürfen fremde Ergebnisse, Profile und Mitgliedschaften nicht direkt lesen. */
+  const OLD_DB = /\b(game_highscores|labyrinth_highscores|labyrinth_scores|can_see_score)\b/;
+  for (const f of fs.readdirSync(path.join(ROOT, 'src'), { recursive: true })) {
+    if (!/\.(tsx?|js)$/.test(f)) continue;
+    const m = fs.readFileSync(path.join(ROOT, 'src', f), 'utf8').match(OLD_DB);
+    if (m) err(`src/${f}`, `benutzt "${m[1]}" – entfernt; Bestenlisten über supabase.rpc("highscore_list").`);
+  }
+
   warnings.forEach((w) => console.log(`  ! ${w}`));
   errors.forEach((e) => console.log(`  ✗ ${e}`));
   console.log(`${errors.length ? '✗' : '✓'} ${games.length} Spiele geprüft: ${errors.length} Fehler, ${warnings.length} Hinweise.`);
