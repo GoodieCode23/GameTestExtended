@@ -331,5 +331,42 @@
       "showTime": true,
       "rule": "Bestes Ergebnis je Spieler: meiste Punkte (Zeit, Sammeldinge von 50 bis 300 Punkten, Bonus für knappe Ankunft; ein Malheur zählt weniger). Platz 1 trägt die Goldene Rosette."
     }
+  },
+  {
+    "key": "lernwoerter",
+    "type": "html",
+    "title": "Lernwörter-Blasen",
+    "description": "Übe deine Lernwörter: merken, aus Buchstaben-Blasen bauen, Lücken füllen und nach dem ABC ordnen.",
+    "age": "3. Klasse",
+    "zielgruppe": "kinder",
+    "orientation": "any",
+    "status": "live",
+    "emoji": "🫧✏️",
+    "color": "linear-gradient(135deg, #8fdcf7, #3fa4dd)",
+    "highscore": {
+      "better": "low",
+      "pointsLabel": "Fehlversuche",
+      "showTime": true,
+      "rule": "Je Übung eine Bestenliste. Bestes Ergebnis je Spieler: wenigste Fehlversuche, bei Gleichstand die schnellste Zeit.",
+      "variants": [
+        {
+          "id": "blasen",
+          "label": "🫧 Wort-Blasen"
+        },
+        {
+          "id": "richtig",
+          "label": "🔍 Richtig geschrieben?"
+        },
+        {
+          "id": "luecke",
+          "label": "🧩 Lücken-Wort"
+        },
+        {
+          "id": "abc",
+          "label": "🔤 ABC-Ordnung"
+        }
+      ]
+    },
+    "saveKey": "lernwoerter_v1"
   }
 ]
