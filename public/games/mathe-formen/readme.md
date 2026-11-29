@@ -38,8 +38,8 @@ Steuerung: Antworten anklicken oder antippen (Computer auch Tasten 1–4). 3D-K�
 drehen. Beim Spiegeln Kästchen antippen und „Fertig – prüfen“ wählen. Läuft im Hoch- und Querformat.
 
 Hinweise:
-- Spielstand im Browser unter `mathe_formen_v1`: beste Sterne pro Thema (`best`), Stufe pro Thema (`lvl`),
-  Ton aus (`mute`).
+- Spielstand pro Spieler (`saveKey` `mathe_formen_v1`, `kit.storage.saveProgress`): beste Sterne pro Thema (`best`)
+  und Stufe pro Thema (`lvl`). Ton an/aus ist die gemeinsame Einstellung des Kits.
 - 3D mit Three.js r128 aus `public/games/shared/vendor/`. Ohne WebGL fehlen die Würfelbauten und die Quader-Aufgaben,
   Körper erscheinen dann als Bild, Würfelnetze ohne Falt-Animation.
 - Grafik und Töne entstehen im Code, es werden keine Bilder oder fremden Dateien geladen.
@@ -53,7 +53,8 @@ Hinweise:
 
 Übernommen aus dem Repository 3c-Lernspiele (Ordner `games/mathe-formen/`). Läuft in der App im iframe (`src/games/HtmlGame.tsx`).
 Angepasst: Zoom-Schutz und `game-test.js` aus `../shared/`, Three.js aus `../shared/vendor/`, die Links „🏠 Alle Spiele“ führen zur App-Übersicht (`../../#/`, `target="_top"`).
-Zusätzlich zählt das Spiel Fehlversuche und Zeit und meldet sie am Ende mit `GameTest.reportScore` für die Bestenliste.
+Zusätzlich zählt das Spiel Fehlversuche und Zeit und meldet sie am Ende mit `kit.storage.saveScore` für die Bestenliste.
+Aufbau: Spielcode in `game.js` (ES-Modul), Leiste, Pause, Ton und Speicher aus dem Kit, Knöpfe im Kit-Design.
 Highscore: Punkte = Fehlversuche (weniger ist besser), bei Gleichstand die kürzere Zeit. Fehlversuche und Zeit stehen auf dem Gewinn-Bildschirm.
 
 Durchspiel-Test: `node tools/spieltest.js mathe-formen`

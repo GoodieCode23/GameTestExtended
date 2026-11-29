@@ -203,6 +203,7 @@
   {
     "key": "mathe-formen",
     "type": "html",
+    "saveKey": "mathe_formen_v1",
     "title": "Die Formen-Werkstatt",
     "description": "Hilf Füchsin Tilda in ihrer Werkstatt: Erkenne Figuren und Körper, falte Würfelnetze, spiegle und zähle Kästchen.",
     "age": "3. Klasse",
