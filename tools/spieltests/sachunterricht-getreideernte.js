@@ -3,7 +3,7 @@
    Geprüft wird: alle 10 Stationen (die erste zuerst falsch), Gewinn-Bildschirm mit Fehlversuchen und Zeit,
    gespeichertes Ergebnis, nach dem Neuladen keine zweite Meldung, Link zurück zur Übersicht. */
 export default async function (t) {
-  for (const [size, options] of [['computer', t.DESK], ['handy', t.PHONE]]) {
+  for (const [size, options] of [['computer', t.DESK], ['handy', t.PHONE], ['handy-quer', t.PHONE_QUER]]) {
     const page = await t.newPage(options);
     await page.goto(t.url, { waitUntil: 'load' });
     let game = await t.frame(page);
@@ -18,6 +18,7 @@ export default async function (t) {
     await game.click('.gt-bar [aria-label="Pause"]');
     t.check(`${size}: Pause-Fenster`, await game.locator('[data-gt="pause"]').isVisible());
     await game.click('[data-gt="weiter"]');
+    await t.shot(page, `spiel-${size}`); // laufende Szene
 
     for (let i = 0; i < 10; i++) {
       await game.evaluate((i) => {
@@ -29,6 +30,7 @@ export default async function (t) {
       }, i);
       await mode('quiz');
       await game.evaluate(() => { BAUER.input(null); BAUER.speed(1); });
+      if (i === 0) await t.shot(page, `aufgabe-${size}`);
       if (i === 0) {
         await game.click('#check-btn');
         t.check(`${size}: falsche Antwort → freundlicher Hinweis`, /Fast!/.test(await game.textContent('#feedback')));
