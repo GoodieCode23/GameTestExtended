@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<title>Lernwörter-Blasen</title>
+<style>
+/* Lernwörter-Blasen: Unterwasser-Szene (Canvas, bildschirmfüllend), darüber die Wort-Tafel (oben mittig)
+   und die Anzeigen. Leiste, Pause und Fenster kommen aus dem Kit. */
+:root {
+  --gt-sky-1: #2f8fd0;
+  --gt-sky-2: #8fdcf7;
+  --gt-backdrop: rgba(8, 40, 80, .5);
+  --lw-mark: #ff7a1a;       /* Merkstelle */
+  --lw-slot: #cfe3f5;
+}
+
+/* Wort-Tafel über der Szene */
+.lw-tafel {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+  top: calc(var(--gt-top) + var(--gt-tap) + 10px);
+  width: min(680px, calc(100% - var(--gt-left) - var(--gt-right)));
+  padding: 10px 14px 8px; text-align: center;
+  background: var(--gt-panel); border-radius: var(--gt-radius-card); box-shadow: var(--gt-shadow);
+  border: var(--gt-border);
+}
+.lw-auftrag { margin: 0; font-size: 16px; font-weight: 800; color: var(--gt-ink-soft); }
+.lw-wort {
+  display: flex; flex-wrap: nowrap; justify-content: center; align-items: flex-end; gap: .08em;
+  margin: 4px 0 2px; min-height: 1.35em; font-size: 40px; font-weight: 900; line-height: 1.2; color: var(--gt-ink);
+  white-space: nowrap;
+}
+.lw-wort .lw-mark { color: var(--lw-mark); text-decoration: underline; text-decoration-thickness: .08em; text-underline-offset: .12em; }
+.lw-wort .lw-slot {
+  display: inline-block; min-width: .62em; border-bottom: .09em solid var(--lw-slot); text-align: center;
+}
+.lw-wort .lw-slot.lw-voll { border-color: var(--gt-good); animation: lw-pop .25s ease-out; }
+.lw-wort .lw-slot.lw-jetzt { border-color: var(--gt-accent); }
+.lw-wort .lw-gap { display: inline-block; width: .45em; }
+.lw-wort .lw-luecke {
+  display: inline-block; min-width: 1.1em; margin: 0 .06em; padding: 0 .12em; border-radius: .2em;
+  background: #fff3c4; box-shadow: inset 0 0 0 .06em var(--gt-accent); color: var(--gt-accent);
+}
+.lw-wort .lw-luecke.lw-voll { background: var(--gt-good-bg); box-shadow: inset 0 0 0 .06em var(--gt-good); color: var(--gt-good); }
+.lw-wort.lw-geloest { color: var(--gt-good); }
+.lw-wort.lw-spicken { opacity: .45; }
+.lw-abc { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; margin: 6px 0 2px; }
+.lw-abc span {
+  min-width: 5.5em; padding: 4px 10px; border-radius: 12px; font-size: 19px; font-weight: 900;
+  background: var(--gt-option-bg); border: 2px dashed var(--gt-option-border); color: var(--gt-ink-soft);
+}
+.lw-abc span.lw-voll { border-style: solid; border-color: var(--gt-good); background: var(--gt-good-bg); color: var(--gt-ink); animation: lw-pop .25s ease-out; }
+.lw-tafel .gt-feedback { margin: 2px 0 0; font-size: 16px; min-height: 22px; }
+.lw-tafel .gt-btn { margin: 4px 4px 2px; padding: 8px 20px; font-size: 18px; }
+.lw-tafel .gt-btn.gt-alt { font-size: 16px; padding: 8px 16px; }
+
+@keyframes lw-pop { from { transform: scale(1.5); } to { transform: scale(1); } }
+
+/* Start: Listen und Übungen */
+.lw-wahl { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 10px; text-align: left; }
+.lw-wahl .gt-option { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
+.lw-wahl .gt-option b { font-size: 30px; line-height: 1; }
+.lw-wahl .gt-option small { display: block; font-size: 14px; font-weight: 600; color: var(--gt-ink-soft); }
+.lw-listen { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 6px; }
+.lw-listen .gt-option { display: inline-block; width: auto; margin: 0; padding: 8px 14px; font-size: 17px; }
+.lw-listen .gt-option[aria-pressed="true"] { background: var(--gt-good-bg); border-color: var(--gt-good); }
+
+/* Meine Wörter */
+.lw-liste { list-style: none; margin: 6px 0; padding: 0; columns: 2 170px; column-gap: 18px; text-align: left; }
+.lw-liste li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 2px; font-size: 18px; font-weight: 800; break-inside: avoid; border-bottom: 1px solid var(--gt-option-border); }
+.lw-liste li span:last-child { white-space: nowrap; letter-spacing: 1px; }
+.lw-sterne { font-size: 40px; letter-spacing: 4px; }
+
+/* Handy quer: wenig Höhe – Tafel kompakter */
+@media (max-height: 500px) {
+  /* zwischen Fortschritt (links) und Leiste (rechts) */
+  .lw-tafel {
+    top: var(--gt-top); left: auto; transform: none; right: calc(var(--gt-right) + var(--gt-bar-space) - 6px);
+    width: min(560px, calc(100% - var(--gt-left) - var(--gt-right) - var(--gt-bar-space) - 120px)); padding: 4px 10px 4px;
+  }
+  .lw-auftrag { font-size: 14px; }
+  .lw-wort { font-size: 32px; margin: 0; }
+  .lw-tafel .gt-feedback { font-size: 14px; min-height: 18px; }
+  .lw-tafel .gt-btn { margin: 2px 4px 0; min-height: 44px; padding: 6px 16px; font-size: 16px; }
+  .lw-abc span { font-size: 15px; padding: 2px 8px; min-width: 4.5em; }
+}
+</style>
+</head>
+<body>
+<div class="gt-stage"><canvas id="szene" aria-label="Spielfeld mit Buchstaben-Blasen"></canvas></div>
+
+<!-- Anzeigen über der Szene (oben links; oben rechts liegt die Leiste des Kits) -->
+<div class="gt-hud" id="hud" hidden>
+  <span class="gt-pill" id="fortschritt">🫧 1 / 8</span>
+</div>
+
+<!-- Wort-Tafel: Auftrag, Wort (Buchstaben-Plätze, Lücke oder ABC-Plätze), Rückmeldung, Knöpfe -->
+<div class="lw-tafel" id="tafel" hidden>
+  <p class="lw-auftrag" id="auftrag"></p>
+  <div class="lw-wort" id="wort" aria-live="polite"></div>
+  <div class="lw-abc" id="abc" hidden></div>
+  <p class="gt-feedback" id="rueckmeldung" aria-live="polite"></p>
+  <div class="gt-row">
+    <button type="button" class="gt-btn" data-action="gemerkt" hidden>✓ Gemerkt!</button>
+    <button type="button" class="gt-btn gt-alt" data-action="vorlesen" hidden>🔊 Vorlesen</button>
+    <button type="button" class="gt-btn gt-alt" data-action="spicken" hidden>👀 Spicken</button>
+    <button type="button" class="gt-btn" data-action="weiter" hidden>Weiter ➜</button>
+  </div>
+</div>
+
+<section class="gt-screen" data-screen="start">
+  <div class="gt-card">
+    <div class="gt-emoji" aria-hidden="true">🐙🫧</div>
+    <h1>Lernwörter-Blasen</h1>
+    <p>Krake Klecks pustet Blasen. Übe deine Lernwörter!</p>
+    <div class="lw-listen" id="listen" hidden></div>
+    <p class="gt-small" id="listen-info"></p>
+    <div class="lw-wahl" id="uebungen"></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="meine">📒 Meine Wörter</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="woerter" hidden>
+  <div class="gt-card">
+    <h2>📒 Meine Wörter</h2>
+    <p class="gt-small">Für jedes Wort ohne Fehler gibt es einen Stern. Drei Sterne: Das Wort kannst du!</p>
+    <div id="woerter-liste"></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="zurueck">↩ Zurück</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="lw-sterne" id="ende-sterne" aria-hidden="true">⭐⭐⭐</div>
+    <h1>Geschafft!</h1>
+    <p id="ende-text"></p>
+    <p id="ergebnis"></p>
+    <p class="gt-small" id="rekord"></p>
+    <p id="ueben"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="menue">↩ Andere Übung</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
