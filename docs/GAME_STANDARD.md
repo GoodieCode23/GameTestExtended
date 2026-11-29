@@ -27,6 +27,7 @@ public/games/<key>/
 public/games/shared/
   kit/                          gemeinsame Bausteine (Abschnitt 5) und Design (theme.css)
   flug/                         Flug-Engine für Flugspiele (flug.js, karte.js, flug.css) – game.js liefert Daten und Karte
+  getreide/                     Getreide-Stationen und Aufgabenfenster für beide Getreide-Spiele
   game-test.js, zoom-schutz.js  Verbindung zur App, Zoom-Schutz (in jedem Spiel im <head>)
   vendor/                       Bibliotheken aus der festen Liste (Abschnitt 8)
 tools/vorlage/                  Vorlage für neue Spiele (lauffähiges Mini-Spiel)
@@ -213,8 +214,10 @@ Reihenfolge der Umstellung (größter Nutzen zuerst):
 1. ✓ Flugspiele (`europaflug`, `deutschlandflug`, `weltflug`, November 2026) – gemeinsame Flug-Engine in
    `public/games/shared/flug/` (`flug.js`, `karte.js`, `flug.css`), je Spiel nur Daten, Texte und Kartenbau in
    `game.js` (Weltflug zusätzlich `bauwerke.js` als `extras`). Test: `tools/flugtest.js`.
-2. Quiz-Spiele (`deutsch-wortmonster`, `mathe-formen`, `mathe-robi`, `sachunterricht-getreide`,
-   `sachunterricht-getreideernte`, `elisabeth`) – nach gemeinsamen Kit-Bausteinen für Quiz- und Ende-Fenster.
+2. Quiz-Spiele. ✓ `sachunterricht-getreide` und `sachunterricht-getreideernte` (November 2026): gleiche 10 Stationen,
+   jetzt einmal in `public/games/shared/getreide/` (Daten + Aufgabenfenster), je Spiel nur die Spielwelt in `game.js`.
+   Offen: `elisabeth`, `mathe-formen`, `deutsch-wortmonster`, `mathe-robi` – ihre Aufgabentypen sind verschieden,
+   darum je Spiel einzeln mit den vorhandenen Kit-Fenstern (`data-screen`, `kit.show`, `gt-card`, `gt-option`).
 3. Bewegungsspiele (`ski-flitzer`, `liftschlange`).
 
 ## 12. Test-Strategie

@@ -24,6 +24,7 @@ src/games/HtmlGame.tsx        zeigt HTML-Spiele im iframe, nimmt deren Ergebniss
 src/games/<key>/index.tsx     React-Spiel – derzeit keins; nur für Spiele mit "serverScored" (Spiellogik in der DB)
 public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg + thumbnail.webp (900×600)
 public/games/shared/flug/     Flug-Engine der Flugspiele (flug.js, karte.js, flug.css) – Spiel liefert nur Daten und Karte
+public/games/shared/getreide/ die 10 Getreide-Stationen + Aufgabenfenster (aufgaben.js, aufgaben.css) für beide Getreide-Spiele
 public/games/shared/kit/      gemeinsame Bausteine: theme.css (Design), kit.js (startKit: Leiste, Pause, Ton,
                               Vollbild, Auto-Pause, Drehen-Hinweis), viewport, loop, input, sound, storage, quality
 public/games/shared/          zoom-schutz.js, game-test.js (Verbindung HTML-Spiel ↔ App)
@@ -63,8 +64,8 @@ Auto-Pause, Drehen-Hinweis, Eingaben, Ton, Speicher und Design – nichts davon 
 | Zurück zur Übersicht | Leiste des Kits, im Start- und Ende-Fenster `<a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>` |
 
 Alle Spiele binden das Kit ein (Liste `ALTBESTAND` in `tools/check.js` ist leer). Die **Kit-Struktur** der Vorlage
-erfüllen aber erst 9 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
-`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 8 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
+erfüllen aber erst 11 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
+`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 6 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
 Design, `GameTest.reportScore(...)` / `GameTest.saveState(...)`) stehen in `STRUKTUR_ALT` in `tools/check.js` und
 bekommen dafür nur Hinweise. Die Liste darf nur kürzer werden: beim Umstellen austragen (check.js meldet es),
 neue Spiele kommen nie darauf. Reihenfolge der Umstellung: `docs/GAME_STANDARD.md`, Abschnitt 11.

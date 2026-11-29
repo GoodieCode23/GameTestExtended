@@ -37,8 +37,7 @@ const ALTBESTAND = [];
    (docs/GAME_STANDARD.md, Abschnitt 11) nur ein Hinweis. Die Liste darf nur kürzer werden: ein umgestelltes Spiel
    austragen (check.js meldet das), neue Spiele kommen nie darauf. */
 const STRUKTUR_ALT = [
-  'deutsch-wortmonster', 'elisabeth', 'liftschlange', 'mathe-formen',
-  'mathe-robi', 'sachunterricht-getreide', 'sachunterricht-getreideernte', 'ski-flitzer',
+  'deutsch-wortmonster', 'elisabeth', 'liftschlange', 'mathe-formen', 'mathe-robi', 'ski-flitzer',
 ];
 const MAX_INLINE_ZEILEN = 30; // mehr Spielcode gehört in game.js (ES-Modul)
 

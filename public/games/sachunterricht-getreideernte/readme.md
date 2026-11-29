@@ -27,7 +27,7 @@ Getreidepflanze, Lückentext, Rätsel, Wachstum im Jahreslauf, Arbeit früher un
   sonst zur nächsten offenen Station.
 - Zusätze: 24 Feldblumen zum Pflücken (Klatschmohn, Kornblume) und vier Tierarten, die aus dem
   Getreide weghuschen (Feldhase, Feldhamster, Feldmaus, Feldlerche). Beim ersten Fund erscheint ein kurzer Satz.
-- Speicherstand in `localStorage` unter `sachunterricht_getreideernte_v1`: gelöste Stationen,
+- Spielstand pro Spieler (`saveKey` `sachunterricht_getreideernte_v1`, `kit.storage.saveProgress`): gelöste Stationen,
   gemähte Felder, liegende Garben, Schubkarren (Ort, Ladung), Garben auf dem Hof, Blumen und Standort.
   „Neu anfangen“ und „Nochmal spielen“ löschen ihn.
 - Three.js wird aus `public/games/shared/vendor/` geladen, das Spiel braucht keine fremden Server.
@@ -38,8 +38,13 @@ Getreidepflanze, Lückentext, Rätsel, Wachstum im Jahreslauf, Arbeit früher un
 
 Übernommen aus dem Repository 3c-Lernspiele (Ordner `games/Sachunterricht-Getreideernte/`). Läuft in der App im iframe (`src/games/HtmlGame.tsx`).
 Angepasst: Zoom-Schutz und `game-test.js` aus `../shared/`, Three.js aus `../shared/vendor/`, die Links „🏠 Alle Spiele“ führen zur App-Übersicht (`../../#/`, `target="_top"`).
-Zusätzlich zählt das Spiel Fehlversuche (Prüfen mit falschen Feldern) und Spielzeit – beide im Speicherstand, auch über mehrere Besuche – und meldet sie am Ende mit `GameTest.reportScore` für die Bestenliste.
+Zusätzlich zählt das Spiel Fehlversuche (Prüfen mit falschen Feldern) und Spielzeit – beide im Speicherstand, auch über mehrere Besuche – und meldet sie am Ende mit `kit.storage.saveScore` für die Bestenliste.
 Highscore: Punkte = Fehlversuche (weniger ist besser), bei Gleichstand die kürzere Zeit. Fehlversuche und Zeit stehen auf dem Gewinn-Bildschirm.
 Gemeldet wird nur einmal pro Durchgang (Feld `gemeldet` im Speicherstand).
+Aufbau: Die 10 Stationen und ihr Aufgabenfenster stehen in `public/games/shared/getreide/` (`aufgaben.js`, `aufgaben.css`) –
+gemeinsam mit dem „Getreide-Abenteuer“. In `game.js` steht nur die Spielwelt; Leiste, Pause, Ton und Speicher kommen aus dem Kit.
+Im Aufgabenfenster: Wörter antippen (Tablet/Handy) oder schreiben (Computer), umschaltbar mit „Lieber schreiben“/„Lieber antippen“.
+Der Vergleich verzeiht Groß-/Kleinschreibung und ae/ä, oe/ö, ue/ü, ss/ß. Nach dem Lösen zeigt das Fenster „📖 Merke“, weiter geht es mit dem Knopf.
+
 
 Durchspiel-Test: `node tools/spieltest.js sachunterricht-getreideernte`
