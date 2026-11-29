@@ -216,8 +216,10 @@ Reihenfolge der Umstellung (größter Nutzen zuerst):
    `game.js` (Weltflug zusätzlich `bauwerke.js` als `extras`). Test: `tools/flugtest.js`.
 2. Quiz-Spiele. ✓ `sachunterricht-getreide` und `sachunterricht-getreideernte` (November 2026): gleiche 10 Stationen,
    jetzt einmal in `public/games/shared/getreide/` (Daten + Aufgabenfenster), je Spiel nur die Spielwelt in `game.js`.
-   Offen: `elisabeth`, `mathe-formen`, `deutsch-wortmonster`, `mathe-robi` – ihre Aufgabentypen sind verschieden,
-   darum je Spiel einzeln mit den vorhandenen Kit-Fenstern (`data-screen`, `kit.show`, `gt-card`, `gt-option`).
+   ✓ `mathe-formen` (November 2026): `game.js`, Kit-Knöpfe, Spielstand pro Spieler (`saveKey`).
+   Offen: `deutsch-wortmonster`, `mathe-robi` – ihre Aufgabentypen sind verschieden, darum je Spiel einzeln mit den
+   vorhandenen Kit-Fenstern (`data-screen`, `kit.show`, `gt-card`, `gt-option`).
+   `elisabeth` bleibt auf Wunsch unverändert (bleibt in `STRUKTUR_ALT`).
 3. Bewegungsspiele (`ski-flitzer`, `liftschlange`).
 
 ## 12. Test-Strategie

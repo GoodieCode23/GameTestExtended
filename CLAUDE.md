@@ -64,8 +64,8 @@ Auto-Pause, Drehen-Hinweis, Eingaben, Ton, Speicher und Design – nichts davon 
 | Zurück zur Übersicht | Leiste des Kits, im Start- und Ende-Fenster `<a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>` |
 
 Alle Spiele binden das Kit ein (Liste `ALTBESTAND` in `tools/check.js` ist leer). Die **Kit-Struktur** der Vorlage
-erfüllen aber erst 11 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
-`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 6 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
+erfüllen aber erst 12 von 17: Spielcode in `game.js` (höchstens 30 Zeilen Inline-Skript), Start/Ende mit
+`gt-card`/`gt-btn`, Ergebnis über `kit.storage`. Die 5 älteren Spiele (großes Inline-Skript in `index.html`, eigenes
 Design, `GameTest.reportScore(...)` / `GameTest.saveState(...)`) stehen in `STRUKTUR_ALT` in `tools/check.js` und
 bekommen dafür nur Hinweise. Die Liste darf nur kürzer werden: beim Umstellen austragen (check.js meldet es),
 neue Spiele kommen nie darauf. Reihenfolge der Umstellung: `docs/GAME_STANDARD.md`, Abschnitt 11.
