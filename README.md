@@ -70,7 +70,7 @@ Supabase Auth kennt nur E-Mail/Telefon. Die App wandelt `spieler1` intern in
 ### 2. GitHub
 1. *Settings → Pages → Source:* **GitHub Actions**.
 2. *Settings → Secrets and variables → Actions → Variables*:
-   - `VITE_SUPABASE_URL` = `https://sqeftnnolnwusepsikyj.supabase.co`
+   - `VITE_SUPABASE_URL` = `https://dznyaaoeulsrxyiammtq.supabase.co`
    - `VITE_SUPABASE_PUBLISHABLE_KEY` = Wert aus `.env.example`
 3. Nach dem Merge nach `main` deployt der Workflow automatisch.
    (Pages für private Repos benötigt einen bezahlten GitHub-Plan.)
