@@ -389,5 +389,25 @@
       "showTime": true,
       "rule": "Fehlversuche = falsche Flüge und falsche Haftbefehle. Bestes Ergebnis je Spieler: wenigste Fehlversuche, bei Gleichstand die schnellste Zeit."
     }
+  },
+  {
+    "key": "dino-vulcano",
+    "type": "html",
+    "saveKey": "dino_vulcano_v1",
+    "title": "Dino Vulcano",
+    "description": "Flieg auf deinem Flugsaurier über die Vulkaninsel, entdecke 15 Dinos und löse ihre Quizze, bevor die Vulkane ausbrechen!",
+    "age": "6–9 Jahre (1.–3. Klasse)",
+    "zielgruppe": "kinder",
+    "orientation": "portrait",
+    "status": "entwurf",
+    "emoji": "🦕🌋",
+    "color": "linear-gradient(135deg, #ffc078, #e8590c)",
+    "highscore": {
+      "better": "high",
+      "pointsLabel": "Punkte",
+      "pointsIcon": "⭐",
+      "showTime": true,
+      "rule": "Bestes Ergebnis je Spieler: meiste Punkte, bei Gleichstand die kürzere Flugzeit."
+    }
   }
 ]

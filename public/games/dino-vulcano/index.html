@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<link rel="stylesheet" href="../shared/flug/flug.css">
+<title>Dino Vulcano – Flug über die Urzeitinsel</title>
+<style>
+/* Dino Vulcano: warme Urzeit-Farben über die Variablen des Kits, Anzeigen und Steuerung über der Szene */
+:root {
+  --gt-sky-1: #6fc0e8; --gt-sky-2: #ffe7c2;
+  --gt-primary-1: #ffb23f; --gt-primary-2: #f0731f;
+  --gt-secondary-1: #5fc08a; --gt-secondary-2: #2f9a62;
+  --gt-accent: #ff8a1f;
+}
+html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb4 100%); }
+
+/* oben links: Punkte und Vulkan-Uhr (oben rechts liegt die Leiste des Kits) */
+#links { position: fixed; z-index: 50; top: var(--gt-top); left: var(--gt-left); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; max-width: calc(100vw - var(--gt-bar-space) - 20px); }
+#vulkan { background: var(--gt-panel); border-radius: 16px; padding: 6px 10px; box-shadow: var(--gt-shadow); display: flex; align-items: center; gap: 8px; font-weight: 800; }
+#vulkan .stufen { display: flex; gap: 3px; }
+#vulkan .stufen i { width: 14px; height: 16px; border-radius: 4px; background: #e6ddd2; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
+#vulkan .stufen i.an { background: linear-gradient(#ffcf5a, #ff6a1f); }
+#vulkan .stufen i.an.heiss { background: linear-gradient(#ff8a4a, #d6331f); animation: puls .8s infinite alternate; }
+#vulkan.aus .stufen i { background: #b8d8c0; }
+#uhr { font-variant-numeric: tabular-nums; font-size: 15px; min-width: 38px; }
+@keyframes puls { to { filter: brightness(1.25); } }
+
+/* Pfeil am Bildschirmrand zum nächsten Dino */
+#pfeil { position: fixed; z-index: 40; left: 0; top: 0; width: 58px; height: 58px; margin: -29px 0 0 -29px; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.35)); }
+#pfeil span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 22px; }
+
+/* Steuerkreuz unten links (Touch) */
+#kreuz { position: fixed; z-index: 55; left: var(--gt-left); bottom: var(--gt-bottom); display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 2px; pointer-events: none; }
+#kreuz .gt-ctl { width: 62px; height: 62px; font-size: 28px; }
+#kreuz .gt-ctl:nth-child(1) { grid-area: 1 / 2; } #kreuz .gt-ctl:nth-child(2) { grid-area: 2 / 1; }
+#kreuz .gt-ctl:nth-child(3) { grid-area: 2 / 3; } #kreuz .gt-ctl:nth-child(4) { grid-area: 3 / 2; }
+@media (hover: hover) and (pointer: fine) { #kreuz { display: none; } }
+#mini { top: auto; bottom: var(--gt-bottom); }
+@media (hover: hover) and (pointer: fine) { #mini { top: calc(var(--gt-top) + 58px); bottom: auto; } }
+
+/* Quiz */
+.quiz-kopf { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; font-weight: 800; color: var(--gt-ink-soft); }
+.vorlesen { min-width: var(--gt-tap); min-height: var(--gt-tap); border-radius: 50%; border: 3px solid var(--gt-option-border); background: var(--gt-option-bg); font-size: 22px; cursor: pointer; }
+.satz { background: #fff6e0; border: 3px dashed #ffc96b; border-radius: 16px; padding: 10px 12px; font-size: 20px; font-weight: 800; margin: 6px 0 4px; }
+.bildfrage { display: block; width: min(260px, 70%); aspect-ratio: 4 / 3; margin: 0 auto; object-fit: contain; background: radial-gradient(#fffaf0, #ffe9c8); border-radius: 18px; }
+#antworten.bilder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#antworten.bilder .gt-option { margin: 4px 0; padding: 6px; }
+#antworten.bilder img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; pointer-events: none; }
+#antworten.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#antworten .gt-option { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+#antworten .ico { font-size: 34px; line-height: 1; }
+#antworten.zwei .gt-option { flex-direction: column; gap: 2px; min-height: 96px; }
+#antworten.zeitleiste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: relative; padding-bottom: 26px; }
+#antworten.zeitleiste .gt-option { flex-direction: column; min-height: 84px; font-size: 18px; margin: 0; border-radius: 12px; }
+#antworten.zeitleiste::after { content: 'früher  ➜  später'; position: absolute; left: 0; right: 0; bottom: 0; font-size: 14px; font-weight: 700; color: var(--gt-ink-soft); }
+.gt-option.zeige { background: var(--gt-good-bg); border-color: var(--gt-good); }
+.erklaerung { background: #eef8ff; border-radius: 14px; padding: 10px 12px; font-size: 17px; line-height: 1.35; margin: 8px 0 2px; }
+
+/* Steckbrief und Album */
+.steck-bild { display: block; width: min(240px, 60%); aspect-ratio: 4 / 3; margin: 0 auto -6px; object-fit: contain; }
+.sterne { font-size: 34px; letter-spacing: 3px; }
+.sterne .leer { opacity: .22; }
+.fakten { text-align: left; margin: 8px 0; padding-left: 0; list-style: none; }
+.fakten li { font-size: 17px; line-height: 1.35; padding: 6px 0 6px 34px; position: relative; }
+.fakten li::before { content: '🦴'; position: absolute; left: 2px; top: 5px; }
+#vergleich { display: block; width: 100%; height: 110px; margin: 4px 0; }
+.gt-card.breit { max-width: 760px; }
+#album-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 10px 0; }
+.karte { border: 3px solid var(--gt-option-border); border-radius: 16px; background: var(--gt-option-bg); padding: 6px 4px; min-height: 120px; font-family: inherit; color: var(--gt-ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.karte img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.karte .fragez { font-size: 40px; line-height: 70px; opacity: .45; }
+.karte b { font-size: 13px; line-height: 1.15; }
+.karte small { font-size: 13px; }
+.karte.sonder { background: #fff3e0; border-color: #ffc078; }
+.karte:disabled { cursor: default; opacity: .75; }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Urzeitinsel"></canvas>
+<div id="loading" class="gt-loading">🦕 Die Urzeitinsel wird gebaut …</div>
+
+<div id="links" hidden>
+  <span class="gt-pill" id="punkte">⭐ 0 · 🦕 0/5</span>
+  <div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">5:00</span></div>
+</div>
+<div id="pfeil" hidden><svg viewBox="0 0 40 40" width="58" height="58"><polygon points="20,3 36,34 20,26 4,34" fill="#ff8a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
+<canvas id="mini" class="hud hidden" width="220" height="220"></canvas>
+<div id="kreuz" class="gt-touch-only" hidden></div>
+
+<section class="gt-screen" data-screen="start" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" aria-hidden="true">🦕🌋🦖</div>
+    <h1>Dino Vulcano</h1>
+    <p>Flieg mit deinem <b>Flugsaurier</b> über die Urzeitinsel! Flieg über einen Dino – dann kommt sein Quiz.</p>
+    <p>Schaffst du <b>5 Quizze ohne Fehler</b>, bevor die <b>Vulkane</b> ausbrechen?</p>
+    <p class="gt-small">💻 Pfeiltasten oder W A S D · 📱 Steuerkreuz unten links oder mit dem Finger ziehen<br>▲ schneller · ▼ langsamer · Der Flugsaurier fliegt von allein.</p>
+    <p class="gt-small" id="rekord"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="album">📖 Dino-Album</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="quiz" hidden>
+  <div class="gt-card" role="dialog" aria-labelledby="frage-text">
+    <div class="quiz-kopf"><span id="quiz-titel"></span><button type="button" class="vorlesen" data-action="vorlesen" aria-label="Vorlesen">🔈</button></div>
+    <h2 id="frage-text"></h2>
+    <div class="satz" id="frage-satz" hidden></div>
+    <img class="bildfrage" id="frage-bild" alt="Bild vom Dino" hidden>
+    <div id="antworten"></div>
+    <p class="gt-feedback" id="rueckmeldung" aria-live="polite"></p>
+    <div class="erklaerung" id="erklaerung" hidden></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="weiter" hidden>Weiter ➜</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="steckbrief" hidden>
+  <div class="gt-card">
+    <div class="quiz-kopf"><span id="steck-titel">Steckbrief</span><button type="button" class="vorlesen" data-action="vorlesen-steck" aria-label="Steckbrief vorlesen">🔈</button></div>
+    <img class="steck-bild" id="steck-bild" alt="">
+    <h2 id="steck-name"></h2>
+    <div class="sterne" id="steck-sterne"></div>
+    <p class="gt-small" id="steck-punkte"></p>
+    <ul class="fakten" id="steck-fakten"></ul>
+    <canvas id="vergleich" aria-label="Größenvergleich mit Kind und Bus"></canvas>
+    <p class="gt-small" id="steck-ziel"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="steck-weiter">🦅 Weiterfliegen</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="album" hidden>
+  <div class="gt-card breit">
+    <h1>📖 Dein Dino-Album</h1>
+    <p class="gt-small" id="album-info"></p>
+    <div id="album-liste"></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="album-zurueck">◀ Zurück</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" aria-hidden="true" id="ende-emoji">🏆</div>
+    <h1 id="ende-titel"></h1>
+    <p id="ende-text"></p>
+    <p class="sterne" id="ende-punkte"></p>
+    <p class="gt-small" id="ende-info"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="album">📖 Dino-Album</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<script src="../shared/vendor/three-r128.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

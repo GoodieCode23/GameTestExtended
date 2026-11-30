@@ -98,6 +98,11 @@ export const TEST_CATEGORIES = [
 
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
+/* Entwürfe (status "entwurf") sieht in der App nur ein Admin: Tests öffnen sie darum als Admin,
+   die Übersicht des Testkinds zeigt sie nicht. */
+export const sichtbarFuerKinder = (g) => g.status !== 'entwurf';
+export const loginFuer = (g) => (g && !sichtbarFuerKinder(g) ? { role: 'admin' } : {});
+
 /* Supabase im Browser nachstellen. Aufruf vor page.goto(), pro Browser-Kontext.
    Optionen:
      role        'user' (Standard) oder 'admin'

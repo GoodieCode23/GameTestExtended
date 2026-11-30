@@ -23,8 +23,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { devices } from 'playwright';
 import {
-  OUT, PARALLEL, buildTestApp, gameFrame, launchBrowser, loadGames, mockSupabase, ohne3dZeichnen,
-  parseArgs, pool, startServer, zeichnenAn,
+  OUT, PARALLEL, buildTestApp, gameFrame, launchBrowser, loadGames, loginFuer, mockSupabase, ohne3dZeichnen,
+  parseArgs, pool, sichtbarFuerKinder, startServer, zeichnenAn,
 } from './lib.js';
 
 const SIZES = {
@@ -71,7 +71,7 @@ let failed = 0;
 
 const HAENGT = opts.zeichnen ? 90000 : 45000; // so lange darf eine Prüfung höchstens dauern (ms)
 
-async function visit({ hash, size, shot, check }) {
+async function visit({ hash, size, shot, check, login }) {
   const problems = [];
   const warnings = [];
   const { name, ...options } = size;
@@ -84,7 +84,7 @@ async function visit({ hash, size, shot, check }) {
     return route.abort();
   });
   if (!opts.zeichnen) await ohne3dZeichnen(context);
-  await mockSupabase(context);
+  await mockSupabase(context, login);
   const page = await context.newPage();
   page.on('pageerror', (e) => problems.push(`JavaScript-Fehler: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`Konsole: ${m.text()}`); });
@@ -115,13 +115,16 @@ const noOverflow = async (page, problems) => {
   }
 };
 
+/* Das Testkind ist kein Admin: Entwürfe stehen nicht in seiner Übersicht und nicht unter Highscores */
+const fuerKinder = all.filter(sichtbarFuerKinder);
+
 async function checkOverview(page, problems) {
   const tiles = await page.locator('.game-tile').count();
-  if (tiles !== all.length) problems.push(`${tiles} Kacheln sichtbar, erwartet ${all.length}.`);
+  if (tiles !== fuerKinder.length) problems.push(`${tiles} Kacheln sichtbar, erwartet ${fuerKinder.length}.`);
   /* Bereiche nach Zielgruppe: Knöpfe „Alle“, „Kinder · Lernen“, „Erwachsene · Spaß“ (wenn beide vorkommen) */
-  const kinder = all.filter((g) => g.zielgruppe === 'kinder').length;
+  const kinder = fuerKinder.filter((g) => g.zielgruppe === 'kinder').length;
   const areas = page.locator('.area-filter button');
-  if (kinder && kinder < all.length) {
+  if (kinder && kinder < fuerKinder.length) {
     if (await areas.count() !== 3) problems.push(`${await areas.count()} Bereichs-Knöpfe, erwartet 3 (Alle, Kinder, Erwachsene).`);
     else {
       await areas.nth(1).click();
@@ -153,7 +156,7 @@ async function checkOverview(page, problems) {
 }
 
 async function checkHighscores(page, problems) {
-  const withScore = all.filter((g) => g.highscore).length;
+  const withScore = fuerKinder.filter((g) => g.highscore).length;
   const tabs = await page.locator('main .tabs').first().locator('button').count();
   if (tabs !== withScore) problems.push(`${tabs} Spiele unter Highscores, erwartet ${withScore} (nur Spiele mit Highscore).`);
   await noOverflow(page, problems);
@@ -214,7 +217,7 @@ for (const size of sizes) {
     visits.push({ label: `Übersicht (${size.name})`, hash: '#/', size, shot: 'uebersicht', check: checkOverview });
     visits.push({ label: `Highscores (${size.name})`, hash: '#/highscores', size, shot: 'highscores', check: checkHighscores });
   }
-  for (const g of games) visits.push({ label: `${g.key} (${size.name})`, hash: `#/spiele/${g.key}`, size, shot: g.key, check: checkGame(g, size) });
+  for (const g of games) visits.push({ label: `${g.key} (${size.name})`, hash: `#/spiele/${g.key}`, size, shot: g.key, check: checkGame(g, size), login: loginFuer(g) });
 }
 /* mit echtem 3D höchstens 2 Seiten gleichzeitig – sonst teilen sich zu viele Seiten die CPU */
 const parallel = Number(opts.parallel) || (opts.zeichnen ? Math.min(2, PARALLEL) : PARALLEL);

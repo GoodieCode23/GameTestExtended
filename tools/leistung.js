@@ -12,7 +12,7 @@
 
    Aufruf:  node tools/leistung.js [spiel …]     Bericht als Tabelle (im Workflow auch in der Zusammenfassung) */
 import fs from 'node:fs';
-import { buildTestApp, launchBrowser, loadGames, mockSupabase, parseArgs, startServer } from './lib.js';
+import { buildTestApp, launchBrowser, loadGames, loginFuer, mockSupabase, parseArgs, startServer } from './lib.js';
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_IDLE_SHARE = 0.5;
@@ -77,7 +77,7 @@ function messen() {
 for (const g of games) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' });
   await context.addInitScript(messen);
-  await mockSupabase(context);
+  await mockSupabase(context, loginFuer(g));
   const page = await context.newPage();
   const errors = [];
   let bytes = 0;
