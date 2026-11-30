@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "ask": [
+      "Bash(git push)",
+      "Bash(git push *)",
+      "mcp__supabase__apply_migration",
+      "mcp__supabase__deploy_edge_function",
+      "mcp__supabase__execute_sql"
+    ],
+    "deny": [
+      "Bash(git push --force)",
+      "Bash(git push --force *)"
+    ]
+  }
+}
