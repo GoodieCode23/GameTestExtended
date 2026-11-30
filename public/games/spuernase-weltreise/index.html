@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<title>Spürnase auf Weltreise – Detektivspiel rund um die Welt</title>
+<style>
+/* Detektivspiel nach docs/GAME_STANDARD.md: 3D-Weltkarte bildschirmfüllend, Bedienfeld darüber
+   (Handy hoch: unten, sonst rechts), Fenster für Fall, Flug, Akte und Ende aus dem Kit. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+.sp-hidden { display: none !important; }
+
+
+
+/* Bedienfeld der Stadt */
+.sp-panel {
+  position: fixed; z-index: 40; left: var(--gt-left); right: var(--gt-right); bottom: var(--gt-bottom);
+  max-height: calc(var(--gt-vh) * 0.52); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  background: var(--gt-panel); border-radius: var(--gt-radius-card); border: var(--gt-border);
+  box-shadow: var(--gt-shadow-card); padding: 10px 12px 0; color: var(--gt-ink);
+  transition: transform var(--gt-slow), opacity var(--gt-slow);
+}
+.sp-panel.sp-weg { transform: translateY(30px); opacity: 0; pointer-events: none; }
+@media (min-aspect-ratio: 1/1) and (min-width: 600px) {
+  .sp-panel { left: auto; width: min(390px, 44vw); top: calc(var(--gt-top) + 62px); max-height: none; }
+  .sp-panel.sp-weg { transform: translateX(30px); }
+}
+.sp-kopf { display: flex; align-items: center; gap: 10px; }
+.sp-kopf img { width: 52px; height: 39px; border-radius: 6px; box-shadow: 0 2px 6px rgba(0, 0, 0, .25); flex: none; }
+.sp-stadt { font-size: 22px; font-weight: 900; line-height: 1.1; }
+.sp-land { font-size: 14px; color: var(--gt-ink-soft); font-weight: 700; }
+.sp-info { margin: 6px 0 8px; font-size: 14px; line-height: 1.35; color: var(--gt-ink-soft); }
+.sp-info.sp-warn { color: #b0461d; font-weight: 700; }
+.sp-orte { display: grid; gap: 8px; }
+.sp-ort {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--gt-ink); background: var(--gt-option-bg); border: 2px solid var(--gt-option-border);
+  border-radius: var(--gt-radius); padding: 6px 10px; transition: transform var(--gt-fast);
+}
+.sp-ort:active { transform: scale(.98); }
+.sp-ort .sp-icon { font-size: 30px; flex: none; width: 40px; text-align: center; }
+.sp-ort b { display: block; font-size: 17px; }
+.sp-ort .sp-sagt { display: block; font-size: 15px; line-height: 1.3; color: var(--gt-ink-soft); }
+.sp-ort.sp-besucht { background: #fff8e6; border-color: #ffd58a; }
+.sp-ort.sp-besucht .sp-sagt { color: var(--gt-ink); font-weight: 700; }
+.sp-ort.sp-alarm { background: #ffe3e3; border-color: var(--gt-bad); }
+.sp-aktionen { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 10px 0 12px; background: linear-gradient(rgba(255, 255, 255, 0), #fff 35%); }
+.sp-aktionen .gt-btn { flex: 1; margin: 0; padding: 12px 10px; font-size: 18px; min-width: 0; }
+@media (max-height: 460px) {
+  .sp-ort { min-height: 50px; padding: 4px 8px; }
+  .sp-ort .sp-icon { font-size: 24px; width: 32px; }
+  .sp-info { font-size: 13px; margin: 4px 0 6px; }
+  .sp-kopf img { width: 40px; height: 30px; }
+  .sp-stadt { font-size: 19px; }
+}
+
+/* Fenster: Flug, Akte */
+.sp-notizen { text-align: left; background: #fff8e6; border-radius: 14px; padding: 8px 12px; margin: 6px 0 10px; font-size: 15px; }
+.sp-notizen p { margin: 4px 0; font-size: 15px; }
+.sp-ziele { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-ziele .gt-option { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 104px; padding: 8px; }
+.sp-ziele img { width: 72px; height: 54px; border-radius: 5px; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); pointer-events: none; }
+.sp-ziele span { font-weight: 800; font-size: 16px; line-height: 1.15; }
+.sp-merkmal { margin: 8px 0; text-align: left; }
+.sp-merkmal h3 { margin: 0 0 4px; font-size: 15px; color: var(--gt-ink-soft); }
+.sp-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sp-chip {
+  min-height: 48px; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; color: var(--gt-ink);
+  background: var(--gt-option-bg); border: 2px solid var(--gt-option-border); border-radius: 14px; padding: 4px;
+}
+.sp-chip[aria-pressed="true"] { background: #ffe8a3; border-color: var(--gt-accent); }
+.sp-bande { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.sp-gauner { background: #fff; border: 2px solid var(--gt-option-border); border-radius: 14px; padding: 4px 2px; font-size: 12px; font-weight: 700; line-height: 1.2; transition: opacity var(--gt-slow), filter var(--gt-slow); }
+.sp-gauner .sp-tier { font-size: 30px; display: block; }
+.sp-gauner .sp-dinge { font-size: 15px; letter-spacing: 1px; }
+.sp-gauner.sp-aus { opacity: .3; filter: grayscale(1); }
+.sp-gauner.sp-treffer { border-color: var(--gt-good); background: var(--gt-good-bg); }
+.sp-haft { font-weight: 800; font-size: 16px; min-height: 24px; }
+.sp-ende-tier { font-size: 70px; line-height: 1.1; }
+.sp-stand { display: inline-block; background: #fff8e6; border-radius: 14px; padding: 6px 14px; font-weight: 800; }
+</style>
+</head>
+<body>
+<div class="gt-stage"><canvas id="szene" aria-label="Weltkarte"></canvas></div>
+<div id="laden" class="gt-loading">🌍 Die Weltkarte wird gezeichnet …</div>
+
+<!-- Anzeigen über der Szene (oben links; oben rechts liegt die Leiste des Kits) -->
+<div class="gt-hud" id="hud" hidden>
+  <span class="gt-pill" id="spur">🕵️ 1/5</span>
+  <span class="gt-pill" id="fehler">❌ 0</span>
+</div>
+
+<!-- Bedienfeld der Stadt -->
+<aside class="sp-panel sp-weg" id="panel" aria-label="Stadt" hidden>
+  <div class="sp-kopf">
+    <img id="p-flagge" alt="">
+    <div><div class="sp-stadt" id="p-stadt"></div><div class="sp-land" id="p-land"></div></div>
+  </div>
+  <p class="sp-info" id="p-info"></p>
+  <div class="sp-orte" id="orte"></div>
+  <div class="sp-aktionen">
+    <button type="button" class="gt-btn" id="b-flug">✈️ Fliegen</button>
+    <button type="button" class="gt-btn gt-alt" id="b-akte">📁 Akte</button>
+  </div>
+</aside>
+
+<section class="gt-screen" data-screen="start">
+  <div class="gt-card">
+    <div class="gt-emoji" aria-hidden="true">🕵️🌍</div>
+    <h1>Spürnase auf Weltreise</h1>
+    <p>Die freche <b>Langfinger-Bande</b> stiehlt auf der ganzen Welt! Du bist Detektiv oder Detektivin und folgst der Spur.</p>
+    <p>Frag in jeder Stadt drei Leute. Ihre Hinweise verraten, <b>in welches Land</b> der Dieb geflogen ist. Und sie verraten, <b>wie der Dieb aussieht</b>.</p>
+    <p>Stell in der <b>📁 Akte</b> einen Haftbefehl aus – dann kannst du den Dieb im letzten Land schnappen!</p>
+    <p class="sp-stand" id="rang"></p>
+    <p class="gt-small">Kein Zeitdruck: Für die Bestenliste zählen falsche Flüge. Bei Gleichstand gewinnt die kürzere Zeit.</p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="fall" hidden>
+  <div class="gt-card" role="dialog" aria-labelledby="fall-titel">
+    <div class="gt-emoji" aria-hidden="true">🚨</div>
+    <h2 id="fall-titel">Neuer Fall!</h2>
+    <p id="fall-text"></p>
+    <p>Ein Mitglied der Langfinger-Bande war es. Folge der Spur durch <b>5 Länder</b> und schnapp den Dieb!</p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="ermitteln">🔎 Ermittlung starten</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="flug" hidden>
+  <div class="gt-card" role="dialog" aria-labelledby="flug-titel">
+    <h2 id="flug-titel">✈️ Wohin fliegst du?</h2>
+    <div class="sp-notizen" id="flug-notizen"></div>
+    <div class="sp-ziele" id="ziele"></div>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="bleiben">↩ Noch nicht</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="akte" hidden>
+  <div class="gt-card" role="dialog" aria-labelledby="akte-titel">
+    <h2 id="akte-titel">📁 Akte der Langfinger-Bande</h2>
+    <div class="sp-notizen" id="akte-notizen"></div>
+    <div id="merkmale"></div>
+    <div class="sp-bande" id="bande"></div>
+    <p class="sp-haft" id="haft" aria-live="polite"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" id="b-haft">📜 Haftbefehl ausstellen</button></div>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="akte-zu">↩ Zurück</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="sp-ende-tier" id="ende-tier" aria-hidden="true">🚔</div>
+    <h1>Geschnappt!</h1>
+    <p id="ende-text"></p>
+    <p class="sp-stand" id="ergebnis"></p>
+    <p id="ende-rang"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<script src="../shared/vendor/three-r128.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
