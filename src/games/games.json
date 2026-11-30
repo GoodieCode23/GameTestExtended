@@ -369,5 +369,25 @@
       ]
     },
     "saveKey": "lernwoerter_v1"
+  },
+  {
+    "key": "spuernase-weltreise",
+    "type": "html",
+    "saveKey": "spuernase_weltreise_v1",
+    "title": "Spürnase auf Weltreise",
+    "description": "Folge der Langfinger-Bande um die Welt: Hinweise sammeln, das richtige Land erraten und den Dieb mit Haftbefehl schnappen.",
+    "age": "3. Klasse",
+    "zielgruppe": "kinder",
+    "orientation": "any",
+    "status": "live",
+    "emoji": "🕵️🌍",
+    "color": "linear-gradient(135deg, #ffd8a8, #74c0fc)",
+    "highscore": {
+      "better": "low",
+      "pointsLabel": "Fehlversuche",
+      "pointsIcon": "❌",
+      "showTime": true,
+      "rule": "Fehlversuche = falsche Flüge und falsche Haftbefehle. Bestes Ergebnis je Spieler: wenigste Fehlversuche, bei Gleichstand die schnellste Zeit."
+    }
   }
 ]
