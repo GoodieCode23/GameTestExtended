@@ -158,6 +158,8 @@ Anfrage sieht; nur die Offline-Prüfung in `tools/smoke.js` (Lauf mit Übersicht
 Die Browser-Werkzeuge bauen die App mit Test-Zugangsdaten (`.test-build/`) und stellen Supabase nach
 (`mockSupabase` in `tools/lib.js`): eingeloggt als „testkind“, alle Spiele freigegeben, gespeicherte
 Ergebnisse landen in `page.scores`. Es wird nie die echte Datenbank benutzt.
+Spiele mit `"status": "entwurf"` sieht nur ein Admin: smoke.js, spieltest.js und leistung.js öffnen sie darum als Admin
+(`loginFuer` in `tools/lib.js`), die Übersicht des Testkinds erwartet sie nicht.
 Neue Regeln, die sich automatisch prüfen lassen, in `tools/check.js` ergänzen statt nur hier aufzuschreiben.
 Tests schnell halten (Test-Strategie in `docs/GAME_STANDARD.md`): 3D wird in Tests nicht gezeichnet (außer für
 Screenshots, `t.shot`), Wartezeiten im Spiel mit der Playwright-Uhr überspringen (`page.clock`), keine festen Pausen.

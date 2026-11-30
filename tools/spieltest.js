@@ -32,7 +32,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  OUT, PARALLEL, ROOT, buildTestApp, gameFrame, launchBrowser, loadGames, mockSupabase, ohne3dZeichnen,
+  OUT, PARALLEL, ROOT, buildTestApp, gameFrame, launchBrowser, loadGames, loginFuer, mockSupabase, ohne3dZeichnen,
   parseArgs, pool, startServer, zeichnenAn,
 } from './lib.js';
 
@@ -81,7 +81,7 @@ async function run(key) {
       if (opts.zeichnen) context.setDefaultTimeout(90000);
       contexts.push(context);
       if (!opts.zeichnen) await ohne3dZeichnen(context);
-      const { scores, states } = await mockSupabase(context, login);
+      const { scores, states } = await mockSupabase(context, { ...loginFuer(t.game), ...(login || {}) }); // Entwürfe als Admin
       const page = await context.newPage();
       page.scores = scores;
       page.states = states;

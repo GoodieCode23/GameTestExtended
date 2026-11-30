@@ -1,0 +1,689 @@
+/* Dino Vulcano – auf einem Flugsaurier über die Urzeitinsel fliegen, Dinos entdecken, ihre Quizze lösen.
+   Regeln: docs/GAME_STANDARD.md. Baut auf den Flugspielen auf: Darstellung, Anzeigen und Minikarte aus
+   ../shared/flug/ (flug.css, Beschriftungen aus karte.js, isMobile aus flug.js). Der Ablauf ist eigen, weil er
+   anders ist als bei den Flugspielen: Runde mit Vulkan-Uhr, Quiz beim Überfliegen, Album über die Runden.
+
+   Dateien: dinos.js (Steckbriefe) · fragen.js (Quizfragen) · modelle.js (3D-Modelle) · insel.js (Welt) · ton.js (Klänge)
+
+   Ablauf einer Runde:
+     Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 75 s, Ausbruch nach 5:00)
+     → über einen Dino fliegen = Quiz mit 3 Fragen (100 Punkte je richtige Antwort, +300 für ein Quiz ohne Fehler)
+     → Steckbrief → weiterfliegen.  5 Quizze ohne Fehler = Vulkane erlöschen (gewonnen).
+     Sonst sanfter Ausbruch mit Ascheregen, der Flugsaurier fliegt ins Nest – die Punkte zählen trotzdem.
+   Bestenliste: Punkte (mehr ist besser), bei Gleichstand die kürzere Flugzeit. Album (saveKey dino_vulcano_v1). */
+import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
+import { isMobile } from '../shared/flug/flug.js';
+import { makeLabel } from '../shared/flug/karte.js';
+import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
+import { baueQuiz, shuffle } from './fragen.js';
+import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
+import { baueInsel } from './insel.js';
+import { createTon } from './ton.js';
+
+const THREE = window.THREE;
+const $ = (id) => document.getElementById(id);
+const RUNDE = 300, STUFE = 75, ZIEL = 5;          // Sekunden je Runde, je Vulkanstufe; Quizze ohne Fehler zum Sieg
+
+/* ---------- Kit ---------- */
+const ton = createTon();
+const kit = startKit({
+  key: 'dino-vulcano', orientation: 'portrait', saveKey: 'dino_vulcano_v1',
+  pause: () => { loop.pause(); ton.suspend(); },
+  resume: () => { loop.resume(); ton.resume(); },
+  sound: { setMuted: (m) => ton.setMuted(m) },
+});
+const { input, storage } = kit;
+
+/* ---------- Zustand ---------- */
+const S = {
+  phase: 'laden',        // laden | menu | album | flug | quiz | steckbrief | finale | ende
+  zeit: 0,               // Flugzeit der Runde (s) – die Vulkan-Uhr
+  punkte: 0, perfekt: 0, erledigt: new Set(), mega: false,
+  ausgang: null,         // 'gewonnen' | 'ausbruch'
+  finale: 0,             // Sekunden seit Beginn des Finales (Flug zum Nest)
+  letzteTypen: [],
+  t: 0,
+};
+const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
+let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0 };
+let renderer, scene, camera, insel, ptero, mega, quality;
+const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
+let fertig = false;
+
+function ladeAlbum() {
+  const s = storage.loadProgress();
+  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0 };
+}
+const speichereAlbum = () => storage.saveProgress(album);
+
+/* ---------- Szene ---------- */
+function baueSzene() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x000000, 0);
+  quality = createQuality({ renderer });
+  scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xffe2bf, 70, 175);
+  camera = new THREE.PerspectiveCamera(62, 1, 0.3, 420);
+  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x5a7050, 0.8));
+  const sonne = new THREE.DirectionalLight(0xfff6e8, 0.7); sonne.position.set(-30, 60, 20); scene.add(sonne);
+  insel = baueInsel(scene, { mobil: isMobile });
+
+  /* Flugsaurier mit Schatten */
+  ptero = baueFlugsaurier();
+  ptero.group.scale.setScalar(0.9); ptero.group.rotation.order = 'YXZ';
+  scene.add(ptero.group);
+  const schattenMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
+  ptero.schatten = new THREE.Mesh(new THREE.CircleGeometry(1, 16), schattenMat);
+  ptero.schatten.rotation.x = -Math.PI / 2; ptero.schatten.scale.set(2.2, 1.1, 1); scene.add(ptero.schatten);
+
+  /* Dinos auf ihren festen Plätzen */
+  const kreis = new THREE.CircleGeometry(1, 16);
+  DINOS.forEach((d, i) => {
+    const m = baueDino(d), platz = insel.plaetze[i % insel.plaetze.length];
+    const groesse = 3.4 + Math.sqrt(d.laenge) * 1.45;          // 1,8 m → 5,3 · 26 m → 10,8 Einheiten
+    m.group.scale.setScalar(groesse);
+    const g = new THREE.Group(); g.add(m.group);
+    const sch = new THREE.Mesh(kreis, schattenMat); sch.rotation.x = -Math.PI / 2; sch.position.y = 0.06; sch.scale.set(groesse * 0.22, groesse * 0.4, 1); g.add(sch);
+    scene.add(g);
+    dinos.push({ d, m, g, x: platz.x, z: platz.z, hx: platz.x, hz: platz.z, ziel: null, warten: Math.random() * 3, heading: Math.random() * 6.28, groesse, label: null, labelArt: '', blase: null, bruell: 4 + Math.random() * 8 });
+  });
+  /* Megalodon im Meer */
+  mega = baueMegalodon(); mega.group.scale.setScalar(9); scene.add(mega.group);
+
+  addEventListener('resize', groesse); groesse();
+}
+function groesse() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.8 ? 74 : 60;
+  camera.updateProjectionMatrix();
+}
+
+/* Beschriftung über einem Dino: „?“ (noch nicht im Album), Name (im Album), grün (in dieser Runde gelöst) */
+const blasenTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#ff8a1f'; x.strokeStyle = '#fff'; x.lineWidth = 10;
+  x.beginPath(); x.arc(64, 58, 46, 0, 6.283); x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(50, 98); x.lineTo(64, 124); x.lineTo(78, 98); x.fill();
+  x.fillStyle = '#fff'; x.font = 'bold 70px "Trebuchet MS",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 64, 62);
+  return c;
+})();
+function setzeLabel(z) {
+  const art = S.erledigt.has(z.d.id) ? 'fertig' : (album.dinos[z.d.id] != null ? 'name' : 'frage');
+  if (z.labelArt === art) return;
+  if (z.label) { scene.remove(z.label); z.label.material.map.dispose(); z.label.material.dispose(); }
+  if (art === 'frage') {
+    const tex = new THREE.CanvasTexture(blasenTex);
+    z.label = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    z.label.scale.setScalar(3.2);
+  } else {
+    z.label = makeLabel(art === 'fertig' ? `✓ ${z.d.name}` : z.d.name, 1.1, { fs: 56, color: art === 'fertig' ? '#1f8a45' : '#16324f' });
+  }
+  z.labelArt = art; scene.add(z.label);
+}
+
+/* ---------- Bilder der Dinos für Quiz, Steckbrief und Album (eigener kleiner Renderer, Ergebnis wird gemerkt) ---------- */
+const bildCache = new Map();
+let bildR = null, bildSzene = null, bildKamera = null, schattenMat = null;
+function bildVon(id, schatten = false) {
+  const key = `${id}|${schatten}`;
+  if (bildCache.has(key)) return bildCache.get(key);
+  let url = '';
+  try {
+    if (!bildR) {
+      const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+      bildR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      bildR.setClearColor(0x000000, 0);
+      bildSzene = new THREE.Scene();
+      bildSzene.add(new THREE.HemisphereLight(0xffffff, 0x887766, 1.0));
+      const l = new THREE.DirectionalLight(0xffffff, 0.6); l.position.set(3, 5, 4); bildSzene.add(l);
+      bildKamera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 100);
+      schattenMat = new THREE.MeshBasicMaterial({ color: 0x3a3346 });
+    }
+    const obj = id === 'megalodon' ? baueMegalodon().group : (id === 'pteranodon' ? baueFlugsaurier().group : baueDino(DINOS.find((x) => x.id === id)).group);
+    if (id === 'pteranodon') obj.rotation.set(0.35, Math.PI * 0.8, 0);
+    else obj.rotation.y = schatten ? Math.PI / 2 : Math.PI / 2 - 0.55;
+    bildSzene.add(obj);
+    bildSzene.overrideMaterial = schatten ? schattenMat : null;
+    const box = new THREE.Box3().setFromObject(obj), mitte = box.getCenter(new THREE.Vector3()), gr = box.getSize(new THREE.Vector3());
+    const r = Math.max(gr.x, gr.y * 1.33, gr.z) * 0.5;
+    bildKamera.position.set(mitte.x, mitte.y + r * 0.35, mitte.z + r / Math.tan(15 * Math.PI / 180));
+    bildKamera.lookAt(mitte);
+    bildR.render(bildSzene, bildKamera);
+    url = bildR.domElement.toDataURL('image/png');
+    bildSzene.remove(obj);
+  } catch { url = ''; }
+  bildCache.set(key, url);
+  return url;
+}
+
+/* ---------- Steuerung: Tasten (Kit), Steuerkreuz, Finger ziehen ---------- */
+input.touchButtons($('kreuz'), [
+  { action: 'hoch', label: '▲', title: 'schneller' }, { action: 'links', label: '◀', title: 'nach links' },
+  { action: 'rechts', label: '▶', title: 'nach rechts' }, { action: 'runter', label: '▼', title: 'langsamer' },
+]);
+const ziehen = { id: null, x0: 0, y0: 0, dx: 0, dy: 0 };
+$('gl').addEventListener('pointerdown', (e) => { if (S.phase !== 'flug') return; ziehen.id = e.pointerId; ziehen.x0 = e.clientX; ziehen.y0 = e.clientY; ziehen.dx = ziehen.dy = 0; try { $('gl').setPointerCapture(e.pointerId); } catch { /* egal */ } });
+$('gl').addEventListener('pointermove', (e) => { if (e.pointerId !== ziehen.id) return; ziehen.dx = e.clientX - ziehen.x0; ziehen.dy = e.clientY - ziehen.y0; });
+const loslassen = (e) => { if (e.pointerId === ziehen.id) { ziehen.id = null; ziehen.dx = ziehen.dy = 0; } };
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => $('gl').addEventListener(n, loslassen));
+
+/* ---------- Spielschleife ---------- */
+const loop = createLoop({ update, render: () => { if (renderer) renderer.render(scene, camera); } });
+const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), zp = new THREE.Vector3(), zl = new THREE.Vector3(), tmp = new THREE.Vector3();
+let fluegelUhr = 0, wandToast = -10, megaGesehen = false, hudUhr = 0;
+
+function stufe() { return Math.min(4, Math.floor(S.zeit / STUFE)); }
+
+function update(dt) {
+  if (!fertig) return;
+  S.t += dt;
+  const t = S.t;
+  const fliegt = S.phase === 'flug', menu = S.phase === 'menu' || S.phase === 'album' || S.phase === 'laden';
+  if (fliegt && quality) quality.frame(dt);
+
+  /* Vulkan-Uhr läuft nur im Flug (beim Lesen der Fragen hat niemand Zeitdruck) */
+  if (fliegt) {
+    S.zeit += dt;
+    if (S.zeit >= RUNDE) { S.zeit = RUNDE; starteFinale('ausbruch'); }
+  }
+
+  /* Flugsaurier steuern */
+  let lenk = 0, tempo = 1;
+  if (fliegt) {
+    lenk = (input.down('rechts') ? 1 : 0) - (input.down('links') ? 1 : 0);
+    if (ziehen.id != null) lenk += Math.max(-1, Math.min(1, ziehen.dx / 70));
+    lenk = Math.max(-1, Math.min(1, lenk));
+    if (input.down('hoch') || ziehen.dy < -50) tempo = 1.45; else if (input.down('runter') || ziehen.dy > 50) tempo = 0.6;
+    /* zu weit draußen: sanft zurück zur Insel lenken */
+    const dm = Math.hypot(P.x, P.z);
+    if (dm > insel.R * 1.3) {
+      const zurueck = Math.atan2(-P.x, P.z) - P.yaw, w = Math.atan2(Math.sin(zurueck), Math.cos(zurueck));
+      lenk = Math.max(-1, Math.min(1, w * 2));
+      if (t - wandToast > 4) { kit.toast('Da ist nur Meer – zurück zur Insel! 🏝️'); wandToast = t; }
+    }
+  } else if (menu) { lenk = 0.35; tempo = 0.8; }
+
+  if (fliegt || menu) {
+    P.turn += (lenk - P.turn) * Math.min(1, dt * 5);
+    P.yaw += P.turn * 1.2 * dt;
+    P.tempo += (tempo - P.tempo) * Math.min(1, dt * 2);
+    const sp = 9 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    P.x += fx * sp * dt; P.z += fz * sp * dt;
+    /* Höhe automatisch: über den Boden voraus, nie in einen Vulkan */
+    let boden = 0;
+    for (const a of [0, 6, 12, 20]) boden = Math.max(boden, insel.hoehe(P.x + fx * a, P.z + fz * a));
+    const zielY = Math.max(8, boden + 6.5);
+    P.y += (zielY - P.y) * Math.min(1, dt * (zielY > P.y ? 2.2 : 0.8));
+  } else if (S.phase === 'finale') {
+    /* zum Nest fliegen und landen */
+    S.finale += dt;
+    const nx = insel.NEST.x - P.x, nz = insel.NEST.z - P.z, nd = Math.hypot(nx, nz);
+    const w = Math.atan2(nx, -nz) - P.yaw;
+    P.turn += (Math.max(-1, Math.min(1, Math.atan2(Math.sin(w), Math.cos(w)) * 2)) - P.turn) * Math.min(1, dt * 4);
+    P.yaw += P.turn * 1.6 * dt;
+    const sp = Math.min(14, nd * 0.9);
+    P.x += Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
+    const zielY = nd > 12 ? Math.max(9, insel.hoehe(P.x, P.z) + 7) : insel.NEST.y + 0.7;
+    P.y += (zielY - P.y) * Math.min(1, dt * 1.6);
+    if ((S.finale > 6 || (nd < 1.5 && S.finale > 2.5)) || TEST_SCHNELL()) zeigeEnde();
+  }
+
+  ptero.group.position.set(P.x, P.y, P.z);
+  const steigen = Math.max(-0.3, Math.min(0.3, (insel.hoehe(P.x, P.z) + 6.5 - P.y) * 0.05));
+  ptero.group.rotation.set(steigen, -P.yaw, -P.turn * 0.55);
+  const flatter = fliegt || menu || S.phase === 'finale' ? Math.min(1, 0.25 + Math.max(0, P.tempo - 1) * 1.5 + Math.max(0, steigen) * 2 + (Math.sin(t * 0.7) > 0.6 ? 0.5 : 0)) : 0.2;
+  ptero.schlagen(t, flatter);
+  fluegelUhr += dt * (0.6 + flatter);
+  if (fluegelUhr > 1.1) { fluegelUhr = 0; if (fliegt && flatter > 0.45) ton.fluegel(); }
+  const bodenHier = Math.max(0, insel.hoehe(P.x, P.z));
+  ptero.schatten.position.set(P.x, bodenHier + 0.08, P.z);
+  const ss = Math.max(0.4, 1.4 - (P.y - bodenHier) * 0.07); ptero.schatten.scale.set(2.2 * ss, 1.1 * ss, 1); ptero.schatten.rotation.z = -P.yaw;
+
+  /* Dinos laufen langsam um ihren Platz */
+  let naechster = null, nd2 = 1e9;
+  for (const z of dinos) {
+    z.warten -= dt;
+    if (!z.ziel && z.warten <= 0) { const a = Math.random() * 6.28, r = 3 + Math.random() * 6; const zx = z.hx + Math.cos(a) * r, zz = z.hz + Math.sin(a) * r; if (insel.hoehe(zx, zz) > 0.8) z.ziel = { x: zx, z: zz }; else z.warten = 1; }
+    let lauf = 0;
+    if (z.ziel) {
+      const dx = z.ziel.x - z.x, dz = z.ziel.z - z.z, d = Math.hypot(dx, dz);
+      if (d < 0.3) { z.ziel = null; z.warten = 2 + Math.random() * 5; }
+      else {
+        const soll = Math.atan2(dx, dz), w = Math.atan2(Math.sin(soll - z.heading), Math.cos(soll - z.heading));
+        z.heading += w * Math.min(1, dt * 2);
+        if (Math.abs(w) < 0.8) { const v = 0.9 + z.groesse * 0.06; z.x += Math.sin(z.heading) * v * dt; z.z += Math.cos(z.heading) * v * dt; lauf = 1; }
+      }
+    }
+    const y = Math.max(0.2, insel.hoehe(z.x, z.z));
+    z.g.position.set(z.x, y, z.z); z.m.group.rotation.y = z.heading;
+    z.m.laufen(t + z.hx, lauf);
+    setzeLabel(z);
+    const dx = z.x - P.x, dz = z.z - P.z, dist = Math.hypot(dx, dz);
+    z.label.position.set(z.x, y + z.groesse * 0.9 + (z.labelArt === 'frage' ? 1.8 + Math.sin(t * 3 + z.hx) * 0.3 : 1.2), z.z);
+    /* ganz nah ausblenden – sonst verdeckt die Schrift die Sicht */
+    z.label.material.opacity = Math.min(Math.max(0, (dist - 6) / 8), z.labelArt === 'frage' ? 1 : Math.max(0, Math.min(1, 1.6 - dist / 45)));
+    z.label.visible = z.label.material.opacity > 0.02;
+    /* Überflogen? → Quiz */
+    if (fliegt && !S.erledigt.has(z.d.id) && dist < 3.2 + z.groesse * 0.35) { starteQuiz(z); return; }
+    /* nächster Dino, der in dieser Runde noch fehlt – unentdeckte zuerst */
+    if (!S.erledigt.has(z.d.id)) { const g = dist * (album.dinos[z.d.id] == null ? 0.6 : 1); if (g < nd2) { nd2 = g; naechster = z; } }
+    /* gedämpftes Brüllen in der Nähe */
+    if (fliegt && dist < 22) { z.bruell -= dt; if (z.bruell < 0) { z.bruell = 8 + Math.random() * 10; if (['raeuber', 'horn', 'langhals', 'entenschnabel'].includes(z.d.form)) ton.bruellen(1 - dist / 22); } }
+  }
+
+  /* Megalodon: zieht Kreise vor der Küste und taucht ab und zu auf (Überraschung) */
+  const ma = t * 0.045 + 1.3, mr = insel.R * 1.12;
+  const mx = Math.cos(ma) * mr, mz = Math.sin(ma) * mr;
+  const zyklus = (t % 26) / 26, oben = zyklus > 0.55 ? Math.sin((zyklus - 0.55) / 0.45 * Math.PI) : 0;
+  const sprung = zyklus > 0.72 && zyklus < 0.8 ? Math.sin((zyklus - 0.72) / 0.08 * Math.PI) : 0;
+  mega.group.position.set(mx, -2.4 + oben * 2.0 + sprung * 4.5, mz);
+  mega.group.rotation.set(-sprung * 0.6 * (zyklus < 0.76 ? 1 : -1), Math.atan2(-Math.sin(ma), Math.cos(ma)) + Math.PI / 2, 0);
+  mega.group.visible = oben > 0.05;
+  mega.schwimmen(t);
+  const md = Math.hypot(mx - P.x, mz - P.z);
+  if (fliegt && mega.group.visible && md < 40 && !megaGesehen) { megaGesehen = true; kit.toast('Huch! Ein Megalodon! 🦈 Flieg drüber!', 2600); }
+  if (fliegt && !S.mega && oben > 0.3 && md < 9) { starteMegaQuiz(); return; }
+
+  /* Kamera */
+  if (S.phase === 'finale' || S.phase === 'ende') {
+    const a = t * 0.15;
+    zp.set(insel.NEST.x + Math.cos(a) * 14, insel.NEST.y + 7, insel.NEST.z + Math.sin(a) * 14); zl.set(insel.NEST.x, insel.NEST.y + 1, insel.NEST.z);
+    if (S.phase === 'finale' && S.finale < 3) { zp.set(P.x - Math.sin(P.yaw) * 10, P.y + 4.5, P.z + Math.cos(P.yaw) * 10); zl.copy(ptero.group.position); }
+  } else {
+    const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    /* Kamera hoch hinter dem Flugsaurier: er fliegt im unteren Drittel, der Blick geht weit nach vorn */
+    zp.set(P.x - fx * 9, P.y + 5.8, P.z - fz * 9); zl.set(P.x + fx * 16, P.y - 3.2, P.z + fz * 16);
+  }
+  const kk = 1 - Math.exp(-dt * 4);
+  camPos.lerp(zp, kk); camLook.lerp(zl, kk);
+  camera.position.copy(camPos);
+  /* Vulkane werden unruhiger: ganz leichtes Beben ab Stufe 3 */
+  const beben = fliegt && stufe() >= 3 ? (stufe() - 2) * 0.04 : 0;
+  if (beben) camera.position.y += Math.sin(t * 23) * beben;
+  camera.lookAt(camLook);
+
+  insel.update(t, dt, { stufe: stufe(), ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen', kamera: camera });
+  ton.grollen(S.ausgang === 'gewonnen' || menu ? 0 : (S.ausgang === 'ausbruch' ? 0.5 : 0.08 + stufe() * 0.1 + (S.zeit % STUFE > STUFE - 8 ? 0.1 : 0)));
+
+  if (fliegt) zeigePfeil(naechster, t);
+  else $('pfeil').hidden = true;
+  zeichneMini(naechster, t);
+  if (t - hudUhr > 0.25 || t < hudUhr) { hudUhr = t; zeigeHud(); }
+}
+const TEST_SCHNELL = () => !!(window.SPIEL && window.SPIEL.schnell); // nur der Durchspiel-Test setzt das
+
+/* Pfeil am Bildschirmrand zum nächsten Dino (nur, wenn der Dino nicht schon gut zu sehen ist) */
+function zeigePfeil(z, t) {
+  const el = $('pfeil');
+  if (!z) { el.hidden = true; return; }
+  tmp.set(z.x, insel.hoehe(z.x, z.z) + z.groesse * 0.5, z.z).project(camera);
+  const hinten = tmp.z > 1;
+  let x = tmp.x, y = tmp.y;
+  if (!hinten && Math.abs(x) < 0.8 && y > -0.55 && y < 0.75) { el.hidden = true; return; }
+  if (hinten) { x = -x; y = -y; if (Math.abs(x) < 0.05 && Math.abs(y) < 0.05) y = -1; }
+  const W = innerWidth, H = innerHeight, a = Math.atan2(x * W, y * H);
+  /* Platz am Rand: oben Anzeigen, unten Steuerkreuz bzw. Minikarte */
+  const cx = W / 2, cy = H * 0.52, rx = W / 2 - 40, ry = H / 2 - (W < 600 ? 150 : 90);
+  const k = 1 / Math.max(Math.abs(Math.sin(a)) / rx, Math.abs(Math.cos(a)) / ry);
+  const px = cx + Math.sin(a) * k, py = cy - Math.cos(a) * k * (1 + 0.04 * Math.sin(t * 5));
+  el.hidden = false;
+  el.style.transform = `translate(${px.toFixed(0)}px,${py.toFixed(0)}px) rotate(${(a * 180 / Math.PI).toFixed(0)}deg)`;
+}
+
+function zeichneMini(ziel, t) {
+  const cv = $('mini');
+  if (cv.classList.contains('hidden')) return;
+  const c = cv.getContext('2d'), w = cv.width;
+  c.drawImage(insel.minikarte, 0, 0, w, w);
+  const k = w / insel.kartenGroesse;
+  for (const z of dinos) {
+    const [px, py] = insel.zuKarte(z.x, z.z).map((v) => v * k);
+    const fertigR = S.erledigt.has(z.d.id), bekannt = album.dinos[z.d.id] != null;
+    c.beginPath(); c.arc(px, py, fertigR ? 5 : 6, 0, 6.283);
+    c.fillStyle = fertigR ? '#2fb457' : (bekannt ? '#ffffff' : '#ff8a1f'); c.fill();
+    c.lineWidth = 2; c.strokeStyle = '#16324f'; c.stroke();
+  }
+  if (ziel && S.phase === 'flug') {
+    const [px, py] = insel.zuKarte(ziel.x, ziel.z).map((v) => v * k);
+    c.beginPath(); c.arc(px, py, 9 + 3 * Math.abs(Math.sin(t * 4)), 0, 6.283); c.lineWidth = 3; c.strokeStyle = '#ff5a1f'; c.stroke();
+  }
+  const [px, py] = insel.zuKarte(P.x, P.z).map((v) => v * k);
+  c.save(); c.translate(px, py); c.rotate(P.yaw);
+  c.beginPath(); c.moveTo(0, -11); c.lineTo(9, 8); c.lineTo(0, 4); c.lineTo(-9, 8); c.closePath();
+  c.fillStyle = '#e8590c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); c.restore();
+}
+
+function zeigeHud() {
+  $('punkte').textContent = `⭐ ${S.punkte} · 🦕 ${S.perfekt}/${ZIEL}`;
+  const rest = Math.max(0, Math.ceil(RUNDE - S.zeit)), st = stufe();
+  $('uhr').textContent = S.ausgang === 'gewonnen' ? '💧' : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+  $('vulkan').classList.toggle('aus', S.ausgang === 'gewonnen');
+  /* Segmente: je Stufe eins mehr; das letzte glüht kurz vor dem Ausbruch */
+  [...document.querySelectorAll('#vulkan .stufen i')].forEach((el, i) => { el.classList.toggle('an', i < st || (i === st && S.zeit > 0)); el.classList.toggle('heiss', st >= 3 && i <= st); });
+}
+
+/* ---------- Ablauf ---------- */
+function setPhase(p) {
+  S.phase = p;
+  kit.setState(p === 'menu' || p === 'album' || p === 'laden' ? 'menu' : p === 'ende' ? 'end' : 'play');
+  /* Menü und offene Fenster: die Szene lebt mit 20 Bildern/s weiter (spart Akku) */
+  loop.setMaxFps(p === 'flug' || p === 'finale' ? 0 : 20);
+  const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale';
+  $('links').hidden = !imSpiel;
+  $('kreuz').hidden = p !== 'flug';
+  $('mini').classList.toggle('hidden', p !== 'flug');
+  if (p !== 'flug') { input.clear(); ziehen.id = null; ziehen.dx = ziehen.dy = 0; }
+}
+
+function neueRunde() {
+  Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0 });
+  S.erledigt = new Set();
+  megaGesehen = false;
+  document.documentElement.classList.remove('ausbruch');
+  Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
+}
+function starten() {
+  neueRunde();
+  kit.show(null);
+  setPhase('flug');
+  ton.musik(true);
+  ton.sprich('Los gehts! Flieg über einen Dino.');
+}
+
+/* ---------- Quiz ---------- */
+let Q = null;   // { z, d, fragen, i, richtig, sonder }
+function starteQuiz(z) {
+  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen });
+  S.letzteTypen = fragen.map((f) => f.typ);
+  Q = { z, d: z.d, fragen, i: 0, richtig: 0, sonder: false, neu: album.dinos[z.d.id] == null };
+  ton.entdeckt();
+  setPhase('quiz');
+  zeigeFrage();
+}
+function starteMegaQuiz() {
+  S.mega = true;
+  const fragen = shuffle(MEGALODON.fragen).map((f) => ({ typ: 'mega', t: f.t, sprich: `${f.t} ${f.a.map((x) => x.replace(/^\S+\s/, '')).join(', oder ')}`, antworten: f.a.map((a) => { const [icon, ...rest] = a.split(' '); return { icon, text: rest.join(' ') }; }), r: f.r, e: f.e }));
+  Q = { z: null, d: MEGALODON, fragen, i: 0, richtig: 0, sonder: true, neu: !album.megalodon };
+  ton.entdeckt();
+  setPhase('quiz');
+  zeigeFrage();
+}
+function zeigeFrage() {
+  const f = Q.fragen[Q.i];
+  const nameBekannt = !(f.typ === 'name' || f.typ === 'schatten') || Q.i > 0;
+  $('quiz-titel').textContent = `${Q.sonder ? '🦈' : '🦕'} ${nameBekannt || Q.sonder ? Q.d.name : 'Wer ist das?'} · Frage ${Q.i + 1} von ${Q.fragen.length}`;
+  $('frage-text').textContent = f.t;
+  $('frage-satz').hidden = !f.satz; $('frage-satz').textContent = f.satz || '';
+  const bild = $('frage-bild');
+  bild.hidden = !f.bildFrage; if (f.bildFrage) bild.src = f.bildFrage; else bild.removeAttribute('src');
+  bild.style.filter = '';
+  const box = $('antworten');
+  box.innerHTML = '';
+  box.className = f.typ === 'schatten' ? 'bilder' : f.zeitleiste ? 'zeitleiste' : f.antworten.length === 2 ? 'zwei' : '';
+  f.antworten.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'gt-option';
+    if (a.bild !== undefined) { const im = document.createElement('img'); im.src = a.bild; im.alt = `Schatten ${i + 1}`; b.appendChild(im); b.setAttribute('aria-label', `Schatten ${i + 1}`); }
+    if (a.icon) { const s = document.createElement('span'); s.className = 'ico'; s.textContent = a.icon; s.setAttribute('aria-hidden', 'true'); b.appendChild(s); }
+    if (a.text) b.appendChild(document.createTextNode(a.text));
+    if (f.zeitleiste) { const s = document.createElement('small'); s.textContent = ['🦎 älteste', '🌴 mittlere', '🌸 jüngste'][i]; b.appendChild(s); }
+    b.addEventListener('click', () => antworte(i, b));
+    box.appendChild(b);
+  });
+  $('rueckmeldung').textContent = '';
+  $('erklaerung').hidden = true;
+  document.querySelector('[data-action="weiter"]').hidden = true;
+  kit.show('quiz');
+  ton.sprich(f.sprich);
+}
+function antworte(i, b) {
+  const f = Q.fragen[Q.i];
+  if (f.beantwortet) return;
+  f.beantwortet = true;
+  const knoepfe = [...$('antworten').children];
+  knoepfe.forEach((k) => { k.disabled = true; });
+  if (i === f.r) {
+    Q.richtig++; S.punkte += 100;
+    b.classList.add('gt-good');
+    $('rueckmeldung').textContent = ['✅ Richtig! Super!', '✅ Richtig! Toll gemacht!', '✅ Genau!'][Math.floor(Math.random() * 3)];
+    ton.richtig();
+    ton.sprich('Richtig!');
+    zeigeHud();
+    setTimeout(naechsteFrage, TEST_SCHNELL() ? 0 : 1300);
+  } else {
+    /* Fehler: freundlich die richtige Antwort zeigen und erklären, dann geht es weiter */
+    b.classList.add('gt-bad');
+    knoepfe[f.r].classList.add('zeige');
+    $('rueckmeldung').textContent = '🙂 Nicht schlimm! So ist es richtig:';
+    $('erklaerung').hidden = false; $('erklaerung').textContent = f.e;
+    ton.falsch();
+    ton.sprich(`Nicht schlimm! ${f.e}`);
+    const w = document.querySelector('[data-action="weiter"]'); w.hidden = false; w.focus({ preventScroll: true, focusVisible: false });
+  }
+}
+function naechsteFrage() {
+  if (!Q || S.phase !== 'quiz') return;
+  Q.i++;
+  if (Q.i < Q.fragen.length) zeigeFrage(); else quizFertig();
+}
+function quizFertig() {
+  const sterne = Q.richtig;
+  const ohneFehler = sterne === Q.fragen.length;
+  let bonus = 0;
+  if (ohneFehler) { bonus = 300; S.punkte += bonus; if (!Q.sonder) S.perfekt++; }
+  if (Q.sonder) { album.megalodon = Math.max(album.megalodon || 0, sterne); album.megalodonEntdeckt = true; }
+  else { S.erledigt.add(Q.d.id); album.dinos[Q.d.id] = Math.max(album.dinos[Q.d.id] ?? 0, sterne); }
+  speichereAlbum();
+  zeigeHud();
+  zeigeSteckbrief(Q.d, { sterne, punkte: Q.richtig * 100 + bonus, ohneFehler, neu: Q.neu, ausQuiz: true });
+}
+
+/* ---------- Steckbrief (nach dem Quiz und im Album) ---------- */
+let steckZurueck = null;
+function zeigeSteckbrief(d, { sterne = null, punkte = null, ohneFehler = false, neu = false, ausQuiz = false } = {}) {
+  $('steck-titel').textContent = ausQuiz ? (neu ? '📖 Neu im Album!' : '📖 Steckbrief') : '📖 Steckbrief';
+  $('steck-bild').src = bildVon(d.id); $('steck-bild').alt = d.name;
+  $('steck-name').textContent = d.name;
+  const st = sterne ?? (d.id === 'megalodon' ? album.megalodon : album.dinos[d.id]) ?? 0;
+  $('steck-sterne').hidden = d.id === 'pteranodon';
+  $('steck-sterne').innerHTML = `${'⭐'.repeat(st)}<span class="leer">${'⭐'.repeat(3 - st)}</span>`;
+  $('steck-punkte').textContent = punkte != null ? `+${punkte} Punkte${ohneFehler ? ' – alles richtig! 🎉' : ''}` : '';
+  const fakten = d.fakten.slice(0, 3);
+  $('steck-fakten').innerHTML = '';
+  fakten.forEach((f) => { const li = document.createElement('li'); li.textContent = f; $('steck-fakten').appendChild(li); });
+  const vg = $('vergleich');
+  vg.hidden = !!d.sonder;
+  let ziel = '';
+  if (ausQuiz && !Q.sonder) {
+    const fehlen = ZIEL - S.perfekt;
+    ziel = fehlen > 0 ? (ohneFehler ? `🌋 Noch ${fehlen} Quiz${fehlen === 1 ? '' : 'ze'} ohne Fehler – dann erlöschen die Vulkane!` : `🌋 Dieses Quiz hatte einen Fehler – es zählt nicht für die ${ZIEL}. Probier den nächsten Dino!`) : '💧 Geschafft! Die Vulkane erlöschen!';
+  }
+  $('steck-ziel').textContent = ziel;
+  $('steck-ziel').hidden = !ziel;
+  const knopf = document.querySelector('[data-action="steck-weiter"]');
+  knopf.textContent = ausQuiz ? (S.perfekt >= ZIEL ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
+  steckZurueck = ausQuiz ? 'flug' : 'album';
+  if (ausQuiz) setPhase('steckbrief');
+  kit.show('steckbrief');
+  if (!d.sonder) requestAnimationFrame(() => zeichneVergleich(d));
+  steckText = `${d.name}. ${fakten.join(' ')}`;
+  ton.sprich(steckText);
+}
+let steckText = '';
+
+/* Größenvergleich: Kind (1,3 m) – Dino – Bus (12 m), als einfache Silhouetten */
+function zeichneVergleich(d) {
+  const cv = $('vergleich'), r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = r.width, H = r.height, boden = H - 22;
+  const links = 14;
+  c.clearRect(0, 0, W, H);
+  const meter = Math.min((W - 30) / (0.8 + d.laenge + 12 + 3), (boden - 6) / Math.max(4, d.laenge * 0.42));
+  let x = links;
+  c.fillStyle = '#e8f3e0'; c.fillRect(0, boden, W, 3);
+  c.fillStyle = '#46617d'; c.font = 'bold 12px "Trebuchet MS",sans-serif'; c.textAlign = 'center';
+  /* Kind */
+  const kh = 1.3 * meter, kw = Math.max(3, 0.35 * meter);
+  c.fillStyle = '#3b8fd8';
+  c.beginPath(); c.arc(x + kw / 2, boden - kh + kw * 0.5, kw * 0.5, 0, 6.283); c.fill();
+  c.fillRect(x + kw * 0.15, boden - kh + kw, kw * 0.7, kh - kw);
+  c.fillStyle = '#46617d'; c.fillText('Kind', x + kw / 2 + 4, boden - kh - 6);
+  x += kw + 1.2 * meter;
+  /* Dino: Schatten-Bild, auf seine Länge gestreckt */
+  const breite = d.laenge * meter, img = new Image();
+  const dx = x;
+  img.onload = () => {
+    const h = breite * img.height / img.width / 0.85;
+    c.drawImage(img, dx - breite * 0.08, boden - h * 0.92, breite / 0.85, h);
+  };
+  img.src = bildVon(d.id, true);
+  c.fillText(`${d.name} (${String(d.laenge).replace('.', ',')} m)`, x + breite / 2, H - 6);
+  x += breite + 1.5 * meter;
+  /* Bus */
+  const bw = 12 * meter, bh = 3.2 * meter;
+  c.fillStyle = '#ffc23d'; c.beginPath(); c.roundRect ? c.roundRect(x, boden - bh, bw, bh * 0.85, 4) : c.rect(x, boden - bh, bw, bh * 0.85); c.fill();
+  c.fillStyle = '#bfe6ff'; for (let i = 0; i < 5; i++) c.fillRect(x + bw * (0.06 + i * 0.18), boden - bh * 0.9, bw * 0.13, bh * 0.3);
+  c.fillStyle = '#333'; [0.2, 0.8].forEach((f) => { c.beginPath(); c.arc(x + bw * f, boden - bh * 0.12, Math.max(2, bh * 0.14), 0, 6.283); c.fill(); });
+  c.fillStyle = '#46617d'; c.fillText('Bus (12 m)', x + bw / 2, H - 6);
+}
+
+function steckWeiter() {
+  ton.stillSprechen();
+  if (steckZurueck === 'album') { zeigeAlbum(); return; }
+  Q = null;
+  if (S.perfekt >= ZIEL) { starteFinale('gewonnen'); return; }
+  kit.show(null);
+  setPhase('flug');
+}
+
+/* ---------- Finale: Vulkane erlöschen (gewonnen) oder brechen sanft aus ---------- */
+function starteFinale(ausgang) {
+  if (S.ausgang) return;
+  S.ausgang = ausgang; S.finale = 0;
+  kit.show(null);
+  setPhase('finale');
+  if (ausgang === 'ausbruch') {
+    document.documentElement.classList.add('ausbruch');
+    ton.ausbruch();
+    kit.toast('🌋 Die Vulkane brechen aus! Schnell ins Nest!', 2600);
+    ton.sprich('Die Vulkane brechen aus! Dein Flugsaurier fliegt schnell ins Nest.');
+  } else {
+    ton.gewonnen();
+    kit.toast('💧 Die Vulkane erlöschen! Du hast es geschafft!', 2600);
+    ton.sprich('Super! Die Vulkane erlöschen. Du hast es geschafft!');
+  }
+}
+async function zeigeEnde() {
+  if (S.phase === 'ende') return;
+  setPhase('ende');
+  ton.musik(false);
+  const gewonnen = S.ausgang === 'gewonnen';
+  album.runden = (album.runden || 0) + 1;
+  speichereAlbum();
+  /* Ergebnis für die Bestenliste: Punkte, bei Gleichstand die kürzere Flugzeit */
+  if (S.punkte > 0) storage.saveScore({ points: S.punkte, seconds: Math.round(S.zeit) });
+  $('ende-emoji').textContent = gewonnen ? '🏆💧🌋' : '🌋🪺';
+  $('ende-titel').textContent = gewonnen ? 'Die Vulkane sind erloschen!' : 'Die Vulkane sind ausgebrochen!';
+  $('ende-text').textContent = gewonnen
+    ? `Du hast ${ZIEL} Quizze ohne Fehler geschafft. Die Insel ist gerettet!`
+    : `Dein Flugsaurier ist sicher im Nest. Du hast ${S.perfekt} von ${ZIEL} Quizzen ohne Fehler geschafft – deine Punkte zählen trotzdem!`;
+  $('ende-punkte').textContent = `⭐ ${S.punkte} Punkte`;
+  const entdeckt = Object.keys(album.dinos).length;
+  $('ende-info').textContent = `📖 Im Album: ${entdeckt} von ${DINOS.length} Dinos${album.megalodonEntdeckt ? ' + Megalodon' : ''} · ⏱ Flugzeit ${Math.floor(S.zeit / 60)}:${String(Math.round(S.zeit % 60)).padStart(2, '0')}`;
+  kit.show('ende');
+  if (gewonnen) ton.gewonnen();
+  ton.sprich(`${$('ende-titel').textContent} Du hast ${S.punkte} Punkte.`);
+}
+
+/* ---------- Album ---------- */
+function zeigeAlbum() {
+  setPhase('album');
+  const liste = $('album-liste');
+  liste.innerHTML = '';
+  const karten = [...DINOS.map((d) => ({ d, sterne: album.dinos[d.id], frei: album.dinos[d.id] != null })),
+    { d: MEGALODON, sterne: album.megalodon, frei: !!album.megalodonEntdeckt, sonder: '🦈 kein Dino' },
+    { d: FLUGSAURIER, sterne: null, frei: true, sonder: '🦅 dein Flugsaurier' }];
+  karten.forEach(({ d, sterne, frei, sonder }) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = `karte${sonder ? ' sonder' : ''}`;
+    if (frei) {
+      const im = document.createElement('img'); im.src = bildVon(d.id); im.alt = ''; b.appendChild(im);
+      const n = document.createElement('b'); n.textContent = d.name; b.appendChild(n);
+      const s = document.createElement('small'); s.textContent = sonder || '⭐'.repeat(sterne || 0) + '☆'.repeat(3 - (sterne || 0)); b.appendChild(s);
+      b.addEventListener('click', () => zeigeSteckbrief(d));
+      b.setAttribute('aria-label', `${d.name} – Steckbrief`);
+    } else {
+      const f = document.createElement('div'); f.className = 'fragez'; f.textContent = '❓'; b.appendChild(f);
+      const n = document.createElement('b'); n.textContent = sonder ? 'Überraschung im Meer' : '???'; b.appendChild(n);
+      b.disabled = true; b.setAttribute('aria-label', 'noch nicht entdeckt');
+    }
+    liste.appendChild(b);
+  });
+  const n = Object.keys(album.dinos).length;
+  $('album-info').textContent = n ? `Du hast ${n} von ${DINOS.length} Dinos entdeckt. Tipp auf eine Karte für den Steckbrief.` : 'Noch leer! Flieg über die Dinos auf der Insel, dann kommen sie in dein Album.';
+  kit.show('album');
+}
+let albumVon = 'start';
+function albumZurueck() {
+  ton.stillSprechen();
+  setPhase(albumVon === 'ende' ? 'ende' : 'menu');
+  kit.show(albumVon);
+}
+async function zeigeStart() {
+  setPhase('menu');
+  kit.show('start');
+  try {
+    const liste = await storage.getScores();
+    const best = liste.reduce((m, s) => Math.max(m, s.points || 0), 0);
+    $('rekord').textContent = best ? `🏅 Dein Rekord: ${best} Punkte` : '';
+  } catch { /* ohne Rekord */ }
+}
+
+/* ---------- Knöpfe ---------- */
+const knopf = (a, fn) => document.querySelectorAll(`[data-action="${a}"]`).forEach((b) => b.addEventListener('click', fn));
+knopf('start', starten);
+knopf('nochmal', starten);
+knopf('album', () => { albumVon = S.phase === 'ende' ? 'ende' : 'start'; zeigeAlbum(); });
+knopf('album-zurueck', albumZurueck);
+knopf('weiter', naechsteFrage);
+knopf('vorlesen', () => { if (Q) ton.sprich(Q.fragen[Q.i].sprich); });
+knopf('vorlesen-steck', () => ton.sprich(steckText));
+knopf('steck-weiter', steckWeiter);
+input.on('aktion', () => { if (S.phase === 'menu' && !document.querySelector('[data-screen="start"]').hidden) starten(); });
+
+/* ---------- Zugang für den Durchspiel-Test (tools/spieltests/dino-vulcano.js) ---------- */
+window.SPIEL = {
+  dinos: DINOS.map((d) => d.id), loop, schnell: false,
+  state: () => ({ phase: S.phase, punkte: S.punkte, perfekt: S.perfekt, zeit: S.zeit, stufe: stufe(), erledigt: S.erledigt.size, yaw: P.yaw, x: P.x, z: P.z, ausgang: S.ausgang }),
+  quiz: () => Q && { id: Q.d.id, i: Q.i, fragen: Q.fragen.map((f) => ({ typ: f.typ, t: f.t, r: f.r, e: f.e, n: f.antworten.length })) },
+  /* Flugsaurier über einen Dino setzen – im nächsten Bild startet sein Quiz */
+  zuDino(id) { const z = dinos.find((x) => x.d.id === id); P.x = z.x; P.z = z.z; },
+  /* Flugsaurier ein Stück vor einen Dino setzen, mit Blick auf ihn (Fotos, Vorschaubild) */
+  vorDino(id, abstand = 22) { const z = dinos.find((x) => x.d.id === id); const a = Math.random() * 6.28; P.x = z.x + Math.cos(a) * abstand; P.z = z.z + Math.sin(a) * abstand; P.yaw = Math.atan2(z.x - P.x, -(z.z - P.z)); P.turn = 0; camPos.set(P.x - Math.sin(P.yaw) * 9, P.y + 5.8, P.z + Math.cos(P.yaw) * 9); },
+  offen: () => dinos.filter((z) => !S.erledigt.has(z.d.id)).map((z) => z.d.id),
+  zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
+  album: () => album,
+  quality: () => quality && quality.stufe,
+};
+
+/* ---------- Start ---------- */
+ladeAlbum();
+if (!THREE) $('loading').textContent = 'Das Spiel konnte nicht geladen werden. Bitte lade die Seite neu.';
+else {
+  try { baueSzene(); } catch (e) {
+    $('loading').textContent = 'Dein Browser kann leider kein 3D (WebGL). Bitte probiere einen anderen Browser.';
+    throw e;
+  }
+  /* Kamera sofort hinter den Flugsaurier */
+  neueRunde();
+  camPos.set(P.x - Math.sin(P.yaw) * 9.5, P.y + 4.6, P.z + Math.cos(P.yaw) * 9.5); camLook.set(P.x, P.y, P.z);
+  fertig = true;
+  $('loading').hidden = true;
+  zeigeStart();
+  loop.start();
+}

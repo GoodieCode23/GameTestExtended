@@ -121,7 +121,10 @@ export default async function (t) {
     t.check(`${size}: Ergebnis angezeigt`, new RegExp(`Fehlversuche: ${fehler} · Zeit: .*\\d+ s`).test(await game.textContent('#ergebnis')), await game.textContent('#ergebnis'));
     await page.waitForSelector('.html-game-toast');
     t.check(`${size}: Ergebnis gespeichert (${fehler} Fehlversuche)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === fehler, JSON.stringify(page.scores));
-    t.check(`${size}: Spielstand gespeichert (1 Fall gelöst)`, page.states.some((s) => s.game_key === t.game.key && s.data.faelle === 1), JSON.stringify(page.states));
+    /* Die App speichert den Spielstand gesammelt nach etwa 1 Sekunde in game_states */
+    const gespeichert = () => page.states.some((s) => s.game_key === t.game.key && s.data.faelle === 1);
+    for (let n = 0; n < 40 && !gespeichert(); n++) await page.waitForTimeout(100);
+    t.check(`${size}: Spielstand gespeichert (1 Fall gelöst)`, gespeichert(), JSON.stringify(page.states));
     await t.shot(page, `ende-${size}`);
 
     await game.click('[data-action="nochmal"]');

@@ -1,0 +1,163 @@
+/* Durchspiel-Test für „Dino Vulcano“. Aufruf: node tools/spieltest.js dino-vulcano
+   Das Spiel bietet window.SPIEL (state(), quiz(), offen(), zuDino(id), zeitVor(s), album(), schnell).
+   Mit SPIEL.schnell = true entfallen die kurzen Wartezeiten nach richtigen Antworten und der Flug ins Nest.
+   Geprüft wird auf Computer und Handy hoch: Start-Bildschirm, Album (17 Karten), Leiste des Kits (Pause, Ton,
+   Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
+   5 Quizze ohne Fehler → Vulkane erlöschen, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
+   Am Computer zusätzlich: Vulkanausbruch nach 5:00 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
+
+/* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
+const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
+
+async function quizLoesen(t, game, size, { fehler = false } = {}) {
+  let fehlerGemacht = false;
+  for (let i = 0; i < 3; i++) {
+    await game.waitForFunction((n) => {
+      const q = SPIEL.quiz();
+      return q && q.i === n && !document.querySelector('[data-screen="quiz"]').hidden && document.querySelector('#antworten .gt-option:not([disabled])');
+    }, i);
+    const q = await game.evaluate(() => SPIEL.quiz());
+    const f = q.fragen[i];
+    const knoepfe = game.locator('#antworten .gt-option');
+    if (fehler && i === 0) {
+      await knoepfe.nth(f.r === 0 ? 1 : 0).click();
+      t.check(`${size}: falsche Antwort → freundliche Erklärung (${f.typ})`, (await game.textContent('#rueckmeldung')).includes('Nicht schlimm') && (await game.textContent('#erklaerung')) === f.e);
+      t.check(`${size}: richtige Antwort wird gezeigt`, await game.locator('#antworten .gt-option.zeige').count() === 1);
+      await game.click('[data-action="weiter"]');
+      fehlerGemacht = true;
+    } else {
+      await knoepfe.nth(f.r).click();
+    }
+  }
+  await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+  return fehlerGemacht;
+}
+
+export default async function (t) {
+  for (const [size, options] of [['computer', t.DESK], ['handy', t.PHONE]]) {
+    const touch = size !== 'computer';
+    const page = await t.newPage(options);
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await ohneAnimation(game);
+    t.check(`${size}: Start-Bildschirm mit „🏠 Alle Spiele“`, await game.locator('[data-screen="start"] a[href="../../#/"][target="_top"]').isVisible());
+
+    /* Album vom Start aus: 15 Dinos + 2 Sonderkarten, noch alles verdeckt */
+    await game.click('[data-screen="start"] [data-action="album"]');
+    await game.waitForSelector('[data-screen="album"]', { state: 'visible' });
+    t.check(`${size}: Album mit 17 Karten (noch verdeckt)`, await game.locator('.karte').count() === 17 && await game.locator('.karte:disabled').count() === 16);
+    await game.click('[data-action="album-zurueck"]');
+    await game.waitForSelector('[data-screen="start"]', { state: 'visible' });
+
+    await game.click('[data-screen="start"] [data-action="start"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+
+    /* Leiste und Pause aus dem Kit */
+    t.check(`${size}: Leiste mit Pause, Ton und Alle Spiele`,
+      await game.locator('.gt-bar [aria-label="Pause"]').isVisible() && await game.locator('.gt-bar a[href="../../#/"][target="_top"]').isVisible());
+    await game.click('.gt-bar [aria-label="Pause"]');
+    t.check(`${size}: Pause-Fenster`, await game.locator('[data-gt="pause"]').isVisible());
+    const zeitPause = await game.evaluate(() => SPIEL.state().zeit);
+    await game.click('[data-gt="weiter"]');
+    t.check(`${size}: weiter nach der Pause, Vulkan-Uhr stand still`, await game.locator('[data-gt="pause"]').isHidden() && (await game.evaluate(() => SPIEL.state().zeit)) - zeitPause < 1);
+
+    /* Steuerung: Pfeiltaste bzw. Steuerkreuz */
+    const yaw0 = await game.evaluate(() => SPIEL.state().yaw);
+    if (touch) {
+      const btn = game.locator('#kreuz .gt-ctl').nth(1);
+      const box = await btn.boundingBox();
+      t.check(`${size}: Steuerkreuz groß genug`, box && box.width >= 48 && box.height >= 48, box && `${Math.round(box.width)}×${Math.round(box.height)}`);
+      await btn.dispatchEvent('pointerdown');
+      await game.waitForFunction((y) => SPIEL.state().yaw < y - 0.2, yaw0);
+      await btn.dispatchEvent('pointerup');
+    } else {
+      await page.keyboard.down('ArrowLeft');
+      await game.waitForFunction((y) => SPIEL.state().yaw < y - 0.2, yaw0);
+      await page.keyboard.up('ArrowLeft');
+    }
+    t.check(`${size}: Flugsaurier lässt sich lenken`, true);
+    await t.shot(page, `flug-${size}`);
+
+    /* Quiz 1 mit einem Fehler: Erklärung, kommt ins Album, zählt aber nicht für die 5 */
+    await game.evaluate(() => { SPIEL.schnell = true; });
+    const erste = (await game.evaluate(() => SPIEL.offen()))[0];
+    await game.evaluate((id) => SPIEL.zuDino(id), erste);
+    await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
+    t.check(`${size}: Überfliegen startet das Quiz`, true);
+    if (size === 'handy') await t.shot(page, 'quiz-handy');
+    await quizLoesen(t, game, size, { fehler: true });
+    let st = await game.evaluate(() => SPIEL.state());
+    t.check(`${size}: Quiz mit Fehler: 200 Punkte, zählt nicht`, st.punkte === 200 && st.perfekt === 0, JSON.stringify(st));
+    t.check(`${size}: Steckbrief mit 3 Fakten und Größenvergleich`, await game.locator('#steck-fakten li').count() === 3 && await game.locator('#vergleich').isVisible());
+    if (size === 'handy') await t.shot(page, 'steckbrief-handy');
+    await game.click('[data-action="steck-weiter"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+
+    /* 5 Quizze ohne Fehler → die Vulkane erlöschen */
+    for (let n = 0; n < 5; n++) {
+      const id = (await game.evaluate(() => SPIEL.offen()))[0];
+      await game.evaluate((x) => SPIEL.zuDino(x), id);
+      await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
+      await quizLoesen(t, game, size);
+      await game.click('[data-action="steck-weiter"]');
+    }
+    await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
+    st = await game.evaluate(() => SPIEL.state());
+    t.check(`${size}: Gewinn: Vulkane erloschen`, st.ausgang === 'gewonnen' && (await game.textContent('#ende-titel')).includes('erloschen'));
+    t.check(`${size}: Punkte 200 + 5 × 600 = 3200`, st.punkte === 3200, st.punkte);
+    t.check(`${size}: Ende mit „Nochmal spielen“ und „🏠 Alle Spiele“`, await game.locator('[data-action="nochmal"]').isVisible() && await game.locator('[data-screen="ende"] a[href="../../#/"]').isVisible());
+    await page.waitForSelector('.html-game-toast');
+    t.check(`${size}: Ergebnis gespeichert (3200 Punkte, Flugzeit)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === 3200 && page.scores[0].seconds >= 0, JSON.stringify(page.scores));
+    /* Die App bündelt Spielstände (speichert höchstens einmal pro Sekunde) – kurz darauf warten */
+    const albumVoll = () => page.states.some((r) => r.game_key === t.game.key && Object.keys(r.data.dinos || {}).length === 6 && r.data.runden === 1);
+    for (let i = 0; i < 40 && !albumVoll(); i++) await page.waitForTimeout(100);
+    t.check(`${size}: Album im Spielstand (6 Dinos, 1 Runde)`, albumVoll(), JSON.stringify(page.states.at(-1)?.data));
+    await t.shot(page, `ende-${size}`);
+
+    await game.click('[data-screen="ende"] [data-action="album"]');
+    t.check(`${size}: Album zeigt 6 entdeckte Dinos`, await game.locator('.karte:not(:disabled)').count() === 7); // + Flugsaurier
+    await game.locator('.karte:not(:disabled)').first().click();
+    await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+    await game.click('[data-action="steck-weiter"]');
+    await game.click('[data-action="album-zurueck"]');
+    await game.click('[data-action="nochmal"]');
+    st = await game.evaluate(() => SPIEL.state());
+    t.check(`${size}: „Nochmal spielen“ startet eine neue Runde`, st.phase === 'flug' && st.punkte === 0 && st.erledigt === 0 && st.zeit < 2);
+  }
+
+  /* Vulkanausbruch nach 5:00 – die Punkte zählen trotzdem */
+  {
+    const page = await t.newPage(t.DESK);
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await ohneAnimation(game);
+    await game.click('[data-screen="start"] [data-action="start"]');
+    await game.evaluate(() => { SPIEL.schnell = true; SPIEL.zuDino(SPIEL.offen()[0]); });
+    await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
+    await quizLoesen(t, game, 'Ausbruch');
+    await game.click('[data-action="steck-weiter"]');
+    await game.evaluate(() => { SPIEL.schnell = false; SPIEL.zeitVor(3 * 75 + 10); });
+    await game.waitForFunction(() => SPIEL.state().stufe === 3 && document.querySelectorAll('#vulkan .stufen i.heiss').length >= 3);
+    t.check('Ausbruch: Vulkane werden stufenweise unruhiger (Stufe 3)', true);
+    await game.evaluate(() => SPIEL.zeitVor(100));
+    await game.waitForFunction(() => SPIEL.state().ausgang === 'ausbruch');
+    await t.shot(page, 'ausbruch-computer');
+    await game.evaluate(() => { SPIEL.schnell = true; });
+    await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
+    t.check('Ausbruch: Ende „ausgebrochen“, Punkte zählen', (await game.textContent('#ende-titel')).includes('ausgebrochen') && (await game.evaluate(() => SPIEL.state().punkte)) === 600);
+    await page.waitForSelector('.html-game-toast');
+    t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 300, JSON.stringify(page.scores));
+  }
+
+  /* Handy quer: das Spiel ist für hochkant gebaut → „Bitte Gerät drehen“, Spiel pausiert */
+  {
+    const page = await t.newPage(t.PHONE_QUER);
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    t.check('handy-quer: Hinweis „Bitte dreh dein Gerät hochkant“', await game.locator('.gt-turn').isVisible() && (await game.textContent('.gt-turn')).includes('hochkant'));
+    await t.shot(page, 'handy-quer');
+  }
+}
