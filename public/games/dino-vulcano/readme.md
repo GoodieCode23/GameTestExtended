@@ -8,15 +8,17 @@ Zeitalter, Größe und Besonderheiten der Dinos.
 
 ## Spielablauf
 
-- Eine Runde dauert höchstens **5 Minuten Flugzeit**. Die Vulkane zeigen die Zeit: alle 75 Sekunden werden sie eine
+- Eine Runde dauert höchstens **2:30 Minuten Flugzeit**. Die Vulkane zeigen die Zeit: alle 37,5 Sekunden werden sie eine
   Stufe unruhiger (mehr und dunklerer Rauch, stärkere Glut, lauteres Grollen, ab Stufe 3 ein leichtes Beben).
-  Nach 5:00 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
+  Nach 2:30 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
   Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem.
 - Die Uhr läuft **nur im Flug**. Während Quiz und Steckbrief steht sie: Die Kinder können in Ruhe lesen und zuhören.
 - **Ziel:** 5 Dino-Quizze ganz ohne Fehler. Dann erlöschen die Vulkane, und die Runde ist gewonnen.
   Ein Quiz mit Fehler kommt trotzdem ins Album, zählt aber nicht für die 5.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
   (noch nicht entdeckte Dinos zuerst). Über unentdeckten Dinos schwebt ein „?“, entdeckte tragen ihren Namen.
+- **Album im Flug:** Der Knopf 📖 oben links öffnet das Dino-Album. Solange es offen ist, steht die Vulkan-Uhr;
+  „Zurück“ führt wieder in den Flug.
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
   Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
 

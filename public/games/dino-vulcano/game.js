@@ -6,7 +6,7 @@
    Dateien: dinos.js (Steckbriefe) · fragen.js (Quizfragen) · modelle.js (3D-Modelle) · insel.js (Welt) · ton.js (Klänge)
 
    Ablauf einer Runde:
-     Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 75 s, Ausbruch nach 5:00)
+     Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 37,5 s, Ausbruch nach 2:30)
      → über einen Dino fliegen = Quiz mit 3 Fragen (100 Punkte je richtige Antwort, +300 für ein Quiz ohne Fehler)
      → Steckbrief → weiterfliegen.  5 Quizze ohne Fehler = Vulkane erlöschen (gewonnen).
      Sonst sanfter Ausbruch mit Ascheregen, der Flugsaurier fliegt ins Nest – die Punkte zählen trotzdem.
@@ -24,7 +24,7 @@ import { createTon } from './ton.js';
 
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
-const RUNDE = 300, STUFE = 75, ZIEL = 5;          // Sekunden je Runde, je Vulkanstufe; Quizze ohne Fehler zum Sieg
+const RUNDE = 150, STUFE = RUNDE / 4, ZIEL = 5;          // Sekunden je Runde, je Vulkanstufe; Quizze ohne Fehler zum Sieg
 
 /* ---------- Kit ---------- */
 const ton = createTon();
@@ -398,6 +398,7 @@ function setPhase(p) {
   const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale';
   $('links').hidden = !imSpiel;
   $('kreuz').hidden = p !== 'flug';
+  $('album-knopf').hidden = p !== 'flug';
   $('mini').classList.toggle('hidden', p !== 'flug');
   if (p !== 'flug') { input.clear(); ziehen.id = null; ziehen.dx = ziehen.dy = 0; }
 }
@@ -654,6 +655,8 @@ function zeigeAlbum() {
 let albumVon = 'start';
 function albumZurueck() {
   ton.stillSprechen();
+  /* aus dem Flug geöffnet: weiterfliegen (die Vulkan-Uhr stand solange still) */
+  if (albumVon === 'flug') { kit.show(null); setPhase('flug'); return; }
   setPhase(albumVon === 'ende' ? 'ende' : 'menu');
   kit.show(albumVon);
 }
@@ -672,6 +675,8 @@ const knopf = (a, fn) => document.querySelectorAll(`[data-action="${a}"]`).forEa
 knopf('start', starten);
 knopf('nochmal', starten);
 knopf('album', () => { albumVon = S.phase === 'ende' ? 'ende' : 'start'; zeigeAlbum(); });
+/* Album-Knopf oben links im Flug */
+knopf('album-flug', () => { if (S.phase !== 'flug') return; albumVon = 'flug'; ton.stillSprechen(); zeigeAlbum(); });
 knopf('album-zurueck', albumZurueck);
 knopf('weiter', naechsteFrage);
 knopf('vorlesen', () => { if (Q) ton.sprich(Q.fragen[Q.i].sprich); });

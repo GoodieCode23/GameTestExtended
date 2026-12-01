@@ -20,6 +20,8 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 
 /* oben links: Punkte und Vulkan-Uhr (oben rechts liegt die Leiste des Kits) */
 #links { position: fixed; z-index: 50; top: var(--gt-top); left: var(--gt-left); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; max-width: calc(100vw - var(--gt-bar-space) - 20px); }
+#links .zeile { display: flex; align-items: center; gap: 8px; }
+#album-knopf { pointer-events: auto; flex: none; }
 #vulkan { background: var(--gt-panel); border-radius: 16px; padding: 6px 10px; box-shadow: var(--gt-shadow); display: flex; align-items: center; gap: 8px; font-weight: 800; }
 #vulkan .stufen { display: flex; gap: 3px; }
 #vulkan .stufen i { width: 14px; height: 16px; border-radius: 4px; background: #e6ddd2; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
@@ -137,8 +139,8 @@ html.gt-ios .karte b { font-weight: 700; }
 <div id="loading" class="gt-loading">🦕 Die Urzeitinsel wird gebaut …</div>
 
 <div id="links" hidden>
-  <span class="gt-pill" id="punkte">⭐ 0 · 🦕 0/5</span>
-  <div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">5:00</span></div>
+  <div class="zeile"><button type="button" class="gt-icon" id="album-knopf" data-action="album-flug" aria-label="Dino-Album" title="Dino-Album" hidden>📖</button><span class="gt-pill" id="punkte">⭐ 0 · 🦕 0/5</span></div>
+  <div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">2:30</span></div>
 </div>
 <div id="pfeil" hidden><svg viewBox="0 0 40 40" width="58" height="58"><polygon points="20,3 36,34 20,26 4,34" fill="#ff8a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
 <canvas id="mini" class="hud hidden" width="220" height="220"></canvas>
