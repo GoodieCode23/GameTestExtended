@@ -4,6 +4,8 @@
    anders ist als bei den Flugspielen: Runde mit Vulkan-Uhr, Quiz beim Überfliegen, Album über die Runden.
 
    Dateien: dinos.js (Steckbriefe) · fragen.js (Quizfragen) · modelle.js (3D-Modelle) · insel.js (Welt) · ton.js (Klänge)
+            abenteuer.js (Wasserfall, Höhle, Ringflug, Aufwind) · sammeln.js (Bernstein, Dino-Ei, Fossilien)
+            himmel.js · ueberraschungen.js
 
    Ablauf einer Runde:
      Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 37,5 s, Ausbruch nach 2:30)
@@ -15,10 +17,12 @@ import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
 import { isMobile } from '../shared/flug/flug.js';
 import { makeLabel } from '../shared/flug/karte.js';
 import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
-import { baueQuiz, shuffle } from './fragen.js';
+import { baueQuiz, kartenFrage, shuffle, verfuegbareTypen } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
 import { baueUeberraschungen } from './ueberraschungen.js';
+import { baueAbenteuer } from './abenteuer.js';
+import { baueSammeln, FOSSIL_TEILE } from './sammeln.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
 
@@ -38,23 +42,25 @@ const { input, storage } = kit;
 
 /* ---------- Zustand ---------- */
 const S = {
-  phase: 'laden',        // laden | menu | album | flug | quiz | steckbrief | finale | ende
+  phase: 'laden',        // laden | menu | album | flug | quiz | steckbrief | graben | finale | ende
   zeit: 0,               // Flugzeit der Runde (s) – die Vulkan-Uhr
   punkte: 0, perfekt: 0, erledigt: new Set(), mega: false,
+  bernstein: 0,          // Bernstein in dieser Runde (zählt nicht für die Bestenliste)
   ausgang: null,         // 'gewonnen' | 'ausbruch'
   finale: 0,             // Sekunden seit Beginn des Finales (Flug zum Nest)
   letzteTypen: [],
   t: 0,
 };
 const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
-let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0 };
-let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra;
+/* Album (Spielstand): dinos = bestes Quiz je Dino, typen = richtig beantwortete Fragearten, babys, fossilien (0–3), bernstein (gesamt) */
+let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0, typen: {}, babys: {}, fossilien: {}, bernstein: 0, muecke: false };
+let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra, abenteuer, sammeln, kameraArt = null;
 const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
 let fertig = false;
 
 function ladeAlbum() {
   const s = storage.loadProgress();
-  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0 };
+  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0, typen: s.typen || {}, babys: s.babys || {}, fossilien: s.fossilien || {}, bernstein: s.bernstein || 0, muecke: !!s.muecke };
 }
 const speichereAlbum = () => storage.saveProgress(album);
 
@@ -95,6 +101,10 @@ function baueSzene() {
   mega = baueMegalodon(); mega.group.scale.setScalar(9); scene.add(mega.group);
   /* Überraschungen: Geysir, Dino-Babys, Flugsaurier-Schwarm, Felsbogen, Plesiosaurier, springende Fische */
   extra = baueUeberraschungen(scene, insel, { mobil: isMobile, dinos });
+  /* Wasserfall, Höhle, Ringflug, Aufwind */
+  abenteuer = baueAbenteuer(scene, insel, { mobil: isMobile, ton });
+  /* Bernstein, Dino-Ei, Fossilien */
+  sammeln = baueSammeln(scene, insel, { mobil: isMobile, ton, abenteuer, dinos: DINOS, baueDino });
   himmel.vorbereiten(camera);
 
   addEventListener('resize', groesse); groesse();
@@ -204,26 +214,35 @@ function update(dt) {
     if (ziehen.id != null) lenk += Math.max(-1, Math.min(1, ziehen.dx / 70));
     lenk = Math.max(-1, Math.min(1, lenk));
     if (input.down('hoch') || ziehen.dy < -50) tempo = 1.45; else if (input.down('runter') || ziehen.dy > 50) tempo = 0.6;
-    /* zu weit draußen: sanft zurück zur Insel lenken */
+    /* zu weit draußen: sanft zurück zur Insel lenken (die Nachbarinsel liegt noch innerhalb) */
     const dm = Math.hypot(P.x, P.z);
-    if (dm > insel.R * 1.3) {
+    if (dm > insel.R * 1.5) {
       const zurueck = Math.atan2(-P.x, P.z) - P.yaw, w = Math.atan2(Math.sin(zurueck), Math.cos(zurueck));
       lenk = Math.max(-1, Math.min(1, w * 2));
       if (t - wandToast > 4) { kit.toast('Da ist nur Meer – zurück zur Insel! 🏝️'); wandToast = t; }
     }
   } else if (menu) { lenk = 0.35; tempo = 0.8; }
 
+  /* Abenteuer: Höhle, Ringe, Aufwind führen den Flug ein wenig */
+  let hilfe = null;
+  if (fliegt && !FOTO()) {
+    hilfe = abenteuer.steuern(P, { lenk, tempo, dt });
+    lenk = hilfe.lenk; tempo = hilfe.tempo;
+    if (hilfe.hinweis) kit.toast(hilfe.hinweis, 2600);
+  }
   if (fliegt || menu) {
     P.turn += (lenk - P.turn) * Math.min(1, dt * 5);
     P.yaw += P.turn * 1.2 * dt;
     P.tempo += (tempo - P.tempo) * Math.min(1, dt * 2);
-    const sp = FOTO() ? 0 : 9 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const sp = FOTO() ? 0 : 10 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     P.x += fx * sp * dt; P.z += fz * sp * dt;
     /* Höhe automatisch: über den Boden voraus, nie in einen Vulkan */
     let boden = 0;
     for (const a of [0, 6, 12, 20]) boden = Math.max(boden, insel.hoehe(P.x + fx * a, P.z + fz * a));
-    const zielY = Math.max(8, boden + 6.5);
-    P.y += (zielY - P.y) * Math.min(1, dt * (zielY > P.y ? 2.2 : 0.8));
+    let zielY = Math.max(8, boden + 6.5), rate = zielY > P.y ? 2.2 : 0.8;
+    if (hilfe && hilfe.zielY != null) { zielY = hilfe.zielY; rate = hilfe.rate; }
+    else if (hilfe && hilfe.rate != null && zielY < P.y) rate = hilfe.rate;   // nach dem Aufwind langsam sinken
+    P.y += (zielY - P.y) * Math.min(1, dt * rate);
   } else if (S.phase === 'finale') {
     /* zum Nest fliegen und landen */
     S.finale += dt;
@@ -305,6 +324,7 @@ function update(dt) {
   if (fliegt && !FOTO() && !S.mega && oben > 0.3 && md < 9) { starteMegaQuiz(); return; }
 
   /* Kamera */
+  kameraArt = fliegt && hilfe ? hilfe.kamera : (fliegt ? kameraArt : null);
   if (S.phase === 'finale' || S.phase === 'ende') {
     const a = t * 0.15;
     zp.set(insel.NEST.x + Math.cos(a) * 14, insel.NEST.y + 7, insel.NEST.z + Math.sin(a) * 14); zl.set(insel.NEST.x, insel.NEST.y + 1, insel.NEST.z);
@@ -313,6 +333,9 @@ function update(dt) {
     const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     /* Kamera hoch hinter dem Flugsaurier: er fliegt im unteren Drittel, der Blick geht weit nach vorn */
     zp.set(P.x - fx * 9, P.y + 5.8, P.z - fz * 9); zl.set(P.x + fx * 16, P.y - 3.2, P.z + fz * 16);
+    /* in der Höhle tief und nah dahinter, im Aufwind weit zurück mit Blick über die Insel */
+    if (kameraArt === 'tunnel') { zp.set(P.x - fx * 6.5, P.y + 1.4, P.z - fz * 6.5); zl.set(P.x + fx * 14, P.y - 0.4, P.z + fz * 14); }
+    else if (kameraArt === 'hoch') { zp.set(P.x - fx * 15, P.y + 9, P.z - fz * 15); zl.set(P.x + fx * 22, P.y - 9, P.z + fz * 22); }
   }
   const kk = 1 - Math.exp(-dt * 4);
   camPos.lerp(zp, kk); camLook.lerp(zl, kk);
@@ -326,6 +349,12 @@ function update(dt) {
   /* echte Schatten nur im Flug (im Menü und hinter Fenstern liegt die Szene unscharf unter dem Glas) */
   himmel.imFlug(fliegt || S.phase === 'finale');
   himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
+  abenteuer.update(t, dt, camera);
+  const ev = sammeln.update(t, dt, { P, fliegt: fliegt && !FOTO(), kamera: camera });
+  if (ev.bernstein) { S.bernstein += ev.bernstein; album.bernstein += ev.bernstein; if (ev.muecke) album.muecke = true; speichereAlbum(); zeigeHud(); }
+  if (ev.ei) { album.babys[ev.ei.id] = true; speichereAlbum(); kit.toast(`🐣 Ein Baby-${ev.ei.name} ist geschlüpft! Es ist jetzt in deinem Album.`, 3200); }
+  else if (ev.hinweis && fliegt) kit.toast(ev.hinweis, 3000);
+  if (ev.graben && fliegt) { starteGraben(ev.graben); return; }
   const hinweis = extra.update(t, dt, { spieler: P, fliegt });
   if (hinweis && fliegt) kit.toast(hinweis, 2800);
   ton.grollen(S.ausgang === 'gewonnen' || menu ? 0 : (S.ausgang === 'ausbruch' ? 0.5 : 0.08 + stufe() * 0.1 + (S.zeit % STUFE > STUFE - 8 ? 0.1 : 0)));
@@ -381,6 +410,7 @@ function zeichneMini(ziel, t) {
 
 function zeigeHud() {
   $('punkte').textContent = `⭐ ${S.punkte} · 🦕 ${S.perfekt}/${ZIEL}`;
+  $('bern-anzeige').textContent = `🟠 ${S.bernstein || 0}`; $('bern-anzeige').hidden = !S.bernstein;
   const rest = Math.max(0, Math.ceil(RUNDE - S.zeit)), st = stufe();
   $('uhr').textContent = S.ausgang === 'gewonnen' ? '💧' : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
   $('vulkan').classList.toggle('aus', S.ausgang === 'gewonnen');
@@ -395,7 +425,7 @@ function setPhase(p) {
   /* Menü und offene Fenster: die Szene lebt mit 20 Bildern/s weiter (spart Akku) */
   /* hinter dem Glas der Fenster bewegt sich die Szene nur sanft: 12 Bilder/s reichen und sparen Akku */
   loop.setMaxFps(p === 'flug' || p === 'finale' ? 0 : 12);
-  const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale';
+  const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale' || p === 'graben';
   $('links').hidden = !imSpiel;
   $('kreuz').hidden = p !== 'flug';
   $('album-knopf').hidden = p !== 'flug';
@@ -406,7 +436,8 @@ function setPhase(p) {
 function neueRunde() {
   Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0 });
   S.erledigt = new Set();
-  megaGesehen = false; if (extra) extra.neueRunde();
+  megaGesehen = false; if (extra) extra.neueRunde(); if (abenteuer) abenteuer.neueRunde(); if (sammeln) sammeln.neueRunde(album);
+  S.bernstein = 0;
   document.documentElement.classList.remove('ausbruch');
   Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
 }
@@ -421,7 +452,9 @@ function starten() {
 /* ---------- Quiz ---------- */
 let Q = null;   // { z, d, fragen, i, richtig, sonder }
 function starteQuiz(z) {
-  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen });
+  /* Frage 1 → Lernkarte → Frage 2 → Frage zur Lernkarte */
+  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen }).slice(0, 2);
+  fragen.push(kartenFrage(z.d));
   S.letzteTypen = fragen.map((f) => f.typ);
   Q = { z, d: z.d, fragen, i: 0, richtig: 0, sonder: false, neu: album.dinos[z.d.id] == null };
   ton.entdeckt();
@@ -430,7 +463,8 @@ function starteQuiz(z) {
 }
 function starteMegaQuiz() {
   S.mega = true;
-  const fragen = shuffle(MEGALODON.fragen).map((f) => ({ typ: 'mega', t: f.t, sprich: `${f.t} ${f.a.map((x) => x.replace(/^\S+\s/, '')).join(', oder ')}`, antworten: f.a.map((a) => { const [icon, ...rest] = a.split(' '); return { icon, text: rest.join(' ') }; }), r: f.r, e: f.e }));
+  const fragen = shuffle(MEGALODON.fragen).map((f) => ({ typ: 'mega', t: f.t, sprich: `${f.t} ${f.a.map((x) => x.replace(/^\S+\s/, '')).join(', oder ')}`, antworten: f.a.map((a) => { const [icon, ...rest] = a.split(' '); return { icon, text: rest.join(' ') }; }), r: f.r, e: f.e })).slice(0, 2);
+  fragen.push(kartenFrage(MEGALODON));
   Q = { z: null, d: MEGALODON, fragen, i: 0, richtig: 0, sonder: true, neu: !album.megalodon };
   ton.entdeckt();
   setPhase('quiz');
@@ -439,7 +473,8 @@ function starteMegaQuiz() {
 function zeigeFrage() {
   const f = Q.fragen[Q.i];
   const nameBekannt = !(f.typ === 'name' || f.typ === 'schatten') || Q.i > 0;
-  $('quiz-titel').textContent = `${Q.sonder ? '🦈' : '🦕'} ${nameBekannt || Q.sonder ? Q.d.name : 'Wer ist das?'} · Frage ${Q.i + 1} von ${Q.fragen.length}`;
+  $('quiz-titel').textContent = f.typ === 'karte' ? `📖 Hast du genau gelesen? · Frage ${Q.i + 1} von ${Q.fragen.length}`
+    : `${Q.sonder ? '🦈' : '🦕'} ${nameBekannt || Q.sonder ? Q.d.name : 'Wer ist das?'} · Frage ${Q.i + 1} von ${Q.fragen.length}`;
   $('frage-text').textContent = f.t;
   $('frage-satz').hidden = !f.satz; $('frage-satz').textContent = f.satz || '';
   const bild = $('frage-bild');
@@ -472,6 +507,7 @@ function antworte(i, b) {
   knoepfe.forEach((k) => { k.disabled = true; });
   if (i === f.r) {
     Q.richtig++; S.punkte += 100;
+    if (!Q.sonder) { const ty = album.typen[Q.d.id] || (album.typen[Q.d.id] = []); if (!ty.includes(f.typ)) ty.push(f.typ); }
     b.classList.add('gt-good');
     $('rueckmeldung').textContent = ['✅ Richtig! Super!', '✅ Richtig! Toll gemacht!', '✅ Genau!'][Math.floor(Math.random() * 3)];
     ton.richtig();
@@ -492,6 +528,8 @@ function antworte(i, b) {
 function naechsteFrage() {
   if (!Q || S.phase !== 'quiz') return;
   Q.i++;
+  /* nach der ersten Frage: Lernkarte – die letzte Frage wird zu ihr gestellt */
+  if (Q.i === 1 && !Q.karteGelesen) { zeigeSteckbrief(Q.d, { modus: 'lernen' }); return; }
   if (Q.i < Q.fragen.length) zeigeFrage(); else quizFertig();
 }
 function quizFertig() {
@@ -503,39 +541,71 @@ function quizFertig() {
   else { S.erledigt.add(Q.d.id); album.dinos[Q.d.id] = Math.max(album.dinos[Q.d.id] ?? 0, sterne); }
   speichereAlbum();
   zeigeHud();
-  zeigeSteckbrief(Q.d, { sterne, punkte: Q.richtig * 100 + bonus, ohneFehler, neu: Q.neu, ausQuiz: true });
+  zeigeSteckbrief(Q.d, { modus: 'ergebnis', sterne, punkte: Q.richtig * 100 + bonus, ohneFehler, neu: Q.neu });
 }
 
-/* ---------- Steckbrief (nach dem Quiz und im Album) ---------- */
-let steckZurueck = null;
-function zeigeSteckbrief(d, { sterne = null, punkte = null, ohneFehler = false, neu = false, ausQuiz = false } = {}) {
-  $('steck-titel').textContent = ausQuiz ? (neu ? '📖 Neu im Album!' : '📖 Steckbrief') : '📖 Steckbrief';
+/* ---------- Steckbrief: Lernkarte im Quiz, Ergebnis nach dem Quiz, Karte im Album ----------
+   modus 'lernen'   nach der 1. Frage: Fakten + Größenvergleich, „Weiter“ erst nach ein paar Sekunden (zum Lesen),
+                    danach Frage 2 und eine Frage zu dieser Karte
+   modus 'ergebnis' nach der letzten Frage: Sterne, Punkte, Ziel – ohne Fakten
+   modus 'album'    alles, zurück ins Album
+   Vorgelesen wird nur auf Wunsch: 🔈 liest die Karte, ein Tipp auf einen Fakt liest diesen. */
+let steckZurueck = null, steckTimer = 0;
+const LESEZEIT = 4;   // Sekunden, bis „Weiter“ auf der Lernkarte erscheint
+function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohneFehler = false, neu = false } = {}) {
+  const lernen = modus === 'lernen', ergebnis = modus === 'ergebnis';
+  $('steck-titel').textContent = lernen ? (Q && Q.neu ? '📖 Neu im Album! Lies genau:' : '📖 Lies genau:') : ergebnis ? (ohneFehler ? '🎉 Alles richtig!' : '🦕 Quiz fertig!') : '📖 Steckbrief';
   $('steck-bild').src = bildVon(d.id); $('steck-bild').alt = d.name;
   $('steck-name').textContent = d.name;
-  const st = sterne ?? (d.id === 'megalodon' ? album.megalodon : album.dinos[d.id]) ?? 0;
-  $('steck-sterne').hidden = d.id === 'pteranodon';
+  const st = sterne ?? (d.id === 'megalodon' ? album.megalodon : sterneVon(d).n) ?? 0;
+  $('steck-sterne').hidden = d.id === 'pteranodon' || lernen;
   $('steck-sterne').innerHTML = `${'⭐'.repeat(st)}<span class="leer">${'⭐'.repeat(3 - st)}</span>`;
   $('steck-punkte').textContent = punkte != null ? `+${punkte} Punkte${ohneFehler ? ' – alles richtig! 🎉' : ''}` : '';
+  $('steck-punkte').hidden = punkte == null;
   const fakten = d.fakten.slice(0, 3);
   $('steck-fakten').innerHTML = '';
-  fakten.forEach((f) => { const li = document.createElement('li'); li.textContent = f; $('steck-fakten').appendChild(li); });
+  $('steck-fakten').hidden = ergebnis;
+  fakten.forEach((f) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = f;
+    b.setAttribute('aria-label', `${f} – vorlesen`);
+    b.addEventListener('click', () => ton.sprich(f));
+    li.appendChild(b); $('steck-fakten').appendChild(li);
+  });
   const vg = $('vergleich');
-  vg.hidden = !!d.sonder;
+  vg.hidden = !!d.sonder || ergebnis;
   let ziel = '';
-  if (ausQuiz && !Q.sonder) {
+  if (lernen) ziel = '🔎 Gleich kommt eine Frage zu dieser Karte!';
+  else if (ergebnis && !Q.sonder) {
     const fehlen = ZIEL - S.perfekt;
     ziel = fehlen > 0 ? (ohneFehler ? `🌋 Noch ${fehlen} Quiz${fehlen === 1 ? '' : 'ze'} ohne Fehler – dann erlöschen die Vulkane!` : `🌋 Dieses Quiz hatte einen Fehler – es zählt nicht für die ${ZIEL}. Probier den nächsten Dino!`) : '💧 Geschafft! Die Vulkane erlöschen!';
+  } else if (ergebnis && neu) ziel = '📖 Neu in deinem Album!';
+  /* Album: wofür es die Sterne gibt, Baby und Fossilien */
+  const abz = $('steck-abzeichen'); abz.innerHTML = '';
+  if (modus === 'album' && !d.sonder && album.dinos[d.id] != null) {
+    const sv = sterneVon(d);
+    [`⭐ entdeckt ✓`, `⭐ Quiz ohne Fehler ${sv.ohne ? '✓' : '–'}`, `⭐ alle Fragearten ${sv.hat}/${sv.alle}`,
+      ...(album.babys[d.id] ? ['🐣 Baby geschlüpft'] : []),
+      ...(album.fossilien[d.id] ? [`🦴 Fossilien ${album.fossilien[d.id]}/${FOSSIL_TEILE.length}`] : [])]
+      .forEach((x) => { const sp = document.createElement('span'); sp.textContent = x; abz.appendChild(sp); });
   }
+  abz.hidden = !abz.children.length;
   $('steck-ziel').textContent = ziel;
   $('steck-ziel').hidden = !ziel;
+  $('steck-ziel').classList.toggle('hinweis', lernen);
   const knopf = document.querySelector('[data-action="steck-weiter"]');
-  knopf.textContent = ausQuiz ? (S.perfekt >= ZIEL ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
-  steckZurueck = ausQuiz ? 'flug' : 'album';
-  if (ausQuiz) setPhase('steckbrief');
+  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.perfekt >= ZIEL && !Q.sonder ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
+  steckZurueck = lernen ? 'quiz' : ergebnis ? 'flug' : 'album';
+  /* Lernkarte: erst lesen, dann weiter – kein Zeitdruck, nur kein Wegtippen */
+  clearTimeout(steckTimer);
+  knopf.hidden = lernen && !TEST_SCHNELL();
+  if (knopf.hidden) steckTimer = setTimeout(() => { knopf.hidden = false; }, LESEZEIT * 1000);
+  if (modus !== 'album') setPhase('steckbrief');
   kit.show('steckbrief');
-  if (!d.sonder) requestAnimationFrame(() => zeichneVergleich(d));
-  steckText = `${d.name}. ${fakten.join(' ')}`;
-  ton.sprich(steckText);
+  if (!vg.hidden) requestAnimationFrame(() => zeichneVergleich(d));
+  steckText = ergebnis ? '' : `${d.name}. ${fakten.join(' ')}`;
+  $('steck-vorlesen').hidden = ergebnis;
+  ton.stillSprechen();
 }
 let steckText = '';
 
@@ -578,7 +648,9 @@ function zeichneVergleich(d) {
 
 function steckWeiter() {
   ton.stillSprechen();
+  clearTimeout(steckTimer);
   if (steckZurueck === 'album') { zeigeAlbum(); return; }
+  if (steckZurueck === 'quiz') { Q.karteGelesen = true; setPhase('quiz'); zeigeFrage(); return; }
   Q = null;
   if (S.perfekt >= ZIEL) { starteFinale('gewonnen'); return; }
   kit.show(null);
@@ -629,7 +701,7 @@ function zeigeAlbum() {
   setPhase('album');
   const liste = $('album-liste');
   liste.innerHTML = '';
-  const karten = [...DINOS.map((d) => ({ d, sterne: album.dinos[d.id], frei: album.dinos[d.id] != null })),
+  const karten = [...DINOS.map((d) => ({ d, sterne: sterneVon(d).n, frei: album.dinos[d.id] != null })),
     { d: MEGALODON, sterne: album.megalodon, frei: !!album.megalodonEntdeckt, sonder: '🦈 kein Dino' },
     { d: FLUGSAURIER, sterne: null, frei: true, sonder: '🦅 dein Flugsaurier' }];
   karten.forEach(({ d, sterne, frei, sonder }) => {
@@ -638,20 +710,138 @@ function zeigeAlbum() {
     if (frei) {
       const im = document.createElement('img'); im.src = bildVon(d.id); im.alt = ''; b.appendChild(im);
       const n = document.createElement('b'); n.textContent = d.name; b.appendChild(n);
-      const s = document.createElement('small'); s.textContent = sonder || '⭐'.repeat(sterne || 0) + '☆'.repeat(3 - (sterne || 0)); b.appendChild(s);
+      const s = document.createElement('small'); s.textContent = sonder || '⭐'.repeat(sterne || 0) + '☆'.repeat(3 - (sterne || 0)) + abzeichenKurz(d); b.appendChild(s);
       b.addEventListener('click', () => zeigeSteckbrief(d));
       b.setAttribute('aria-label', `${d.name} – Steckbrief`);
     } else {
       const f = document.createElement('div'); f.className = 'fragez'; f.textContent = '❓'; b.appendChild(f);
       const n = document.createElement('b'); n.textContent = sonder ? 'Überraschung im Meer' : '???'; b.appendChild(n);
+      /* Baby oder Fossilien schon gefunden, den Dino aber noch nicht: das zeigt die Karte schon */
+      const ab = sonder ? '' : abzeichenKurz(d).trim();
+      if (ab) { const s = document.createElement('small'); s.textContent = ab; b.appendChild(s); }
       b.disabled = true; b.setAttribute('aria-label', 'noch nicht entdeckt');
     }
     liste.appendChild(b);
   });
   const n = Object.keys(album.dinos).length;
-  $('album-info').textContent = n ? `Du hast ${n} von ${DINOS.length} Dinos entdeckt. Tipp auf eine Karte für den Steckbrief.` : 'Noch leer! Flieg über die Dinos auf der Insel, dann kommen sie in dein Album.';
+  const bern = album.bernstein ? ` · 🟠 ${album.bernstein} Bernstein${album.muecke ? ' (einer mit Mücke 🦟)' : ''}` : '';
+  $('album-info').textContent = (n ? `Du hast ${n} von ${DINOS.length} Dinos entdeckt. Tipp auf eine Karte für den Steckbrief.` : 'Noch leer! Flieg über die Dinos auf der Insel, dann kommen sie in dein Album.') + bern;
   kit.show('album');
 }
+/* ---------- Album-Sterne: entdeckt · Quiz ohne Fehler · alle Fragearten richtig beantwortet ---------- */
+function sterneVon(d) {
+  if (album.dinos[d.id] == null) return { n: 0, ohne: false, hat: 0, alle: 0 };
+  const alle = [...new Set([...verfuegbareTypen(d), 'karte'])];
+  const hat = (album.typen[d.id] || []).filter((t) => alle.includes(t)).length;
+  const ohne = album.dinos[d.id] >= 3;
+  return { n: 1 + (ohne ? 1 : 0) + (hat >= alle.length ? 1 : 0), ohne, hat, alle: alle.length };
+}
+const abzeichenKurz = (d) => (album.babys[d.id] ? ' 🐣' : '') + (album.fossilien[d.id] ? ` 🦴${album.fossilien[d.id]}` : '');
+
+/* ---------- Ausgraben: Sand wegwischen (Finger/Maus) oder Pinsel-Knopf (Tastatur, kleine Hände) ---------- */
+let G = null;
+const ARTIKEL = { Zahn: 'einen', Kralle: 'eine', Schädel: 'einen' };
+function starteGraben({ i, dino }) {
+  const d = DINOS.find((x) => x.id === dino);
+  const teil = Math.min(FOSSIL_TEILE.length - 1, album.fossilien[dino] || 0);
+  G = { i, d, teil, fertig: false, letzt: null, messUhr: 0 };
+  setPhase('graben');
+  $('graben-titel').textContent = `⛏️ Ausgrabung · Fossil ${teil + 1} von ${FOSSIL_TEILE.length}`;
+  $('graben-text').textContent = 'Hier liegt etwas im Sand!';
+  $('graben-info').textContent = 'Wisch den Sand mit dem Finger weg – oder tipp auf den Pinsel.';
+  $('graben-sand').classList.remove('weg');
+  document.querySelector('[data-action="pinsel"]').hidden = false;
+  document.querySelector('[data-action="graben-weiter"]').hidden = true;
+  kit.show('graben');
+  ton.entdeckt();
+  requestAnimationFrame(() => { zeichneFossil(FOSSIL_TEILE[teil]); sandAuftragen(); });
+}
+function grabGroesse(cv) {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr));
+  return { W: cv.width, H: cv.height, c: cv.getContext('2d', { willReadFrequently: cv.id === 'graben-sand' }) };
+}
+function zeichneFossil(teil) {
+  const { W, H, c } = grabGroesse($('graben-bild'));
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#9b7650'); g.addColorStop(1, '#6e5038');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 40; k++) { c.fillStyle = `rgba(60,40,25,${0.15 + (k % 3) * 0.08})`; c.beginPath(); c.ellipse((k * 97) % W, (k * 53) % H, 6 + (k % 5) * 4, 4 + (k % 3) * 3, k, 0, 6.28); c.fill(); }
+  c.save(); c.translate(W / 2, H / 2); const s = Math.min(W, H) / 300; c.scale(s, s);
+  c.fillStyle = '#f2e7c9'; c.strokeStyle = '#a88f62'; c.lineWidth = 6; c.lineJoin = 'round';
+  c.shadowColor = 'rgba(0,0,0,.35)'; c.shadowBlur = 14; c.shadowOffsetY = 6;
+  c.beginPath();
+  if (teil === 'Zahn') {
+    c.moveTo(-45, 95); c.quadraticCurveTo(-60, 0, 10, -110); c.quadraticCurveTo(0, -20, 45, 95); c.closePath();
+  } else if (teil === 'Kralle') {
+    c.moveTo(-90, 70); c.quadraticCurveTo(-60, -110, 90, -80); c.quadraticCurveTo(-20, -60, -40, 80); c.closePath();
+  } else {
+    c.moveTo(-130, 10); c.quadraticCurveTo(-110, -70, 10, -75); c.quadraticCurveTo(110, -70, 130, -10);
+    c.lineTo(125, 30); c.quadraticCurveTo(20, 55, -120, 40); c.closePath();
+  }
+  c.fill(); c.shadowColor = 'transparent'; c.stroke();
+  c.strokeStyle = '#b8a274'; c.lineWidth = 3;
+  if (teil === 'Zahn') for (let k = 0; k < 6; k++) { c.beginPath(); c.moveTo(18 + k * 4, -60 + k * 25); c.lineTo(28 + k * 4, -55 + k * 25); c.stroke(); }
+  if (teil === 'Schädel') {
+    c.fillStyle = '#6e5038'; c.beginPath(); c.ellipse(60, -30, 18, 14, 0, 0, 6.28); c.fill();
+    c.beginPath(); c.ellipse(-5, -25, 26, 18, 0, 0, 6.28); c.fill();
+    c.fillStyle = '#f2e7c9'; for (let k = 0; k < 8; k++) { c.beginPath(); c.moveTo(-100 + k * 26, 38); c.lineTo(-92 + k * 26, 58); c.lineTo(-84 + k * 26, 38); c.fill(); }
+  }
+  c.restore();
+}
+function sandAuftragen() {
+  const { W, H, c } = grabGroesse($('graben-sand'));
+  const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#f0d9a2'); g.addColorStop(1, '#ddb978');
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let k = 0; k < 900; k++) { c.fillStyle = k % 2 ? 'rgba(180,140,80,.35)' : 'rgba(255,245,215,.5)'; c.fillRect((k * 7919) % W, (k * 104729) % H, 2 + (k % 3), 2 + (k % 2)); }
+}
+function wischen(x, y, r) {
+  const cv = $('graben-sand'), c = cv.getContext('2d', { willReadFrequently: true });
+  c.globalCompositeOperation = 'destination-out';
+  c.beginPath();
+  if (G.letzt) { c.lineWidth = r * 2; c.lineCap = 'round'; c.moveTo(G.letzt.x, G.letzt.y); c.lineTo(x, y); c.stroke(); }
+  c.arc(x, y, r, 0, 6.28); c.fill();
+}
+function grabMessen() {
+  if (!G || G.fertig) return;
+  const cv = $('graben-sand'), c = cv.getContext('2d', { willReadFrequently: true });
+  const d = c.getImageData(0, 0, cv.width, cv.height).data;
+  let frei = 0, n = 0;
+  for (let y = 0; y < 18; y++) for (let x = 0; x < 24; x++) { n++; if (d[(Math.floor((y + 0.5) / 18 * cv.height) * cv.width + Math.floor((x + 0.5) / 24 * cv.width)) * 4 + 3] < 40) frei++; }
+  if (frei / n > 0.6) grabFertig();
+}
+function grabFertig() {
+  G.fertig = true;
+  $('graben-sand').classList.add('weg');
+  const teil = FOSSIL_TEILE[G.teil], n = Math.min(FOSSIL_TEILE.length, (album.fossilien[G.d.id] || 0) + 1);
+  album.fossilien[G.d.id] = n; speichereAlbum();
+  sammeln.gegraben(G.i);
+  $('graben-text').textContent = `🎉 Du hast ${ARTIKEL[teil]} ${teil} vom ${G.d.name} gefunden!`;
+  $('graben-info').textContent = n >= FOSSIL_TEILE.length ? '🦴🦴🦴 Das Skelett ist komplett! Schau in dein Album.' : `🦴 ${n} von ${FOSSIL_TEILE.length} Fossilien – das nächste liegt beim nächsten Besuch hier.`;
+  document.querySelector('[data-action="pinsel"]').hidden = true;
+  const w = document.querySelector('[data-action="graben-weiter"]'); w.hidden = false;
+  ton.gewonnen();
+}
+{
+  const cv = $('graben-sand');
+  const punkt = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height }; };
+  cv.addEventListener('pointerdown', (e) => { if (!G || G.fertig) return; G.zieht = true; G.letzt = null; try { cv.setPointerCapture(e.pointerId); } catch { /* egal */ } const p = punkt(e); wischen(p.x, p.y, cv.width * 0.07); G.letzt = p; });
+  cv.addEventListener('pointermove', (e) => {
+    if (!G || G.fertig || !G.zieht) return;
+    const p = punkt(e); wischen(p.x, p.y, cv.width * 0.07); G.letzt = p;
+    const jetzt = performance.now(); if (jetzt - G.messUhr > 150) { G.messUhr = jetzt; grabMessen(); }
+  });
+  const los = () => { if (G) { G.zieht = false; G.letzt = null; grabMessen(); } };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => cv.addEventListener(n, los));
+}
+function pinsel() {
+  if (!G || G.fertig) return;
+  const cv = $('graben-sand');
+  for (let k = 0; k < 7; k++) { G.letzt = null; wischen(Math.random() * cv.width, Math.random() * cv.height, cv.width * 0.13); }
+  G.pinsel = (G.pinsel || 0) + 1;
+  if (G.pinsel >= 4) grabFertig(); else grabMessen();
+}
+function grabenWeiter() { G = null; kit.show(null); setPhase('flug'); }
+
 let albumVon = 'start';
 function albumZurueck() {
   ton.stillSprechen();
@@ -682,12 +872,14 @@ knopf('weiter', naechsteFrage);
 knopf('vorlesen', () => { if (Q) ton.sprich(Q.fragen[Q.i].sprich); });
 knopf('vorlesen-steck', () => ton.sprich(steckText));
 knopf('steck-weiter', steckWeiter);
+knopf('pinsel', pinsel);
+knopf('graben-weiter', grabenWeiter);
 input.on('aktion', () => { if (S.phase === 'menu' && !document.querySelector('[data-screen="start"]').hidden) starten(); });
 
 /* ---------- Zugang für den Durchspiel-Test (tools/spieltests/dino-vulcano.js) ---------- */
 window.SPIEL = {
   dinos: DINOS.map((d) => d.id), loop, schnell: false,
-  state: () => ({ phase: S.phase, punkte: S.punkte, perfekt: S.perfekt, zeit: S.zeit, stufe: stufe(), erledigt: S.erledigt.size, yaw: P.yaw, x: P.x, z: P.z, ausgang: S.ausgang }),
+  state: () => ({ phase: S.phase, punkte: S.punkte, perfekt: S.perfekt, zeit: S.zeit, stufe: stufe(), erledigt: S.erledigt.size, yaw: P.yaw, x: P.x, y: P.y, z: P.z, ausgang: S.ausgang }),
   quiz: () => Q && { id: Q.d.id, i: Q.i, fragen: Q.fragen.map((f) => ({ typ: f.typ, t: f.t, r: f.r, e: f.e, n: f.antworten.length })) },
   /* Flugsaurier über einen Dino setzen – im nächsten Bild startet sein Quiz */
   zuDino(id) { const z = dinos.find((x) => x.d.id === id); P.x = z.x; P.z = z.z; },
@@ -697,6 +889,8 @@ window.SPIEL = {
   /* an einen Ort setzen und dorthin schauen (Fotos der Überraschungen) */
   nach(x, z, zx, zz) { P.x = x; P.z = z; P.yaw = Math.atan2(zx - x, -(zz - z)); P.turn = 0; camPos.set(P.x - Math.sin(P.yaw) * 9, P.y + 5.8, P.z + Math.cos(P.yaw) * 9); },
   orte: () => extra && extra.orte,
+  abenteuer: () => abenteuer && { ...abenteuer.stand(), orte: abenteuer.orte },
+  sammeln: () => sammeln && { ...sammeln.stand(), orte: { bernstein: sammeln.orte.bernstein, ei: sammeln.orte.ei, skelette: sammeln.orte.skelette } },
   zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
   album: () => album,
   quality: () => quality && quality.stufe,

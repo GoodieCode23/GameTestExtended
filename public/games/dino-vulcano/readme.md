@@ -2,9 +2,18 @@
 
 6–9 Jahre (1.–3. Klasse), Sachkunde. Auf einem Flugsaurier über eine 3D-Urzeitinsel fliegen. Dort leben 15 bekannte
 Dinosaurier zwischen Vulkanen, Farnen, Flüssen und Skeletten; im Meer taucht als Überraschung der Megalodon auf
-(ein Hai, kein Dino). Wer über einen Dino fliegt, bekommt sein Quiz mit 3 Fragen. Danach folgt ein vorgelesener
-Steckbrief mit 3 Fakten und einem Größenvergleich (Dino neben Kind und Bus). Die Kinder lernen Namen, Ernährung,
-Zeitalter, Größe und Besonderheiten der Dinos.
+(ein Hai, kein Dino). Wer über einen Dino fliegt, bekommt sein Quiz mit 3 Fragen. Nach der ersten Frage kommt eine
+Lernkarte mit 3 Fakten und einem Größenvergleich (Dino neben Kind und Bus) – die letzte Frage wird zu dieser Karte
+gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Zeitalter, Größe und Besonderheiten der Dinos.
+
+## Lernkarte
+
+- Kommt **zwischen** den Fragen, nicht danach: So lohnt sich das Lesen, denn Frage 3 fragt nach einem Fakt der Karte
+  (`karte` in `dinos.js`, `kartenFrage()` in `fragen.js`).
+- „Weiter zur Frage“ erscheint erst nach 4 Sekunden – kein Zeitdruck, aber kein schnelles Wegtippen.
+- Die Karte wird **nicht automatisch** vorgelesen: Die Kinder lesen selbst. Ein Tipp auf einen Fakt liest diesen Satz
+  vor, 🔈 oben liest die ganze Karte. Die Quizfragen werden weiter automatisch vorgelesen.
+- Nach der letzten Frage zeigt eine kurze Ergebnis-Karte Sterne, Punkte und wie viele Quizze ohne Fehler noch fehlen.
 
 ## Spielablauf
 
@@ -12,7 +21,7 @@ Zeitalter, Größe und Besonderheiten der Dinos.
   Stufe unruhiger (mehr und dunklerer Rauch, stärkere Glut, lauteres Grollen, ab Stufe 3 ein leichtes Beben).
   Nach 2:30 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
   Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem.
-- Die Uhr läuft **nur im Flug**. Während Quiz und Steckbrief steht sie: Die Kinder können in Ruhe lesen und zuhören.
+- Die Uhr läuft **nur im Flug**. Während Quiz und Lernkarte steht sie: Die Kinder können in Ruhe lesen.
 - **Ziel:** 5 Dino-Quizze ganz ohne Fehler. Dann erlöschen die Vulkane, und die Runde ist gewonnen.
   Ein Quiz mit Fehler kommt trotzdem ins Album, zählt aber nicht für die 5.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
@@ -21,6 +30,41 @@ Zeitalter, Größe und Besonderheiten der Dinos.
   „Zurück“ führt wieder in den Flug.
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
   Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
+
+## Landschaft und Abenteuer im Flug
+
+Die Insel ist groß (Radius 135) und abwechslungsreich: drei Vulkane, eine **Lagune** im Südosten, eine kleine
+**Nachbarinsel** draußen im Meer, ein **Hochplateau** mit Bach und **Wasserfall** in einen See (mit Gischt und
+Regenbogen) und ein **Bergrücken mit Höhle** (`insel.js`, `abenteuer.js`). Nur zum Erleben, keine Punkte:
+
+- **Höhle zum Durchfliegen:** Wer in die Schlucht vor dem Bergrücken fliegt, wird sanft hindurchgeführt (mittig und
+  tief, die Kamera geht nah heran). Innen leuchten Kristalle und Glühwürmchen.
+- **Ringflug:** 5 goldene Ringe führen vom Nest zum Wasserfall. Vor dem leuchtenden Ring geht der Flugsaurier von
+  selbst auf die richtige Höhe und lenkt leicht zur Mitte. Alle 5 geschafft → 5 Sekunden Turbo.
+  Wer 25 Sekunden keinen Ring trifft, fängt wieder beim ersten an.
+- **Aufwind:** Über einem Krater trägt die warme Luft den Flugsaurier hoch hinauf (Kamera zeigt die Insel von oben),
+  danach gleitet er ein paar Sekunden schneller.
+- Beim ersten Mal je Runde gibt es einen kurzen Hinweis. Die Vulkan-Uhr läuft dabei weiter.
+
+## Sammeln (`sammeln.js`)
+
+Reine Belohnung – zählt nicht für die Bestenliste, kein Zeitdruck. Gespeichert im Spielstand (Album).
+- **Bernstein:** 14 Tropfen pro Runde an besonderen Orten (Höhle, Wasserfall, Plateau, über den Kratern im Aufwind,
+  Nachbarinsel, Lagune …). In der Nähe fliegen sie dem Flugsaurier entgegen – niemand muss genau zielen.
+  Anzeige 🟠 oben links (diese Runde), im Album die Summe. In einem steckt eine **Mücke**: kurzer Lern-Hinweis,
+  wie Harz Tiere Millionen Jahre erhält.
+- **Dino-Ei:** Jede Runde liegt an einem anderen versteckten Ort ein Ei, ein Lichtstrahl hilft beim Finden.
+  Drüberfliegen → ein Baby schlüpft (am liebsten ein Dino, der noch keins hat) und kommt ins Album (🐣).
+- **Fossilien ausgraben:** 7 Skelette gehören zu 7 Dinos; dort funkelt es, solange noch etwas zu finden ist.
+  Drüberfliegen → Ausgrabung: Sand mit dem Finger (oder der Maus) wegwischen oder 🖌️ Pinsel antippen (auch für
+  Tastatur). Je Besuch ein Teil – Zahn, Kralle, Schädel; bei 3 von 3 ist das Skelett komplett (🦴 im Album).
+  Die Vulkan-Uhr steht beim Graben.
+
+## Album-Sterne
+
+Jeder Dino hat bis zu 3 Sterne: ⭐ entdeckt · ⭐ ein Quiz ganz ohne Fehler · ⭐ alle Fragearten zu ihm schon einmal
+richtig beantwortet (die Karte im Album zeigt, wie viele noch fehlen). Dazu Abzeichen 🐣 (Baby) und 🦴 (Fossilien) –
+die erscheinen schon auf verdeckten Karten.
 
 ## Überraschungen
 
@@ -34,8 +78,9 @@ Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis 
 
 ## Fragen
 
-Immer 3 Fragen je Dino, in wechselnden Formaten (`fragen.js`); „Wie heißt dieser Dino?“ kommt immer zuerst,
-damit die anderen Fragen den Namen nicht verraten. Alles wird vorgelesen (🔈 wiederholt).
+Immer 3 Fragen je Dino: 2 in wechselnden Formaten (`fragen.js`) und die Frage zur Lernkarte. „Wie heißt dieser
+Dino?“ kommt immer zuerst, damit die anderen Fragen den Namen nicht verraten. Die Fragen werden vorgelesen
+(🔈 wiederholt). Beim Megalodon genauso: 2 seiner Sonderfragen, dann die Frage zu seiner Karte.
 
 | Format | Antworten |
 |---|---|

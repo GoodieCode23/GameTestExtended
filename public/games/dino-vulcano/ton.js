@@ -111,6 +111,12 @@ export function createTon() {
     },
     entdeckt() { [523, 659, 784].forEach((f, i) => note(f, i * 0.09, 0.3, { type: 'triangle', vol: 0.09 })); },
     richtig() { note(660, 0, 0.14, { type: 'triangle', vol: 0.12 }); note(880, 0.1, 0.22, { type: 'triangle', vol: 0.12 }); },
+    /* Ring durchflogen: Ton steigt mit jedem Ring */
+    ring(n = 1) { const f = 523 * Math.pow(1.122, n); note(f, 0, 0.18, { type: 'triangle', vol: 0.1 }); note(f * 1.5, 0.08, 0.25, { type: 'triangle', vol: 0.08 }); },
+    /* Bernstein eingesammelt: helles Pling */
+    bernstein() { note(1175, 0, 0.12, { type: 'sine', vol: 0.09 }); note(1568, 0.06, 0.2, { type: 'sine', vol: 0.07 }); },
+    /* Aufwind: warmes Rauschen */
+    aufwind() { rausch(0, 1.6, { freq: 520, q: 0.6, vol: 0.08, typ: 'bandpass' }); },
     falsch() { note(330, 0, 0.2, { vol: 0.07 }); note(262, 0.16, 0.3, { vol: 0.07 }); },
     gewonnen() { [523, 659, 784, 1047, 1319].forEach((f, i) => note(f, i * 0.13, 0.4, { type: 'triangle', vol: 0.1 })); },
     /* Ausbruch: kein Knall – ein tiefes, langsames An- und Abschwellen */

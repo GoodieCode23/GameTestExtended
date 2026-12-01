@@ -4,12 +4,13 @@
    Geprüft wird auf Computer und Handy hoch: Start-Bildschirm, Album (17 Karten), Leiste des Kits (Pause, Ton,
    Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
    5 Quizze ohne Fehler → Vulkane erlöschen, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
-   Album-Knopf im Flug (Uhr steht, zurück in den Flug). Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
+   Album-Knopf im Flug (Uhr steht, zurück in den Flug). Abenteuer: Höhle, Ringflug, Aufwind.
+   Sammeln: Bernstein, Dino-Ei, Fossil ausgraben (Pinsel), Album-Sterne und Abzeichen. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 
-async function quizLoesen(t, game, size, { fehler = false } = {}) {
+async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {}) {
   let fehlerGemacht = false;
   for (let i = 0; i < 3; i++) {
     await game.waitForFunction((n) => {
@@ -28,6 +29,20 @@ async function quizLoesen(t, game, size, { fehler = false } = {}) {
     } else {
       await knoepfe.nth(f.r).click();
     }
+    /* nach der ersten Frage: Lernkarte, die letzte Frage gehört zu ihr */
+    if (i === 0) {
+      await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+      if (pruefen) {
+        t.check(`${size}: Lernkarte nach Frage 1 mit 3 Fakten, Größenvergleich und Hinweis`, await game.locator('#steck-fakten li button').count() === 3 && await game.locator('#vergleich').isVisible() && (await game.textContent('#steck-ziel')).includes('Frage zu dieser Karte'));
+        t.check(`${size}: Lernkarte liest nicht von selbst vor`, !(await game.evaluate(() => speechSynthesis.speaking)));
+        if (size === 'handy') await t.shot(game.page(), 'lernkarte-handy');
+      }
+      await game.click('[data-action="steck-weiter"]');
+    }
+  }
+  if (pruefen) {
+    const q = await game.evaluate(() => SPIEL.quiz());
+    t.check(`${size}: letzte Frage ist die Frage zur Lernkarte`, q.fragen[2].typ === 'karte' && q.fragen[2].e.startsWith('Auf der Karte stand'));
   }
   await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
   return fehlerGemacht;
@@ -98,11 +113,11 @@ export default async function (t) {
     await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
     t.check(`${size}: Überfliegen startet das Quiz`, true);
     if (size === 'handy') await t.shot(page, 'quiz-handy');
-    await quizLoesen(t, game, size, { fehler: true });
+    await quizLoesen(t, game, size, { fehler: true, pruefen: true });
     let st = await game.evaluate(() => SPIEL.state());
     t.check(`${size}: Quiz mit Fehler: 200 Punkte, zählt nicht`, st.punkte === 200 && st.perfekt === 0, JSON.stringify(st));
-    t.check(`${size}: Steckbrief mit 3 Fakten und Größenvergleich`, await game.locator('#steck-fakten li').count() === 3 && await game.locator('#vergleich').isVisible());
-    if (size === 'handy') await t.shot(page, 'steckbrief-handy');
+    t.check(`${size}: Ergebnis-Karte mit Sternen und Punkten, ohne Fakten`, await game.locator('#steck-sterne').isVisible() && (await game.textContent('#steck-punkte')).includes('+200') && await game.locator('#steck-fakten').isHidden());
+    if (size === 'handy') await t.shot(page, 'ergebnis-handy');
     await game.click('[data-action="steck-weiter"]');
     await game.waitForFunction(() => SPIEL.state().phase === 'flug');
 
@@ -129,13 +144,69 @@ export default async function (t) {
 
     await game.click('[data-screen="ende"] [data-action="album"]');
     t.check(`${size}: Album zeigt 6 entdeckte Dinos`, await game.locator('.karte:not(:disabled)').count() === 7); // + Flugsaurier
+    t.check(`${size}: Album-Sterne: entdeckt + ohne Fehler = mindestens ⭐⭐`, (await game.textContent('#album-liste')).includes('⭐⭐'));
     await game.locator('.karte:not(:disabled)').first().click();
     await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+    t.check(`${size}: Steckbrief im Album erklärt die Sterne`, (await game.textContent('#steck-abzeichen')).includes('alle Fragearten'));
     await game.click('[data-action="steck-weiter"]');
     await game.click('[data-action="album-zurueck"]');
     await game.click('[data-action="nochmal"]');
     st = await game.evaluate(() => SPIEL.state());
     t.check(`${size}: „Nochmal spielen“ startet eine neue Runde`, st.phase === 'flug' && st.punkte === 0 && st.erledigt === 0 && st.zeit < 2);
+  }
+
+  /* Abenteuer im Flug: Höhle durchfliegen, Ringflug, Aufwind über dem Krater */
+  {
+    const page = await t.newPage(t.DESK);
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await ohneAnimation(game);
+    await game.click('[data-screen="start"] [data-action="start"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    const o = (await game.evaluate(() => SPIEL.abenteuer())).orte;
+    /* vor den Südeingang der Höhle setzen, Blick hinein – die Flughilfe führt hindurch, unter dem Dach */
+    await game.evaluate((tu) => SPIEL.nach(tu.x + 3, tu.zB + 24, tu.x, tu.zA), o.tunnel);
+    await game.waitForFunction((tu) => SPIEL.abenteuer().tunnel && SPIEL.state().z < tu.zA - 2, o.tunnel, { timeout: 15000 });
+    const a1 = await game.evaluate(() => SPIEL.abenteuer());
+    t.check('Abenteuer: durch die Höhle geflogen, unter dem Dach', a1.tunnel && a1.tunnelMaxHoehe < o.tunnel.rad * 0.95 + 4.6, a1.tunnelMaxHoehe.toFixed(2));
+    t.check('Sammeln: Bernstein in der Höhle eingesammelt (Anzeige oben links)', (await game.evaluate(() => SPIEL.sammeln().bernstein)) >= 2 && (await game.textContent('#bern-anzeige')).includes('🟠'));
+    /* Ringflug: vor den ersten Ring setzen – alle Ringe nacheinander, danach Turbo */
+    const r0 = o.ringe[0];
+    await game.evaluate((r) => SPIEL.nach(r.x - r.nx * 22, r.z - r.nz * 22, r.x, r.z), r0);
+    await game.waitForFunction(() => { const a = SPIEL.abenteuer(); return a.ringeGeschafft === a.ringe; }, null, { timeout: 20000 });
+    t.check(`Abenteuer: Ringflug ${o.ringe.length}/${o.ringe.length} geschafft`, true);
+    /* Aufwind: über den Krater – der Flugsaurier steigt hoch über den Vulkan */
+    const v = o.vulkane[0];
+    await game.evaluate((x) => SPIEL.nach(x.x + x.r * 0.7, x.z, x.x, x.z), v);
+    await game.waitForFunction((x) => SPIEL.abenteuer().aufwind && SPIEL.state().y > x.top + 8, v, { timeout: 15000 });
+    t.check('Abenteuer: Aufwind trägt über den Vulkan', true);
+    t.check('Abenteuer: Vulkan-Uhr lief dabei weiter (kein Anhalten)', (await game.evaluate(() => SPIEL.state().zeit)) > 3);
+    /* Dino-Ei: drüberfliegen → ein Baby schlüpft und kommt ins Album */
+    const so = (await game.evaluate(() => SPIEL.sammeln())).orte;
+    await game.evaluate((e) => SPIEL.nach(e.x - 7, e.z, e.x, e.z), so.ei);
+    await game.waitForFunction(() => SPIEL.sammeln().eiGefunden && Object.keys(SPIEL.album().babys).length === 1, null, { timeout: 10000 });
+    t.check('Sammeln: Dino-Ei gefunden, Baby im Album', true);
+    /* Fossil ausgraben: über ein Skelett → Ausgrabung, Uhr steht, Pinsel legt frei */
+    const sk = so.skelette[0];
+    await game.evaluate((k) => SPIEL.nach(k.x - 6, k.z, k.x, k.z), sk);
+    await game.waitForFunction(() => SPIEL.state().phase === 'graben' && !document.querySelector('[data-screen="graben"]').hidden, null, { timeout: 10000 });
+    const zeitGraben = await game.evaluate(() => SPIEL.state().zeit);
+    for (let k = 0; k < 4 && await game.locator('[data-action="pinsel"]').isVisible(); k++) await game.click('[data-action="pinsel"]');
+    await game.waitForSelector('[data-action="graben-weiter"]', { state: 'visible' });
+    const fossil = await game.evaluate(() => SPIEL.album().fossilien);
+    t.check('Sammeln: Fossil ausgegraben (Pinsel), zählt im Album', fossil[sk.dino] === 1 && (await game.textContent('#graben-text')).includes('gefunden'), JSON.stringify(fossil));
+    t.check('Sammeln: Vulkan-Uhr steht beim Ausgraben', (await game.evaluate(() => SPIEL.state().zeit)) - zeitGraben < 0.5);
+    await t.shot(page, 'graben-computer');
+    await game.click('[data-action="graben-weiter"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    /* Album: verdeckte Karten zeigen schon Baby und Fossil */
+    await game.click('#album-knopf');
+    await game.waitForSelector('[data-screen="album"]', { state: 'visible' });
+    const albumText = await game.textContent('#album-liste');
+    t.check('Album: Baby 🐣 und Fossil 🦴 auf den Karten', albumText.includes('🐣') && albumText.includes('🦴1'));
+    t.check('Album: Bernstein gesamt angezeigt', (await game.textContent('#album-info')).includes('Bernstein'));
+    await game.click('[data-action="album-zurueck"]');
   }
 
   /* Vulkanausbruch nach 2:30 – die Punkte zählen trotzdem */

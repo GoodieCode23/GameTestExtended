@@ -9,7 +9,10 @@
    insel.NEST, insel.VULKANE, insel.R (Radius der Insel), insel.minikarte (Canvas)
    insel.update(t, dt, { stufe, ausbruch, erloschen, kamera })   Rauch, Glut, Lava, Asche, Wellen
    Neu: Gesteinsschichten und Lavarinnen an den Vulkanen, Schaum und Glitzern an der Küste, Schachtelhalme an den
-   Flüssen, Blumen, Palmen und Farne wiegen sich im Wind (im Vertex-Shader, kostet fast nichts). */
+   Flüssen, Blumen, Palmen und Farne wiegen sich im Wind (im Vertex-Shader, kostet fast nichts).
+   Landschaft: Lagune (Bucht im Südosten), kleine Nachbarinsel, Hochplateau mit Bach und Wasserfall in einen See,
+   Bergrücken mit Schlucht – darüber legt abenteuer.js das Höhlendach (Höhle zum Durchfliegen).
+   insel.PLATEAU, insel.FALL { oben, see, dir }, insel.BERG, insel.sonder(x, z) (dort keine Pflanzen/Dinos) */
 
 const THREE = window.THREE;
 
@@ -28,18 +31,32 @@ function rauschen(x, y) {
 const fbm = (x, y) => rauschen(x, y) * 0.55 + rauschen(x * 2.1, y * 2.1) * 0.3 + rauschen(x * 4.3, y * 4.3) * 0.15;
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export const R = 100;
+export const R = 135;
 export const VULKANE = [
-  { x: -42, z: -34, h: 30, r: 26 },
-  { x: 46, z: -40, h: 24, r: 21 },
-  { x: 8, z: 52, h: 26, r: 23 },
+  { x: -58, z: -48, h: 32, r: 30 },
+  { x: 64, z: -50, h: 26, r: 24 },
+  { x: 12, z: 72, h: 28, r: 26 },
 ];
 export const NEST = { x: 4, z: -2 };
-/* Flüsse: von den Vulkanen zur Küste */
+/* Lagune: das Meer schneidet eine runde Bucht ins Land; Nachbarinsel draußen im Meer */
+export const LAGUNE = { x: 96, z: 92, r: 46 };
+export const INSEL2 = { x: -150, z: -95, r: 18 };
+/* Hochplateau mit Wasserfall: der Bach fällt an der Kante zum Nest hin in einen See */
+export const PLATEAU = { x: -92, z: 22, r: 26, h: 13 };
+const FDIR = (() => { const dx = NEST.x - PLATEAU.x, dz = NEST.z - PLATEAU.z, l = Math.hypot(dx, dz); return { x: dx / l, z: dz / l }; })();
+export const FALL = {
+  dir: FDIR,
+  oben: { x: PLATEAU.x + FDIR.x * PLATEAU.r * 0.8, z: PLATEAU.z + FDIR.z * PLATEAU.r * 0.8 },
+  see: { x: PLATEAU.x + FDIR.x * (PLATEAU.r + 7), z: PLATEAU.z + FDIR.z * (PLATEAU.r + 7) },
+  quelle: { x: PLATEAU.x - FDIR.x * PLATEAU.r * 0.3, z: PLATEAU.z - FDIR.z * PLATEAU.r * 0.3 },
+};
+/* Bergrücken (Ost-West) mit einer Schlucht von Nord nach Süd bei x = BERG.x: dort wird die Höhle gebaut */
+export const BERG = { x: 14, z: -100, ax: 32, az: 18, h: 24, schlucht: 5, wand: 7.5 };
+/* Flüsse: vom Wasserfall-See und von den Vulkanen zur Küste */
 const FLUESSE = [
-  [[-26, -18], [-14, -4], [-20, 14], [-40, 30], [-62, 44], [-86, 52]],
-  [[34, -26], [44, -6], [60, 8], [78, 20], [98, 26]],
-  [[-4, 34], [-10, 18], [-2, 10]],
+  [[FALL.see.x, FALL.see.z], [-52, 30], [-58, 52], [-74, 74], [-94, 98]],
+  [[46, -34], [58, -10], [80, 10], [104, 26], [136, 34]],
+  [[-4, 48], [-12, 26], [-3, 12]],
 ];
 
 function abstandZuLinie(px, pz, lin) {
@@ -54,15 +71,52 @@ function abstandZuLinie(px, pz, lin) {
   return Math.sqrt(best);
 }
 const flussNaehe = (x, z) => Math.min(...FLUESSE.map((l) => abstandZuLinie(x, z, l)));
+const BACH = [[FALL.quelle.x, FALL.quelle.z], [FALL.oben.x + FDIR.x * 3, FALL.oben.z + FDIR.z * 3]];
+
+/* Plateau: 1 = oben, 0 = außerhalb, dazwischen die steile Felskante */
+function plateauFaktor(x, z) {
+  const d = Math.hypot(x - PLATEAU.x, z - PLATEAU.z) / PLATEAU.r;
+  return 1 - smooth(0.78, 1.0, d + (fbm(x * 0.12 + 7, z * 0.12) - 0.5) * 0.1);
+}
+/* Bergrücken: Höhe über dem Gelände; in der Schlucht (|x - BERG.x| < schlucht) bleibt der Boden */
+function bergHoehe(x, z) {
+  const u = (x - BERG.x) / BERG.ax, w = (z - BERG.z) / BERG.az, d2 = u * u + w * w;
+  if (d2 >= 1) return 0;
+  const h = BERG.h * Math.pow(1 - d2, 1.2) * (0.88 + 0.24 * fbm(x * 0.07 + 3, z * 0.07 + 9));
+  return h * smooth(BERG.schlucht, BERG.wand, Math.abs(x - BERG.x));
+}
+/* ohne Schlucht – für das Höhlendach (abenteuer.js) */
+export function bergOhneSchlucht(x, z) {
+  const u = (x - BERG.x) / BERG.ax, w = (z - BERG.z) / BERG.az, d2 = u * u + w * w;
+  if (d2 >= 1) return 0;
+  return BERG.h * Math.pow(1 - d2, 1.2) * (0.88 + 0.24 * fbm(x * 0.07 + 3, z * 0.07 + 9));
+}
+/* Bereiche ohne Pflanzen und Dinos: Berg mit Schlucht, Plateaukante, Wasserfall-See */
+export function sonder(x, z) {
+  const u = (x - BERG.x) / BERG.ax, w = (z - BERG.z) / BERG.az;
+  /* Berg und die Anflugschneise vor beiden Höhleneingängen */
+  if (u * u + w * w < 1.15 || (Math.abs(x - BERG.x) < 10 && Math.abs(w) < 2.2)) return true;
+  const pf = plateauFaktor(x, z);
+  if (pf > 0.02 && pf < 0.97) return true;
+  return Math.hypot(x - FALL.see.x, z - FALL.see.z) < 10 || abstandZuLinie(x, z, BACH) < 3;
+}
 
 /* Höhe ohne Vulkane und Flüsse (für die Färbung) */
 function grund(x, z) {
   const ang = Math.atan2(z, x);
   const rand = R * (0.84 + 0.1 * Math.sin(ang * 3 + 1) + 0.06 * Math.sin(ang * 7 + 2) + 0.05 * (fbm(Math.cos(ang) * 2 + 5, Math.sin(ang) * 2 + 5) - 0.5));
   const d = Math.hypot(x, z) / rand;
-  const land = 1 - smooth(0.78, 1.04, d);
+  const land = (1 - smooth(0.78, 1.04, d)) * smooth(0.8, 1.15, Math.hypot(x - LAGUNE.x, z - LAGUNE.z) / LAGUNE.r);
   const huegel = 1.6 + fbm(x * 0.035 + 10, z * 0.035 + 3) * 5.5;
   let h = land * huegel - (1 - land) * 4;
+  /* Nachbarinsel: kleiner Sandhügel */
+  const di = Math.hypot(x - INSEL2.x, z - INSEL2.z) / INSEL2.r;
+  if (di < 1.3) { const l2 = 1 - smooth(0.5, 1.0, di); h = Math.max(h, l2 * (1.2 + (1 - di) * 4) - (1 - l2) * 4); }
+  /* Hochplateau */
+  const pf = plateauFaktor(x, z);
+  if (pf > 0) h = h + (PLATEAU.h + fbm(x * 0.2, z * 0.2) * 0.8 - h) * pf;
+  /* Bach auf dem Plateau: flache Rinne */
+  if (pf > 0.9) { const b = abstandZuLinie(x, z, BACH); if (b < 2.4) h -= 0.9 * (1 - smooth(1.0, 2.4, b)); }
   /* Nest-Plateau in der Mitte */
   const dn = Math.hypot(x - NEST.x, z - NEST.z);
   h = h + (6.5 - h) * (1 - smooth(5, 11, dn));
@@ -81,19 +135,28 @@ function vulkanHoehe(x, z) {
   return { h, krater };
 }
 export function hoehe(x, z) {
-  let h = Math.max(grund(x, z), vulkanHoehe(x, z).h);
+  const g = grund(x, z);
+  let h = Math.max(g, vulkanHoehe(x, z).h, g + bergHoehe(x, z));
   const f = flussNaehe(x, z);
-  if (f < 4.5 && h > -0.5) h = h + (-0.45 - h) * (1 - smooth(1.6, 4.5, f)) * (h < 9 ? 1 : 0.4);
+  if (f < 4.5 && h > -0.5 && h < 9) h = h + (-0.45 - h) * (1 - smooth(1.6, 4.5, f));
+  /* See unter dem Wasserfall */
+  const ds = Math.hypot(x - FALL.see.x, z - FALL.see.z);
+  if (ds < 8) h = h + (-0.6 - h) * (1 - smooth(4.5, 8, ds));
   return h;
 }
 
 /* ---------- Bausteine ---------- */
-function weichTextur(farbe = '255,255,255') {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, `rgba(${farbe},1)`); g.addColorStop(0.5, `rgba(${farbe},.55)`); g.addColorStop(1, `rgba(${farbe},0)`);
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c); return t;
+/* Weicher Fleck (Rauch, Glut, Asche) als DataTexture: weiß mit Alpha-Verlauf. Kein Canvas – iOS zeigte bei
+   Canvas-Texturen mit durchsichtigen Rändern bunte Pixel im Rauch. */
+export function weichTextur(farbe = '255,255,255', mitte = 0.55) {
+  const [r, g, b] = farbe.split(',').map(Number), n = 64, d = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const q = Math.hypot(i - n / 2 + 0.5, j - n / 2 + 0.5) / (n / 2), a = q >= 1 ? 0 : (q < 0.5 ? 1 - (1 - mitte) * q * 2 : mitte * (1 - smooth(0.5, 1, q)));
+    d.set([r, g, b, Math.round(a * 255)], (j * n + i) * 4);
+  }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
 }
 
 /* Pflanzen wiegen im Wind: Verschiebung wächst mit der Höhe über dem Boden (quadratisch: Stamm biegt sich).
@@ -123,7 +186,7 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
 
   /* ---------- Gelände ---------- */
-  const S = 280, N = mobil ? 120 : 170;
+  const S = 400, N = mobil ? 140 : 190;
   const geo = new THREE.PlaneGeometry(S, S, N, N);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, farben = new Float32Array(pos.count * 3);
@@ -136,7 +199,8 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), z = pos.getZ(i), h = hoehe(x, z);
     pos.setY(i, h);
-    const v = vulkanHoehe(x, z).h, gr = grund(x, z), n = fbm(x * 0.08, z * 0.08);
+    const gr = grund(x, z), v = Math.max(vulkanHoehe(x, z).h, gr + bergHoehe(x, z)), n = fbm(x * 0.08, z * 0.08);
+    const pfx = plateauFaktor(x, z);
     if (h < 0.15) col.copy(C.nass);
     else if (h < 0.9 && v < gr + 0.5) col.copy(C.sand);
     else {
@@ -147,6 +211,12 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
         const band = Math.sin(h * 1.25 + fbm(x * 0.15, z * 0.15) * 4);
         col.lerp(band > 0.35 ? C.schicht : C.basalt, k * 0.35 * smooth(0.35, 0.9, Math.abs(band)));
       }
+      /* Plateaukante: Fels mit Schichten, oben Gras */
+      if (pfx > 0.03 && pfx < 0.97) {
+        const k = 1 - Math.abs(pfx - 0.5) * 1.6;
+        col.lerp(C.schicht, Math.min(1, k * 1.4)); col.lerp(C.basalt, Math.max(0, Math.sin(h * 1.6)) * 0.3 * k);
+      }
+      if (pfx >= 0.97 && abstandZuLinie(x, z, BACH) < 2.6) col.lerp(C.flussbett, 0.6);
     }
     if (flussNaehe(x, z) < 3.2 && h < 1.2 && h > -0.2) col.lerp(C.flussbett, 0.5);
     col.multiplyScalar(0.94 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.1);
@@ -159,7 +229,7 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   scene.add(boden);
 
   /* Höhenkarte fürs Meer (Schaum an der Küste): 128² über das Gelände, Höhe -6 … +6 → 0 … 255 */
-  const HK = 128, landDaten = new Uint8Array(HK * HK * 4);
+  const HK = 192, landDaten = new Uint8Array(HK * HK * 4);
   for (let j = 0; j < HK; j++) for (let i = 0; i < HK; i++) {
     const qx = (i / (HK - 1) - 0.5) * S, qz = (j / (HK - 1) - 0.5) * S, hq = hoehe(qx, qz);
     const gq = grund(qx, qz);
@@ -174,17 +244,17 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   /* ---------- Meer: durchsichtig, hell an der Küste, kleine Wellen ---------- */
   const uniforms = {
     uTime: { value: 0 }, uFog: { value: scene.fog.color }, uNear: { value: scene.fog.near }, uFar: { value: scene.fog.far },
-    uLand: { value: landTex }, uS: { value: S }, uSonne: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() },
+    uLand: { value: landTex }, uS: { value: S }, uR: { value: R }, uSonne: { value: new THREE.Vector3(-0.45, 0.72, 0.53).normalize() },
   };
   const meer = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400, 1, 1), new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, uniforms,
     vertexShader: 'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader: [
       'varying vec3 vW;uniform float uTime;uniform vec3 uFog;uniform float uNear;uniform float uFar;',
-      'uniform sampler2D uLand;uniform float uS;uniform vec3 uSonne;',
+      'uniform sampler2D uLand;uniform float uS;uniform float uR;uniform vec3 uSonne;',
       'void main(){',
       ' float d=length(vW.xz);',
-      ' float flach=1.0-smoothstep(70.0,125.0,d);',
+      ' float flach=1.0-smoothstep(uR*0.7,uR*1.25,d);',
       ' vec3 c=mix(vec3(0.11,0.47,0.74),vec3(0.33,0.83,0.86),flach);',
       /* Wellen: zwei Richtungen, daraus eine Normale fürs Glitzern */
       ' float a1=vW.x*0.35+uTime*1.2, a2=vW.z*0.28+uTime*0.9, a3=(vW.x+vW.z)*0.12-uTime*0.6;',
@@ -221,14 +291,15 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const punkte = (n, pruefe) => {
     const out = [];
     for (let k = 0; k < n * 30 && out.length < n; k++) {
-      const x = (rnd() - 0.5) * 2 * R, z = (rnd() - 0.5) * 2 * R, h = hoehe(x, z);
-      if (pruefe(x, z, h)) out.push({ x, z, h, r: rnd(), s: rnd() });
+      const x = (rnd() - 0.5) * 2.9 * R, z = (rnd() - 0.5) * 2.9 * R, h = hoehe(x, z);
+      if (!sonder(x, z) && pruefe(x, z, h)) out.push({ x, z, h, r: rnd(), s: rnd() });
     }
     return out;
   };
   const steil = (x, z) => vulkanHoehe(x, z).h > grund(x, z) + 1.2;
   const nestFrei = (x, z) => Math.hypot(x - NEST.x, z - NEST.z) > 12;
-  const k = mobil ? 0.65 : 1;
+  const k = (mobil ? 0.65 : 1) * 1.3;   // größere Insel: etwas mehr Pflanzen (nicht ganz flächengleich – Leistung)
+  const oben = (x, z) => plateauFaktor(x, z) >= 0.97;
   /* Wedel (Farn, Palme): n schmale Blätter, die vom Mittelpunkt nach außen und unten hängen */
   function wedel(n, laenge, breite, heben, haengen) {
     const p = [];
@@ -250,13 +321,13 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const kronenMesh = instanzen(krone, wiegen(lam(0x3f9a45, { side: THREE.DoubleSide }), windZeit, 0.012, wind), palmen, (p) => { dm.position.set(p.x, p.h, p.z); dm.rotation.set((p.r - 0.5) * 0.4, p.s * 6, (p.s - 0.5) * 0.4); dm.scale.set(0.8 + p.s * 0.6, (0.8 + p.s * 0.6) * 0.9, 0.8 + p.s * 0.6); });
 
   /* Farne: flache, breite Büschel */
-  const farne = punkte(Math.round(360 * k), (x, z, h) => h > 0.9 && h < 9 && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 2.5);
+  const farne = punkte(Math.round(360 * k), (x, z, h) => h > 0.9 && (h < 9 || oben(x, z)) && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 2.5);
   const farn = wedel(9, 1.3, 0.22, 0.9, 0.6);
   const farnMesh = instanzen(farn, wiegen(lam(0x5cb04a, { side: THREE.DoubleSide }), windZeit, 0.09, wind), farne, (p) => { dm.position.set(p.x, p.h - 0.1, p.z); dm.rotation.set(0, p.r * 6, 0); dm.scale.set(0.7 + p.s * 0.6, 0.7 + p.s * 0.5, 0.7 + p.s * 0.6); });
   farne.forEach((p, i) => farnMesh.setColorAt(i, new THREE.Color().setHSL(0.26 + p.s * 0.07, 0.5, 0.32 + p.r * 0.12)));
 
   /* Nadelbäume (Urzeit-Wald) im Hügelland */
-  const baeume = punkte(Math.round(120 * k), (x, z, h) => h > 2.5 && h < 10 && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 4 && fbm(x * 0.08, z * 0.08) > 0.5);
+  const baeume = punkte(Math.round(120 * k), (x, z, h) => h > 2.5 && (h < 10 || oben(x, z)) && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 4 && fbm(x * 0.08, z * 0.08) > 0.5);
   const baum = new THREE.ConeGeometry(1.1, 3.4, 6); baum.translate(0, 2.4, 0);
   const baumMesh = instanzen(baum, lam(0x2f7d4a), baeume, (p) => { dm.position.set(p.x, p.h, p.z); dm.rotation.set(0, p.r * 6, 0); dm.scale.setScalar(0.7 + p.s * 0.5); });
   baeume.forEach((p, i) => baumMesh.setColorAt(i, new THREE.Color().setHSL(0.36 + p.s * 0.05, 0.5, 0.26 + p.r * 0.1)));
@@ -278,7 +349,7 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const halmMesh = instanzen(halm, wiegen(lam(0x9ccc58), windZeit, 0.05, wind), halme, (p) => { dm.position.set(p.x, p.h - 0.05, p.z); dm.rotation.set((p.r - 0.5) * 0.3, 0, (p.s - 0.5) * 0.3); dm.scale.set(1, 0.6 + p.s * 0.8, 1); });
   halme.forEach((p, i) => halmMesh.setColorAt(i, new THREE.Color().setHSL(0.22 + p.s * 0.06, 0.5, 0.45 + p.r * 0.1)));
   /* kleine Blüten (die ersten Blumen gab es in der Kreidezeit) – bunte Tupfen im Gras */
-  const blumen = punkte(Math.round(320 * k), (x, z, h) => h > 1 && h < 7 && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 2);
+  const blumen = punkte(Math.round(320 * k), (x, z, h) => h > 1 && (h < 7 || oben(x, z)) && !steil(x, z) && nestFrei(x, z) && flussNaehe(x, z) > 2);
   const bluete = new THREE.IcosahedronGeometry(0.22, 0); bluete.translate(0, 0.35, 0);
   const blumenMesh = instanzen(bluete, wiegen(lam(0xffffff), windZeit, 0.4, wind), blumen, (p) => { dm.position.set(p.x, p.h, p.z); dm.rotation.set(0, p.r * 6, 0); dm.scale.setScalar(0.7 + p.s * 0.7); });
   const BLUETEN = [0xffd23f, 0xff7aa8, 0xffffff, 0xc58cff, 0xff8a3d];
@@ -373,13 +444,14 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const MK = 220;
   const minikarte = document.createElement('canvas'); minikarte.width = minikarte.height = MK;
   const mx = minikarte.getContext('2d'), img = mx.createImageData(MK, MK);
-  const ausdehnung = R * 1.25;
+  const ausdehnung = R * 1.45;
   for (let py = 0; py < MK; py++) for (let px = 0; px < MK; px++) {
     const x = (px / MK - 0.5) * 2 * ausdehnung, z = (py / MK - 0.5) * 2 * ausdehnung, h = hoehe(x, z);
     let c;
     if (h < 0.05) c = h > -1.2 ? [96, 200, 220] : [52, 150, 205];
     else if (h < 0.9) c = [242, 220, 160];
-    else if (vulkanHoehe(x, z).h > grund(x, z) + 0.3) c = h > 14 ? [92, 70, 64] : [140, 108, 90];
+    else if (vulkanHoehe(x, z).h > grund(x, z) + 0.3 || bergHoehe(x, z) > 0.3) c = h > 14 ? [92, 70, 64] : [140, 108, 90];
+    else if (plateauFaktor(x, z) > 0.03 && plateauFaktor(x, z) < 0.97) c = [176, 138, 110];
     else c = fbm(x * 0.08, z * 0.08) > 0.5 ? [80, 160, 72] : [134, 196, 90];
     const o = (py * MK + px) * 4; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
   }
@@ -393,14 +465,14 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
   const pr = zufall(77);
   for (let k2 = 0; k2 < 6000 && plaetze.length < 15; k2++) {
     const x = (pr() - 0.5) * 1.7 * R, z = (pr() - 0.5) * 1.7 * R, h = hoehe(x, z);
-    if (h < 1.2 || h > 9 || steil(x, z) || !nestFrei(x, z) || Math.hypot(x - NEST.x, z - NEST.z) < 20 || flussNaehe(x, z) < 4) continue;
+    if (h < 1.2 || h > 9 || steil(x, z) || sonder(x, z) || !nestFrei(x, z) || Math.hypot(x - NEST.x, z - NEST.z) < 20 || flussNaehe(x, z) < 4) continue;
     if (plaetze.some((p) => Math.hypot(p.x - x, p.z - z) < 30 - k2 / 600)) continue;
     plaetze.push({ x, z });
   }
 
   let zeitAusbruch = 0;
   return {
-    R, NEST: { ...NEST, y: nh + 0.6 }, VULKANE: vulkane, hoehe, meerboden: (x, z) => Math.min(0, grund(x, z)), plaetze, minikarte, zuKarte, kartenGroesse: MK, flussNaehe,
+    R, NEST: { ...NEST, y: nh + 0.6 }, VULKANE: vulkane, PLATEAU, FALL, BERG, LAGUNE, INSEL2, skelette: skelette.map((k) => ({ x: k.x, z: k.z, h: k.h })), sonder, grund, bergOhneSchlucht, hoehe, meerboden: (x, z) => Math.min(0, grund(x, z)), plaetze, minikarte, zuKarte, kartenGroesse: MK, flussNaehe,
     update(t, dt, { stufe = 0, ausbruch = false, erloschen = false, kamera }) {
       uniforms.uTime.value = t;
       if (ausbruch) zeitAusbruch += dt; else zeitAusbruch = 0;

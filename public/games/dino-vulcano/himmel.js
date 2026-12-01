@@ -12,18 +12,12 @@
    Schatten gibt es nur in einem Ausschnitt um den Flugsaurier (dort schaut das Kind hin) – das hält die
    Schattenkarte klein und scharf. Was außerhalb liegt, wirft keinen Schatten. */
 
+import { weichTextur } from './insel.js';
+
 const THREE = window.THREE;
 
 export const WIND = { x: 0.94, z: 0.34 };
 const SONNE_RICHTUNG = new THREE.Vector3(-0.45, 0.72, 0.53).normalize();
-
-function weich() {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 34, 0, 32, 34, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.55, 'rgba(255,255,255,.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
 
 export function baueHimmel(scene, renderer, { mobil = false } = {}) {
   /* ---------- Kuppel: Verlauf vom warmen Horizont zum Blau, Sonne mit Schein ---------- */
@@ -68,7 +62,7 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
   sonne.shadow.normalBias = 0.04;
 
   /* ---------- Wolken: weiche Haufen aus Sprites, ziehen mit dem Wind ---------- */
-  const tex = weich();
+  const tex = weichTextur('255,255,255', 0.75);
   const wolken = [];
   const anzahl = mobil ? 9 : 14;
   for (let i = 0; i < anzahl; i++) {
