@@ -52,6 +52,18 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 #antworten.bilder { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #antworten.bilder .gt-option { margin: 4px 0; padding: 6px; }
 #antworten.bilder img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; pointer-events: none; }
+#antworten.bilder .gt-option { flex-direction: column; gap: 2px; }
+#antworten.bilder small { font-size: 13px; line-height: 1.15; font-weight: 700; }
+#antworten.zwei-bilder { grid-template-columns: repeat(2, 1fr); }
+/* Stufe wählen: drei große Knöpfe */
+.stufen-wahl { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
+.stufen-wahl .gt-option { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; align-items: center; text-align: left; column-gap: 10px; min-height: 76px; margin: 0; }
+.stufen-wahl .ico { grid-row: span 2; font-size: 42px; text-align: center; }
+.stufen-wahl b { font-size: 19px; }
+.stufen-wahl small { font-size: 14px; color: var(--gt-ink-soft); font-weight: 600; }
+.stufen-wahl [aria-pressed="true"] { border-color: var(--gt-good); background: var(--gt-good-bg); }
+.stufe-zeile { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.gt-btn.klein { min-height: 44px; padding: 6px 14px; font-size: 15px; }
 #antworten.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #antworten .gt-option { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
 /* Nummern 1, 2, 3 an den Antworten (werden mit vorgelesen) */
@@ -181,11 +193,25 @@ html.gt-ios .karte b { font-weight: 700; }
     <p>Flieg mit deinem <b>Flugsaurier</b> über die Urzeitinsel! Flieg über einen Dino – dann kommt sein Quiz.</p>
     <p>Schaffst du <b>5 Quizze ohne Fehler</b>, bevor die <b>Vulkane</b> ausbrechen?</p>
     <p class="gt-small">💻 Pfeiltasten oder W A S D · 📱 Steuerkreuz unten links oder mit dem Finger ziehen<br>▲ schneller · ▼ langsamer · Der Flugsaurier fliegt von allein.</p>
+    <p class="gt-small stufe-zeile" id="stufe-zeile" hidden>Spielt als <b id="stufe-jetzt"></b> <button type="button" class="gt-btn gt-alt klein" data-action="stufe-aendern">ändern</button></p>
     <p class="gt-small" id="rekord"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
     <div class="gt-row">
       <button type="button" class="gt-btn gt-alt" data-action="album">📖 Dino-Album</button>
       <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="stufe" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" aria-hidden="true">🦕</div>
+    <h1>Wer spielt?</h1>
+    <p>Tipp an, was zu dir passt. Du kannst es später ändern.</p>
+    <div class="stufen-wahl">
+      <button type="button" class="gt-option" data-stufe="vorlesen"><span class="ico">🐣</span><b>Ich kann noch nicht lesen</b><small>Bilder und Vorlesen</small></button>
+      <button type="button" class="gt-option" data-stufe="kl12"><span class="ico">🦕</span><b>1. und 2. Klasse</b><small>Namen, Futter, Größe, wahr oder falsch</small></button>
+      <button type="button" class="gt-option" data-stufe="kl34"><span class="ico">🦖</span><b>3. und 4. Klasse</b><small>dazu Zeitalter, Gewicht, Länge in Metern</small></button>
     </div>
   </div>
 </section>

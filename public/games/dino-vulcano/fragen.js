@@ -50,13 +50,28 @@ const ESSEN = {
   fruechte: { text: 'Früchte', icon: '🍓' },
 };
 
-export function verfuegbareTypen(d) {
-  const t = ['name', 'zeit', 'wahr', 'schatten'];
+/* Stufen (Auswahl beim Spielstart): welche Fragearten, und womit ein Quiz beginnt.
+   vorlesen  Kinder, die noch nicht lesen: nur Bild- und Hörfragen (Antworten werden mit Nummern vorgelesen)
+   kl12      1.–2. Klasse: dazu Name, Wahr/Falsch, Zeitalter
+   kl34      3.–4. Klasse: alles, dazu Gewicht und Länge in Metern */
+export const STUFEN = {
+  vorlesen: { label: '🐣 Ich kann noch nicht lesen', typen: ['schatten', 'groesser', 'futterBild', 'essen', 'tempo', 'groesse'], erste: ['schatten', 'groesser'] },
+  kl12: { label: '🦕 1.–2. Klasse', typen: ['name', 'schatten', 'groesser', 'futterBild', 'essen', 'tempo', 'groesse', 'wahr', 'zeit'], erste: ['name'] },
+  kl34: { label: '🦖 3.–4. Klasse', typen: ['name', 'schatten', 'groesser', 'futterBild', 'essen', 'tempo', 'groesse', 'wahr', 'zeit', 'gewicht', 'laenge'], erste: ['name'] },
+};
+
+/* Dinos mit klar anderer Länge (Faktor ≥ 1,6) – für „Wer war länger?“ */
+const klarAnders = (d, x) => Math.max(d.laenge, x.laenge) / Math.min(d.laenge, x.laenge) >= 1.6;
+
+export function verfuegbareTypen(d, alle = null, stufe = null) {
+  const t = ['name', 'zeit', 'wahr', 'schatten', 'laenge'];
   if (d.essen) t.push('essen');
   if (groessenKlasse(d)) t.push('groesse');
   if (gewichtsKlasse(d)) t.push('gewicht');
   if (d.tempo) t.push('tempo');
-  return t;
+  if (!alle || alle.some((x) => x.id !== d.id && klarAnders(d, x))) t.push('groesser');
+  if (d.essen && (!alle || alle.filter((x) => x.essen && x.essen !== d.essen).length >= 2)) t.push('futterBild');
+  return stufe && STUFEN[stufe] ? t.filter((x) => STUFEN[stufe].typen.includes(x)) : t;
 }
 
 function frage(typ, d, alle, h) {
@@ -121,6 +136,39 @@ function frage(typ, d, alle, h) {
         e: stimmt ? `Wahr! ${satz}` : `Falsch! „${satz}“ stimmt nicht. Aber das stimmt: ${d.wahr[0]}`,
       };
     }
+    case 'groesser': {
+      /* zwei Bilder: Wer war länger? */
+      const x = andere.find((y) => klarAnders(d, y));
+      const opts = shuffle([d, x]), lang = d.laenge > x.laenge ? d : x, kurz = lang === d ? x : d;
+      return {
+        typ, t: 'Wer war länger?',
+        antworten: opts.map((y) => ({ bild: h.bild(y), text: y.name })), r: opts.indexOf(lang),
+        e: `${lang.name} war etwa ${zahl(lang.laenge)} Meter lang, ${kurz.name} nur etwa ${zahl(kurz.laenge)} Meter.`,
+      };
+    }
+    case 'futterBild': {
+      /* drei Bilder: Finde den Pflanzenfresser (bzw. Fleisch-/Fischfresser) */
+      const fremd = andere.filter((y) => y.essen && y.essen !== d.essen).slice(0, 2);
+      const opts = shuffle([d, ...fremd]);
+      const was = { pflanzen: 'Pflanzen', fleisch: 'Fleisch', fisch: 'Fische' }[d.essen];
+      return {
+        typ, t: `Welcher Dino hat ${was} gefressen?`,
+        antworten: opts.map((y) => ({ bild: h.bild(y), text: y.name })), r: opts.indexOf(d),
+        e: `${n} war ${ESSEN[d.essen].wer}. ${d.essenText}`,
+      };
+    }
+    case 'laenge': {
+      /* Zahl in Metern (3.–4. Klasse): richtige Länge und zwei klar andere */
+      const werte = [...new Set(alle.map((y) => y.laenge))].filter((m) => Math.max(m, d.laenge) / Math.min(m, d.laenge) >= 1.8);
+      const kleiner = shuffle(werte.filter((m) => m < d.laenge)), groesser = shuffle(werte.filter((m) => m > d.laenge));
+      const falsch = [kleiner[0], groesser[0], kleiner[1], groesser[1]].filter((m) => m != null).slice(0, 2);
+      const opts = shuffle([d.laenge, ...falsch]);
+      return {
+        typ, t: `Wie lang war ${n} etwa?`,
+        antworten: opts.map((m) => ({ text: `${zahl(m)} Meter`, icon: '📏' })), r: opts.indexOf(d.laenge),
+        e: `${n} war etwa ${zahl(d.laenge)} Meter lang.`,
+      };
+    }
     case 'schatten': default: {
       /* andere Bauform, damit die Schatten gut zu unterscheiden sind */
       const fremd = andere.filter((x) => x.form !== d.form);
@@ -134,20 +182,20 @@ function frage(typ, d, alle, h) {
   }
 }
 
+/* baueQuiz(d, alle, { bild, schatten, zuletzt, stufe, wiederholen }) → 2 Fragen (die dritte ist die Kartenfrage)
+   stufe        'vorlesen' | 'kl12' | 'kl34' (ohne: alle Arten)
+   wiederholen  Fragearten, die bei diesem Dino schon einmal falsch waren – die kommen bevorzugt wieder */
 export function baueQuiz(d, alle, h) {
-  const zuletzt = h.zuletzt || [];
-  let typen = shuffle(verfuegbareTypen(d));
-  /* zuerst Typen, die im letzten Quiz nicht dran waren */
-  typen.sort((a, b) => (zuletzt.includes(a) ? 1 : 0) - (zuletzt.includes(b) ? 1 : 0));
-  /* Name erkennen und Schatten sind beide „Bild erkennen“ – nur eins davon */
-  const wahl = [];
-  for (const t of typen) {
-    if (wahl.length === 3) break;
-    if ((t === 'name' && wahl.includes('schatten')) || (t === 'schatten' && wahl.includes('name'))) continue;
-    wahl.push(t);
-  }
-  /* „Wie heißt dieser Dino?“ kommt zuerst – sonst verraten die anderen Fragen den Namen */
-  wahl.sort((a, b) => (b === 'name') - (a === 'name'));
+  const zuletzt = h.zuletzt || [], wieder = h.wiederholen || [];
+  const st = STUFEN[h.stufe] || null;
+  const typen = shuffle(verfuegbareTypen(d, alle, h.stufe));
+  /* erste Frage: Name (verrät sonst die anderen) bzw. bei „noch nicht lesen“ ein Bild-Erkennen */
+  const erste = (st ? st.erste : ['name']).filter((t) => typen.includes(t));
+  const wahl = [erste.length ? erste[Math.floor(Math.random() * erste.length)] : typen[0]];
+  /* zweite Frage: zuerst Wiederholung, sonst was im letzten Quiz nicht dran war; Name und Schatten nicht zusammen */
+  const passt = (t) => !wahl.includes(t) && !(['name', 'schatten'].includes(t) && ['name', 'schatten'].includes(wahl[0]));
+  const rest = typen.filter(passt).sort((a, b) => (wieder.includes(b) - wieder.includes(a)) || ((zuletzt.includes(a) ? 1 : 0) - (zuletzt.includes(b) ? 1 : 0)));
+  wahl.push(...rest.slice(0, 2));
   return wahl.map((t) => {
     const q = frage(t, d, alle, h);
     q.sprich = [q.t, q.satz, q.typ === 'schatten' ? '' : q.antworten.map((a) => a.text).join(', oder ')].filter(Boolean).join(' ');

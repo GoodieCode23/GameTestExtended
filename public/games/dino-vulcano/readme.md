@@ -79,6 +79,21 @@ Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis 
 - **Im Meer:** neben dem Megalodon streckt ein **Plesiosaurier** (Meeresreptil, kein Dino) in einer Bucht den Hals
   aus dem Wasser und schaut zum Flugsaurier; ab und zu springen Fische in Bögen.
 
+## Stufen
+
+Beim ersten Start fragt das Spiel „Wer spielt?“ (im Startbildschirm unter „ändern“ jederzeit umstellbar, gemerkt im
+Spielstand). Die Bestenliste hat je Stufe eine eigene Liste (Varianten in games.json), damit sich niemand mit
+Älteren vergleichen muss.
+
+| Stufe | Fragearten | erste Frage |
+|---|---|---|
+| 🐣 Ich kann noch nicht lesen | nur Bild und Hören: Schatten, Wer war länger? (2 Bilder), Finde den Pflanzen-/Fleischfresser (3 Bilder), Futter-Symbole, Größe (Auto/Bus), Tempo | Schatten oder Wer war länger? |
+| 🦕 1.–2. Klasse | dazu Name, Wahr oder falsch, Zeitalter | Name |
+| 🦖 3.–4. Klasse | dazu Gewicht (Elefant) und Länge in Metern | Name |
+
+**Wiederholung:** Eine falsch beantwortete Frageart merkt sich das Spiel je Dino (`wiederholen` im Spielstand). Beim
+nächsten Quiz zu diesem Dino kommt sie bevorzugt wieder – bis sie einmal richtig beantwortet ist.
+
 ## Fragen
 
 Immer 3 Fragen je Dino: 2 in wechselnden Formaten (`fragen.js`) und die Frage zur Lernkarte. „Wie heißt dieser

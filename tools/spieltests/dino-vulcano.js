@@ -10,6 +10,14 @@
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 
+/* Start: beim ersten Mal fragt das Spiel „Wer spielt?“ (Stufe) */
+async function starte(game, stufe = 'kl12') {
+  await game.click('[data-screen="start"] [data-action="start"]');
+  await game.waitForSelector('[data-screen="stufe"]', { state: 'visible' });
+  await game.click(`[data-stufe="${stufe}"]`);
+  await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+}
+
 async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {}) {
   let fehlerGemacht = false;
   for (let i = 0; i < 3; i++) {
@@ -83,8 +91,8 @@ export default async function (t) {
     await game.click('[data-action="album-zurueck"]');
     await game.waitForSelector('[data-screen="start"]', { state: 'visible' });
 
-    await game.click('[data-screen="start"] [data-action="start"]');
-    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    await starte(game);
+    t.check(`${size}: Stufe gewählt und gemerkt (1.–2. Klasse)`, (await game.evaluate(() => SPIEL.album().stufe)) === 'kl12');
 
     /* Leiste und Pause aus dem Kit */
     t.check(`${size}: Leiste mit Pause, Ton und Alle Spiele`,
@@ -133,6 +141,7 @@ export default async function (t) {
     if (size === 'handy') await t.shot(page, 'quiz-handy');
     await quizLoesen(t, game, size, { fehler: true, pruefen: true });
     let st = await game.evaluate(() => SPIEL.state());
+    t.check(`${size}: falsche Frageart kommt in die Wiederholung`, Object.keys(await game.evaluate(() => SPIEL.album().wiederholen)).length === 1);
     t.check(`${size}: Quiz mit Fehler: 200 Punkte, zählt nicht`, st.punkte === 200 && st.perfekt === 0, JSON.stringify(st));
     t.check(`${size}: Ergebnis-Karte mit Sternen und Punkten, ohne Fakten`, await game.locator('#steck-sterne').isVisible() && (await game.textContent('#steck-punkte')).includes('+200') && await game.locator('#steck-fakten').isHidden());
     if (size === 'handy') await t.shot(page, 'ergebnis-handy');
@@ -153,7 +162,7 @@ export default async function (t) {
     t.check(`${size}: Punkte 200 + 5 × 600 = 3200`, st.punkte === 3200, st.punkte);
     t.check(`${size}: Ende mit „Nochmal spielen“ und „🏠 Alle Spiele“`, await game.locator('[data-action="nochmal"]').isVisible() && await game.locator('[data-screen="ende"] a[href="../../#/"]').isVisible());
     await page.waitForSelector('.html-game-toast');
-    t.check(`${size}: Ergebnis gespeichert (3200 Punkte, Flugzeit)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === 3200 && page.scores[0].seconds >= 0, JSON.stringify(page.scores));
+    t.check(`${size}: Ergebnis gespeichert (3200 Punkte, Flugzeit)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === 3200 && page.scores[0].seconds >= 0 && page.scores[0].variant === 'kl12', JSON.stringify(page.scores));
     /* Die App bündelt Spielstände (speichert höchstens einmal pro Sekunde) – kurz darauf warten */
     const albumVoll = () => page.states.some((r) => r.game_key === t.game.key && Object.keys(r.data.dinos || {}).length === 6 && r.data.runden === 1);
     for (let i = 0; i < 40 && !albumVoll(); i++) await page.waitForTimeout(100);
@@ -180,8 +189,7 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
     await ohneAnimation(game);
-    await game.click('[data-screen="start"] [data-action="start"]');
-    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    await starte(game);
     const o = (await game.evaluate(() => SPIEL.abenteuer())).orte;
     /* vor den Südeingang der Höhle setzen, Blick hinein – die Flughilfe führt hindurch, unter dem Dach */
     await game.evaluate((tu) => SPIEL.nach(tu.x + 3, tu.zB + 24, tu.x, tu.zA), o.tunnel);
@@ -234,7 +242,7 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
     await ohneAnimation(game);
-    await game.click('[data-screen="start"] [data-action="start"]');
+    await starte(game, 'kl34');
     await game.evaluate(() => { SPIEL.schnell = true; SPIEL.zuDino(SPIEL.offen()[0]); });
     await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
     await quizLoesen(t, game, 'Ausbruch');
@@ -249,7 +257,7 @@ export default async function (t) {
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     t.check('Ausbruch: Ende „ausgebrochen“, Punkte zählen', (await game.textContent('#ende-titel')).includes('ausgebrochen') && (await game.evaluate(() => SPIEL.state().punkte)) === 600);
     await page.waitForSelector('.html-game-toast');
-    t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 150, JSON.stringify(page.scores));
+    t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 150 && page.scores[0].variant === 'kl34', JSON.stringify(page.scores));
   }
 
   /* Handy quer: das Spiel ist für hochkant gebaut → „Bitte Gerät drehen“, Spiel pausiert */
