@@ -179,6 +179,14 @@ button.big { min-height: 50px; font-size: 17px; border-radius: 14px; }
   background: var(--chrome); box-shadow: var(--shadow-float), inset 0 0 0 0.5px var(--chrome-line);
   -webkit-backdrop-filter: saturate(180%) blur(24px); backdrop-filter: saturate(180%) blur(24px);
 }
+/* Home-Bildschirm-App (iOS 26): „bottom“ von festen Elementen wird auf kurzen Seiten falsch berechnet (der Bereich am
+   Home-Balken fehlt) – die Leiste säße dort höher als auf langen Seiten. Darum in der App von oben aus setzen:
+   100lvh = ganzer Bildschirm. Im Browser bleibt bottom (dort ändern ein-/ausfahrende Leisten die Höhe). */
+@media (display-mode: standalone) {
+  .tabbar { bottom: auto; top: calc(100lvh - var(--tabbar-h) - max(10px, env(safe-area-inset-bottom))); }
+  .toasts { bottom: auto; top: calc(100lvh - var(--tabbar-h) - max(10px, env(safe-area-inset-bottom)) - 12px); transform: translateY(-100%); }
+  body:has(.sheet-backdrop) .toasts { transform: none; }
+}
 .tabbar a {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   border-radius: 999px; color: var(--muted); text-decoration: none;
