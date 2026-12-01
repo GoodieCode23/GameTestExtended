@@ -15,7 +15,7 @@ import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
 import { isMobile } from '../shared/flug/flug.js';
 import { makeLabel } from '../shared/flug/karte.js';
 import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
-import { baueQuiz, shuffle } from './fragen.js';
+import { baueQuiz, kartenFrage, shuffle } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
 import { baueUeberraschungen } from './ueberraschungen.js';
@@ -421,7 +421,9 @@ function starten() {
 /* ---------- Quiz ---------- */
 let Q = null;   // { z, d, fragen, i, richtig, sonder }
 function starteQuiz(z) {
-  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen });
+  /* Frage 1 → Lernkarte → Frage 2 → Frage zur Lernkarte */
+  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen }).slice(0, 2);
+  fragen.push(kartenFrage(z.d));
   S.letzteTypen = fragen.map((f) => f.typ);
   Q = { z, d: z.d, fragen, i: 0, richtig: 0, sonder: false, neu: album.dinos[z.d.id] == null };
   ton.entdeckt();
@@ -430,7 +432,8 @@ function starteQuiz(z) {
 }
 function starteMegaQuiz() {
   S.mega = true;
-  const fragen = shuffle(MEGALODON.fragen).map((f) => ({ typ: 'mega', t: f.t, sprich: `${f.t} ${f.a.map((x) => x.replace(/^\S+\s/, '')).join(', oder ')}`, antworten: f.a.map((a) => { const [icon, ...rest] = a.split(' '); return { icon, text: rest.join(' ') }; }), r: f.r, e: f.e }));
+  const fragen = shuffle(MEGALODON.fragen).map((f) => ({ typ: 'mega', t: f.t, sprich: `${f.t} ${f.a.map((x) => x.replace(/^\S+\s/, '')).join(', oder ')}`, antworten: f.a.map((a) => { const [icon, ...rest] = a.split(' '); return { icon, text: rest.join(' ') }; }), r: f.r, e: f.e })).slice(0, 2);
+  fragen.push(kartenFrage(MEGALODON));
   Q = { z: null, d: MEGALODON, fragen, i: 0, richtig: 0, sonder: true, neu: !album.megalodon };
   ton.entdeckt();
   setPhase('quiz');
@@ -439,7 +442,8 @@ function starteMegaQuiz() {
 function zeigeFrage() {
   const f = Q.fragen[Q.i];
   const nameBekannt = !(f.typ === 'name' || f.typ === 'schatten') || Q.i > 0;
-  $('quiz-titel').textContent = `${Q.sonder ? '🦈' : '🦕'} ${nameBekannt || Q.sonder ? Q.d.name : 'Wer ist das?'} · Frage ${Q.i + 1} von ${Q.fragen.length}`;
+  $('quiz-titel').textContent = f.typ === 'karte' ? `📖 Hast du genau gelesen? · Frage ${Q.i + 1} von ${Q.fragen.length}`
+    : `${Q.sonder ? '🦈' : '🦕'} ${nameBekannt || Q.sonder ? Q.d.name : 'Wer ist das?'} · Frage ${Q.i + 1} von ${Q.fragen.length}`;
   $('frage-text').textContent = f.t;
   $('frage-satz').hidden = !f.satz; $('frage-satz').textContent = f.satz || '';
   const bild = $('frage-bild');
@@ -492,6 +496,8 @@ function antworte(i, b) {
 function naechsteFrage() {
   if (!Q || S.phase !== 'quiz') return;
   Q.i++;
+  /* nach der ersten Frage: Lernkarte – die letzte Frage wird zu ihr gestellt */
+  if (Q.i === 1 && !Q.karteGelesen) { zeigeSteckbrief(Q.d, { modus: 'lernen' }); return; }
   if (Q.i < Q.fragen.length) zeigeFrage(); else quizFertig();
 }
 function quizFertig() {
@@ -503,39 +509,61 @@ function quizFertig() {
   else { S.erledigt.add(Q.d.id); album.dinos[Q.d.id] = Math.max(album.dinos[Q.d.id] ?? 0, sterne); }
   speichereAlbum();
   zeigeHud();
-  zeigeSteckbrief(Q.d, { sterne, punkte: Q.richtig * 100 + bonus, ohneFehler, neu: Q.neu, ausQuiz: true });
+  zeigeSteckbrief(Q.d, { modus: 'ergebnis', sterne, punkte: Q.richtig * 100 + bonus, ohneFehler, neu: Q.neu });
 }
 
-/* ---------- Steckbrief (nach dem Quiz und im Album) ---------- */
-let steckZurueck = null;
-function zeigeSteckbrief(d, { sterne = null, punkte = null, ohneFehler = false, neu = false, ausQuiz = false } = {}) {
-  $('steck-titel').textContent = ausQuiz ? (neu ? '📖 Neu im Album!' : '📖 Steckbrief') : '📖 Steckbrief';
+/* ---------- Steckbrief: Lernkarte im Quiz, Ergebnis nach dem Quiz, Karte im Album ----------
+   modus 'lernen'   nach der 1. Frage: Fakten + Größenvergleich, „Weiter“ erst nach ein paar Sekunden (zum Lesen),
+                    danach Frage 2 und eine Frage zu dieser Karte
+   modus 'ergebnis' nach der letzten Frage: Sterne, Punkte, Ziel – ohne Fakten
+   modus 'album'    alles, zurück ins Album
+   Vorgelesen wird nur auf Wunsch: 🔈 liest die Karte, ein Tipp auf einen Fakt liest diesen. */
+let steckZurueck = null, steckTimer = 0;
+const LESEZEIT = 4;   // Sekunden, bis „Weiter“ auf der Lernkarte erscheint
+function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohneFehler = false, neu = false } = {}) {
+  const lernen = modus === 'lernen', ergebnis = modus === 'ergebnis';
+  $('steck-titel').textContent = lernen ? (Q && Q.neu ? '📖 Neu im Album! Lies genau:' : '📖 Lies genau:') : ergebnis ? (ohneFehler ? '🎉 Alles richtig!' : '🦕 Quiz fertig!') : '📖 Steckbrief';
   $('steck-bild').src = bildVon(d.id); $('steck-bild').alt = d.name;
   $('steck-name').textContent = d.name;
   const st = sterne ?? (d.id === 'megalodon' ? album.megalodon : album.dinos[d.id]) ?? 0;
-  $('steck-sterne').hidden = d.id === 'pteranodon';
+  $('steck-sterne').hidden = d.id === 'pteranodon' || lernen;
   $('steck-sterne').innerHTML = `${'⭐'.repeat(st)}<span class="leer">${'⭐'.repeat(3 - st)}</span>`;
   $('steck-punkte').textContent = punkte != null ? `+${punkte} Punkte${ohneFehler ? ' – alles richtig! 🎉' : ''}` : '';
+  $('steck-punkte').hidden = punkte == null;
   const fakten = d.fakten.slice(0, 3);
   $('steck-fakten').innerHTML = '';
-  fakten.forEach((f) => { const li = document.createElement('li'); li.textContent = f; $('steck-fakten').appendChild(li); });
+  $('steck-fakten').hidden = ergebnis;
+  fakten.forEach((f) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = f;
+    b.setAttribute('aria-label', `${f} – vorlesen`);
+    b.addEventListener('click', () => ton.sprich(f));
+    li.appendChild(b); $('steck-fakten').appendChild(li);
+  });
   const vg = $('vergleich');
-  vg.hidden = !!d.sonder;
+  vg.hidden = !!d.sonder || ergebnis;
   let ziel = '';
-  if (ausQuiz && !Q.sonder) {
+  if (lernen) ziel = '🔎 Gleich kommt eine Frage zu dieser Karte!';
+  else if (ergebnis && !Q.sonder) {
     const fehlen = ZIEL - S.perfekt;
     ziel = fehlen > 0 ? (ohneFehler ? `🌋 Noch ${fehlen} Quiz${fehlen === 1 ? '' : 'ze'} ohne Fehler – dann erlöschen die Vulkane!` : `🌋 Dieses Quiz hatte einen Fehler – es zählt nicht für die ${ZIEL}. Probier den nächsten Dino!`) : '💧 Geschafft! Die Vulkane erlöschen!';
-  }
+  } else if (ergebnis && neu) ziel = '📖 Neu in deinem Album!';
   $('steck-ziel').textContent = ziel;
   $('steck-ziel').hidden = !ziel;
+  $('steck-ziel').classList.toggle('hinweis', lernen);
   const knopf = document.querySelector('[data-action="steck-weiter"]');
-  knopf.textContent = ausQuiz ? (S.perfekt >= ZIEL ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
-  steckZurueck = ausQuiz ? 'flug' : 'album';
-  if (ausQuiz) setPhase('steckbrief');
+  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.perfekt >= ZIEL && !Q.sonder ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
+  steckZurueck = lernen ? 'quiz' : ergebnis ? 'flug' : 'album';
+  /* Lernkarte: erst lesen, dann weiter – kein Zeitdruck, nur kein Wegtippen */
+  clearTimeout(steckTimer);
+  knopf.hidden = lernen && !TEST_SCHNELL();
+  if (knopf.hidden) steckTimer = setTimeout(() => { knopf.hidden = false; }, LESEZEIT * 1000);
+  if (modus !== 'album') setPhase('steckbrief');
   kit.show('steckbrief');
-  if (!d.sonder) requestAnimationFrame(() => zeichneVergleich(d));
-  steckText = `${d.name}. ${fakten.join(' ')}`;
-  ton.sprich(steckText);
+  if (!vg.hidden) requestAnimationFrame(() => zeichneVergleich(d));
+  steckText = ergebnis ? '' : `${d.name}. ${fakten.join(' ')}`;
+  $('steck-vorlesen').hidden = ergebnis;
+  ton.stillSprechen();
 }
 let steckText = '';
 
@@ -578,7 +606,9 @@ function zeichneVergleich(d) {
 
 function steckWeiter() {
   ton.stillSprechen();
+  clearTimeout(steckTimer);
   if (steckZurueck === 'album') { zeigeAlbum(); return; }
+  if (steckZurueck === 'quiz') { Q.karteGelesen = true; setPhase('quiz'); zeigeFrage(); return; }
   Q = null;
   if (S.perfekt >= ZIEL) { starteFinale('gewonnen'); return; }
   kit.show(null);

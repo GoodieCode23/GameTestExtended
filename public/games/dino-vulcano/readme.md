@@ -2,9 +2,18 @@
 
 6–9 Jahre (1.–3. Klasse), Sachkunde. Auf einem Flugsaurier über eine 3D-Urzeitinsel fliegen. Dort leben 15 bekannte
 Dinosaurier zwischen Vulkanen, Farnen, Flüssen und Skeletten; im Meer taucht als Überraschung der Megalodon auf
-(ein Hai, kein Dino). Wer über einen Dino fliegt, bekommt sein Quiz mit 3 Fragen. Danach folgt ein vorgelesener
-Steckbrief mit 3 Fakten und einem Größenvergleich (Dino neben Kind und Bus). Die Kinder lernen Namen, Ernährung,
-Zeitalter, Größe und Besonderheiten der Dinos.
+(ein Hai, kein Dino). Wer über einen Dino fliegt, bekommt sein Quiz mit 3 Fragen. Nach der ersten Frage kommt eine
+Lernkarte mit 3 Fakten und einem Größenvergleich (Dino neben Kind und Bus) – die letzte Frage wird zu dieser Karte
+gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Zeitalter, Größe und Besonderheiten der Dinos.
+
+## Lernkarte
+
+- Kommt **zwischen** den Fragen, nicht danach: So lohnt sich das Lesen, denn Frage 3 fragt nach einem Fakt der Karte
+  (`karte` in `dinos.js`, `kartenFrage()` in `fragen.js`).
+- „Weiter zur Frage“ erscheint erst nach 4 Sekunden – kein Zeitdruck, aber kein schnelles Wegtippen.
+- Die Karte wird **nicht automatisch** vorgelesen: Die Kinder lesen selbst. Ein Tipp auf einen Fakt liest diesen Satz
+  vor, 🔈 oben liest die ganze Karte. Die Quizfragen werden weiter automatisch vorgelesen.
+- Nach der letzten Frage zeigt eine kurze Ergebnis-Karte Sterne, Punkte und wie viele Quizze ohne Fehler noch fehlen.
 
 ## Spielablauf
 
@@ -12,7 +21,7 @@ Zeitalter, Größe und Besonderheiten der Dinos.
   Stufe unruhiger (mehr und dunklerer Rauch, stärkere Glut, lauteres Grollen, ab Stufe 3 ein leichtes Beben).
   Nach 2:30 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
   Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem.
-- Die Uhr läuft **nur im Flug**. Während Quiz und Steckbrief steht sie: Die Kinder können in Ruhe lesen und zuhören.
+- Die Uhr läuft **nur im Flug**. Während Quiz und Lernkarte steht sie: Die Kinder können in Ruhe lesen.
 - **Ziel:** 5 Dino-Quizze ganz ohne Fehler. Dann erlöschen die Vulkane, und die Runde ist gewonnen.
   Ein Quiz mit Fehler kommt trotzdem ins Album, zählt aber nicht für die 5.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
@@ -34,8 +43,9 @@ Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis 
 
 ## Fragen
 
-Immer 3 Fragen je Dino, in wechselnden Formaten (`fragen.js`); „Wie heißt dieser Dino?“ kommt immer zuerst,
-damit die anderen Fragen den Namen nicht verraten. Alles wird vorgelesen (🔈 wiederholt).
+Immer 3 Fragen je Dino: 2 in wechselnden Formaten (`fragen.js`) und die Frage zur Lernkarte. „Wie heißt dieser
+Dino?“ kommt immer zuerst, damit die anderen Fragen den Namen nicht verraten. Die Fragen werden vorgelesen
+(🔈 wiederholt). Beim Megalodon genauso: 2 seiner Sonderfragen, dann die Frage zu seiner Karte.
 
 | Format | Antworten |
 |---|---|

@@ -9,7 +9,7 @@
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 
-async function quizLoesen(t, game, size, { fehler = false } = {}) {
+async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {}) {
   let fehlerGemacht = false;
   for (let i = 0; i < 3; i++) {
     await game.waitForFunction((n) => {
@@ -28,6 +28,20 @@ async function quizLoesen(t, game, size, { fehler = false } = {}) {
     } else {
       await knoepfe.nth(f.r).click();
     }
+    /* nach der ersten Frage: Lernkarte, die letzte Frage gehört zu ihr */
+    if (i === 0) {
+      await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+      if (pruefen) {
+        t.check(`${size}: Lernkarte nach Frage 1 mit 3 Fakten, Größenvergleich und Hinweis`, await game.locator('#steck-fakten li button').count() === 3 && await game.locator('#vergleich').isVisible() && (await game.textContent('#steck-ziel')).includes('Frage zu dieser Karte'));
+        t.check(`${size}: Lernkarte liest nicht von selbst vor`, !(await game.evaluate(() => speechSynthesis.speaking)));
+        if (size === 'handy') await t.shot(game.page(), 'lernkarte-handy');
+      }
+      await game.click('[data-action="steck-weiter"]');
+    }
+  }
+  if (pruefen) {
+    const q = await game.evaluate(() => SPIEL.quiz());
+    t.check(`${size}: letzte Frage ist die Frage zur Lernkarte`, q.fragen[2].typ === 'karte' && q.fragen[2].e.startsWith('Auf der Karte stand'));
   }
   await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
   return fehlerGemacht;
@@ -98,11 +112,11 @@ export default async function (t) {
     await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
     t.check(`${size}: Überfliegen startet das Quiz`, true);
     if (size === 'handy') await t.shot(page, 'quiz-handy');
-    await quizLoesen(t, game, size, { fehler: true });
+    await quizLoesen(t, game, size, { fehler: true, pruefen: true });
     let st = await game.evaluate(() => SPIEL.state());
     t.check(`${size}: Quiz mit Fehler: 200 Punkte, zählt nicht`, st.punkte === 200 && st.perfekt === 0, JSON.stringify(st));
-    t.check(`${size}: Steckbrief mit 3 Fakten und Größenvergleich`, await game.locator('#steck-fakten li').count() === 3 && await game.locator('#vergleich').isVisible());
-    if (size === 'handy') await t.shot(page, 'steckbrief-handy');
+    t.check(`${size}: Ergebnis-Karte mit Sternen und Punkten, ohne Fakten`, await game.locator('#steck-sterne').isVisible() && (await game.textContent('#steck-punkte')).includes('+200') && await game.locator('#steck-fakten').isHidden());
+    if (size === 'handy') await t.shot(page, 'ergebnis-handy');
     await game.click('[data-action="steck-weiter"]');
     await game.waitForFunction(() => SPIEL.state().phase === 'flug');
 

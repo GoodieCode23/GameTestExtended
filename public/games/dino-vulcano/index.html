@@ -69,6 +69,12 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 .fakten { text-align: left; margin: 8px 0; padding-left: 0; list-style: none; }
 .fakten li { font-size: 17px; line-height: 1.35; padding: 6px 0 6px 34px; position: relative; }
 .fakten li::before { content: '🦴'; position: absolute; left: 2px; top: 5px; }
+/* Fakten zum Antippen: ein Tipp liest den Satz vor (sonst wird nichts automatisch vorgelesen) */
+.fakten li button { all: unset; display: block; cursor: pointer; border-radius: 10px; padding: 2px 30px 2px 4px; margin: -2px -4px; position: relative; -webkit-tap-highlight-color: transparent; }
+.fakten li button::after { content: '🔈'; position: absolute; right: 4px; top: 2px; font-size: 15px; opacity: .45; }
+.fakten li button:hover, .fakten li button:active { background: rgba(59, 143, 216, .10); }
+.fakten li button:focus-visible { outline: 3px solid var(--gt-accent, #3b8fd8); }
+#steck-ziel.hinweis { font-weight: 700; font-size: 16px; color: var(--gt-ink); background: #fff6d6; border-radius: 12px; padding: 8px 10px; }
 #vergleich { display: block; width: 100%; height: 110px; margin: 4px 0; }
 .gt-card.breit { max-width: 760px; }
 #album-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 10px 0; }
@@ -177,7 +183,7 @@ html.gt-ios .karte b { font-weight: 700; }
 
 <section class="gt-screen" data-screen="steckbrief" hidden>
   <div class="gt-card">
-    <div class="quiz-kopf"><span id="steck-titel">Steckbrief</span><button type="button" class="vorlesen" data-action="vorlesen-steck" aria-label="Steckbrief vorlesen">🔈</button></div>
+    <div class="quiz-kopf"><span id="steck-titel">Steckbrief</span><button type="button" class="vorlesen" id="steck-vorlesen" data-action="vorlesen-steck" aria-label="Karte vorlesen">🔈</button></div>
     <img class="steck-bild" id="steck-bild" alt="">
     <h2 id="steck-name"></h2>
     <div class="sterne" id="steck-sterne"></div>

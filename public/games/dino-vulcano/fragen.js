@@ -4,6 +4,8 @@
      bild(d) / schatten(d)  liefern ein Bild (data-URL) des Dino-Modells bzw. seines Schattens
      zuletzt                Fragetypen des letzten Quiz – die kommen möglichst nicht gleich wieder
 
+   Ablauf im Spiel: Frage 1 → Lernkarte → Frage 2 → kartenFrage(d) (Antwort steht auf der Karte).
+
    Formate: name (Bild, 3 Namen) · essen (Bildsymbole) · zeit (Zeitleiste Trias – Jura – Kreide) · groesse (Auto / Bus /
    zwei Busse) · gewicht (Elefant) · tempo (schnell / langsam) · wahr (wahr oder falsch) · schatten (3 Schatten).
    Größe und Gewicht werden nur gefragt, wenn der Wert klar in eine Klasse fällt (sonst wäre die Antwort Ansichtssache). */
@@ -151,4 +153,14 @@ export function baueQuiz(d, alle, h) {
     q.sprich = [q.t, q.satz, q.typ === 'schatten' ? '' : q.antworten.map((a) => a.text).join(', oder ')].filter(Boolean).join(' ');
     return q;
   });
+}
+
+/* Frage zur Lernkarte („Hast du genau gelesen?“) – kommt als letzte Frage, die Antwort steht nur auf der Karte */
+export function kartenFrage(d) {
+  const k = d.karte, opts = shuffle(k.a.map((text, i) => ({ text, richtig: i === 0 })));
+  return {
+    typ: 'karte', t: k.t, antworten: opts.map((o) => ({ text: o.text })), r: opts.findIndex((o) => o.richtig),
+    e: `Auf der Karte stand: ${d.fakten[k.f]}`,
+    sprich: `Hast du genau gelesen? ${k.t} ${opts.map((o) => o.text).join(', oder ')}`,
+  };
 }
