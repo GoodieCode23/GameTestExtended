@@ -82,8 +82,16 @@ Ausrichtung: `portrait` (hochkant). Auf Handy und Tablet quer gehalten erscheint
 Alles wird im Browser mit Web Audio erzeugt, es gibt keine Tondateien: leiser Dschungel-Loop (weiche Akkorde,
 Marimba-Töne, Vögel, Zirpen, ferne Tierrufe), Flügelschlag, Vulkangrollen, das mit jeder Stufe lauter wird,
 gelegentliches gedämpftes Brüllen in Dino-Nähe, Erfolgs- und sanfter Fehlerklang, leiser Ausbruch.
-Vorlesen mit der Sprachausgabe des Geräts (`speechSynthesis`, Deutsch). Mit Ton aus wird auch nicht vorgelesen;
-das Spiel ist ohne Ton vollständig spielbar.
+Vorlesen mit der Sprachausgabe des Geräts über `createSpeech()` aus dem Kit: Es nimmt die beste deutsche Stimme
+(Premium/Erweitert, „Natural“, Google vor einfachen Stimmen), liest Satz für Satz in fast normalem Tempo und lässt
+Emojis weg. Am natürlichsten klingt es auf iPhone/iPad mit einer geladenen Premium-Stimme („Anna“ oder „Helena“):
+Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch. Mit Ton aus wird auch nicht
+vorgelesen; das Spiel ist ohne Ton vollständig spielbar.
+
+## Aussehen
+
+Look iOS des Kits (`startKit({ look: 'ios' })`): Systemschrift, Fenster aus mattem Glas, Hauptknopf als breite
+Kapsel, Text-Antworten als iOS-Liste mit ✓/✕, Anzeigen, Steuerkreuz und Minikarte aus Glas.
 
 ## Aufbau
 

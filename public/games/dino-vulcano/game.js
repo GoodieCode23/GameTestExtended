@@ -27,7 +27,7 @@ const RUNDE = 300, STUFE = 75, ZIEL = 5;          // Sekunden je Runde, je Vulka
 /* ---------- Kit ---------- */
 const ton = createTon();
 const kit = startKit({
-  key: 'dino-vulcano', orientation: 'portrait', saveKey: 'dino_vulcano_v1',
+  key: 'dino-vulcano', orientation: 'portrait', saveKey: 'dino_vulcano_v1', look: 'ios',
   pause: () => { loop.pause(); ton.suspend(); },
   resume: () => { loop.resume(); ton.resume(); },
   sound: { setMuted: (m) => ton.setMuted(m) },

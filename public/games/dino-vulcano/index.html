@@ -77,6 +77,59 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 .karte small { font-size: 13px; }
 .karte.sonder { background: #fff3e0; border-color: #ffc078; }
 .karte:disabled { cursor: default; opacity: .75; }
+
+/* ---------- Look iOS (startKit({ look: 'ios' })): spieleigene Teile ---------- */
+html.gt-ios #vulkan {
+  border-radius: 999px; padding: 6px 12px; background: var(--gt-ios-glass-2);
+  -webkit-backdrop-filter: var(--gt-ios-blur); backdrop-filter: var(--gt-ios-blur); box-shadow: var(--gt-ios-edge), 0 6px 18px rgba(0,0,0,.16);
+}
+html.gt-ios #vulkan .stufen { gap: 4px; }
+html.gt-ios #vulkan .stufen i { width: 12px; height: 12px; border-radius: 50%; background: rgba(60,60,67,.18); box-shadow: none; }
+html.gt-ios #vulkan.aus .stufen i { background: #8fd3a3; }
+html.gt-ios #mini { border: 0; border-radius: 24px; box-shadow: var(--gt-ios-edge), 0 8px 24px rgba(0,0,0,.25); }
+html.gt-ios #pfeil polygon { fill: #ff9500; }
+
+html.gt-ios .quiz-kopf { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gt-ink-soft); }
+html.gt-ios .vorlesen { border: 0; background: rgba(0,122,255,.12); color: var(--gt-ios-blue); font-size: 20px; }
+html.gt-ios .satz { border: 0; border-radius: 18px; background: rgba(255,204,0,.2); font-weight: 700; }
+html.gt-ios .bildfrage { border-radius: 24px; background: radial-gradient(circle at 50% 40%, #fff, #ffecd2); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.06); }
+html.gt-ios .erklaerung { border-radius: 18px; background: rgba(0,122,255,.09); color: var(--gt-ink); }
+
+/* Text-Antworten als gruppierte iOS-Liste (Zeilen mit Trennlinie und ›), Bild-, Zeitleisten- und Ja/Nein-Antworten als Kacheln */
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) {
+  margin: 10px 0 4px; border-radius: 20px; overflow: hidden; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 2px 10px rgba(0,0,0,.06);
+}
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option {
+  position: relative; margin: 0; min-height: 60px; padding: 10px 16px; border-radius: 0; box-shadow: none; background: transparent;
+  justify-content: flex-start; text-align: left; font-size: 19px; font-weight: 600;
+}
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option + .gt-option::before {
+  content: ''; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--gt-ios-line);
+}
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option::after { content: '›'; margin-left: auto; padding-left: 8px; font-size: 26px; font-weight: 400; color: #c7c7cc; }
+html.gt-ios #antworten .ico { width: 42px; height: 42px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(255,149,0,.14); font-size: 26px; }
+html.gt-ios #antworten.zwei .ico, html.gt-ios #antworten.zeitleiste .ico { background: none; }
+html.gt-ios #antworten .gt-option.gt-good, html.gt-ios #antworten .gt-option.zeige { background: #d8f5df; color: var(--gt-ios-green); }
+html.gt-ios #antworten .gt-option.gt-bad { background: #ffe3e1; color: var(--gt-ios-red); }
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.gt-good,
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.zeige,
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.gt-bad { box-shadow: none; }
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.gt-good::after,
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.zeige::after { content: '✓'; font-size: 22px; font-weight: 800; color: #34c759; }
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option.gt-bad::after { content: '✕'; font-size: 20px; font-weight: 800; color: #ff3b30; }
+html.gt-ios #antworten.zeitleiste .gt-option { border-radius: 16px; }
+html.gt-ios #antworten.zeitleiste::after { font-weight: 600; }
+
+html.gt-ios .fakten { border-radius: 20px; background: #fff; padding: 2px 0; box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 2px 10px rgba(0,0,0,.06); }
+html.gt-ios .fakten li { padding: 10px 14px 10px 46px; }
+html.gt-ios .fakten li + li { border-top: .5px solid var(--gt-ios-line); }
+html.gt-ios .fakten li::before { left: 14px; top: 10px; }
+html.gt-ios #vergleich { border-radius: 18px; }
+html.gt-ios #album-liste { gap: 10px; }
+html.gt-ios .karte { border: 0; border-radius: 20px; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.06), 0 2px 10px rgba(0,0,0,.07); }
+html.gt-ios .karte:disabled { background: rgba(255,255,255,.55); box-shadow: 0 0 0 .5px rgba(0,0,0,.06); }
+html.gt-ios .karte.sonder { background: #fff1de; }
+html.gt-ios .karte b { font-weight: 700; }
 </style>
 </head>
 <body>
