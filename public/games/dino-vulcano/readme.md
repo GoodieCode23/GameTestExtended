@@ -68,6 +68,18 @@ Reine Belohnung – zählt nicht für die Bestenliste, kein Zeitdruck. Gespeiche
   Tastatur). Je Besuch ein Teil – Zahn, Kralle, Schädel; bei 3 von 3 ist das Skelett komplett (🦴 im Album).
   Die Vulkan-Uhr steht beim Graben.
 
+## Nest & Museum (zwischen den Runden)
+
+Vom Start- und vom Ende-Bildschirm aus: **🪺 Nest & Museum** mit drei Bereichen.
+- **🏛️ Museum:** die 7 Skelette (Fossilien aus dem Ausgraben). Jedes gefundene Teil lässt das Skelett ein Stück
+  weiter erscheinen; 3 von 3 = komplett (goldener Rahmen).
+- **🕰️ Zeitstrahl:** Trias → Jurazeit → Kreidezeit mit Jahreszahlen; entdeckte Dinos stehen in ihrem Zeitalter,
+  ein Tipp öffnet den Steckbrief.
+- **🟠 Laden** (`laden.js`): Bernstein ausgeben – 5 Farben und 4 Hüte für den Flugsaurier (Forscherkappe, Blumenkranz,
+  Zauberhut, Dino-Krone), 4 Nest-Dekos (Blumen, Leuchtkristalle, Wimpelkette, Bernstein-Schatz, `nest.js`). Preise
+  8–25, zusammen rund 180 Bernstein (bis zu 14 pro Runde). Gekauftes bleibt; Hut und Deko lassen sich an- und ablegen.
+  Nur Aussehen – hilft nicht bei Quiz oder Punkten. Gespeichert im Spielstand (`ausgegeben`, `gekauft`, `stil`).
+
 ## Album-Sterne
 
 Jeder Dino hat bis zu 3 Sterne: ⭐ entdeckt · ⭐ ein Quiz ganz ohne Fehler · ⭐ alle Fragearten zu ihm schon einmal

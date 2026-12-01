@@ -353,9 +353,11 @@ export function baueDino(d) {
 }
 
 /* ---------- Der Flugsaurier des Spielers ---------- */
-export function baueFlugsaurier() {
+/* stil (Laden im Nest, laden.js): { farbe: { haut, fluegel, kamm }, hut: 'kappe' | 'blumen' | 'zylinder' | 'krone' | null } */
+export function baueFlugsaurier(stil = {}) {
   const g = new THREE.Group();
-  const haut = mat(0xf08a3c), hell = mat(0xffd6a0), fluegelMat = mat(0xffb36b, { side: THREE.DoubleSide }), kamm = mat(0xd9483b);
+  const f0 = stil.farbe || {};
+  const haut = mat(f0.haut ?? 0xf08a3c), hell = mat(0xffd6a0), fluegelMat = mat(f0.fluegel ?? 0xffb36b, { side: THREE.DoubleSide }), kamm = mat(f0.kamm ?? 0xd9483b);
   /* Körper */
   g.add(teil(GEO.kugelFein, haut, [0, 0, 0], [0.32, 0.3, 0.62]));
   g.add(teil(GEO.kugelFein, hell, [0, -0.1, -0.05], [0.26, 0.2, 0.5]));
@@ -366,6 +368,26 @@ export function baueFlugsaurier() {
   kopf.add(teil(GEO.kegel, kamm, [0, 0.12, 0.45], [0.06, 0.65, 0.16], [Math.PI / 2 - 0.25]));
   augen(kopf, [0.17, 0.08, -0.12], 0.11, glatt(0xd9702c));
   for (const s of [-1, 1]) kopf.add(teil(GEO.kugel, mat(0xff8f8f), [s * 0.24, -0.08, -0.12], [0.05, 0.035, 0.05]));
+  /* Hut aus dem Laden – sitzt vor dem Kamm auf dem Kopf */
+  if (stil.hut === 'kappe') {
+    kopf.add(teil(GEO.kugelFein, mat(0x2f7dd1), [0, 0.2, 0.02], [0.24, 0.13, 0.24]));
+    kopf.add(teil(GEO.rohr, mat(0x2f7dd1), [0, 0.2, -0.24], [0.2, 0.02, 0.16]));
+    kopf.add(teil(GEO.kugel, mat(0xffffff), [0, 0.33, 0.02], [0.04, 0.04, 0.04]));
+  } else if (stil.hut === 'blumen') {
+    const farben = [0xff7ab8, 0xffd23f, 0xffffff, 0xc58cff, 0xff8a3d, 0x7fd8ff];
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; kopf.add(teil(GEO.kugel, mat(farben[i % farben.length]), [Math.cos(a) * 0.22, 0.2, Math.sin(a) * 0.2], [0.06, 0.05, 0.06])); }
+    kopf.add(teil(GEO.rohr, mat(0x4f9e3c), [0, 0.18, 0], [0.22, 0.02, 0.2]));
+  } else if (stil.hut === 'zylinder') {
+    kopf.add(teil(GEO.rohr, mat(0x2b2440), [0, 0.22, 0.02], [0.26, 0.025, 0.26]));
+    kopf.add(teil(GEO.rohr, mat(0x2b2440), [0, 0.38, 0.02], [0.16, 0.3, 0.16]));
+    kopf.add(teil(GEO.rohr, mat(0xd9483b), [0, 0.27, 0.02], [0.165, 0.05, 0.165]));
+    kopf.add(teil(GEO.kugel, mat(0xffe066, { emissive: 0x665500 }), [0.1, 0.45, -0.12], [0.04, 0.04, 0.04]));
+  } else if (stil.hut === 'krone') {
+    const gold = mat(0xffc23d, { emissive: 0x553300 });
+    kopf.add(teil(GEO.rohr, gold, [0, 0.24, 0.02], [0.2, 0.08, 0.2]));
+    for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; kopf.add(teil(GEO.kegel, gold, [Math.cos(a) * 0.17, 0.34, 0.02 + Math.sin(a) * 0.17], [0.05, 0.14, 0.05])); }
+    kopf.add(teil(GEO.kugel, mat(0xff4d6d, { emissive: 0x330000 }), [0, 0.25, -0.19], [0.045, 0.045, 0.03]));
+  }
   /* Flügel: Haut zwischen Arm und Körper */
   const fluegel = [];
   for (const s of [-1, 1]) {

@@ -55,6 +55,38 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 #antworten.bilder .gt-option { flex-direction: column; gap: 2px; }
 #antworten.bilder small { font-size: 13px; line-height: 1.15; font-weight: 700; }
 #antworten.zwei-bilder { grid-template-columns: repeat(2, 1fr); }
+/* Nest & Museum */
+.nest-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(0,0,0,.06); margin: 6px 0 10px; }
+.nest-tabs button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; font: inherit; font-weight: 800; font-size: 14px; white-space: nowrap; padding: 0 4px; color: var(--gt-ink); cursor: pointer; }
+.nest-tabs button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.nest-info { margin: 4px 0 8px; font-size: 15px; font-weight: 600; color: var(--gt-ink-soft); }
+.museum { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.museum-karte { border-radius: 16px; padding: 8px; background: linear-gradient(#5b4636, #3d2f25); color: #f2e7c9; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 140px; justify-content: center; }
+.museum-karte.komplett { box-shadow: inset 0 0 0 3px #ffc23d; }
+.museum-karte img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; filter: invert(1) sepia(.5) saturate(.6) brightness(1.05); }
+.museum-karte .leer { font-size: 44px; line-height: 90px; opacity: .5; }
+.museum-karte b { font-size: 14px; }
+.museum-karte small { font-size: 13px; font-weight: 700; }
+.zeitstrahl { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.zeitalter { border-radius: 16px; padding: 10px; background: rgba(255,255,255,.65); border-left: 6px solid var(--farbe); }
+.zeitalter h3 { margin: 0; font-size: 18px; }
+.zeitalter p { margin: 0 0 6px; font-size: 13px; color: var(--gt-ink-soft); font-weight: 600; }
+.zeitalter .reihe { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.zeitalter .reihe button { flex: 0 0 96px; min-height: 96px; border: 0; border-radius: 12px; background: #fff; font: inherit; font-size: 12px; font-weight: 700; color: var(--gt-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px; cursor: pointer; }
+.zeitalter .reihe button img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; }
+.zeitalter .reihe button:disabled { opacity: .55; cursor: default; font-size: 26px; }
+.zeit-pfeil { text-align: center; font-weight: 800; color: var(--gt-ink-soft); font-size: 14px; }
+.laden-kopf { display: flex; align-items: center; gap: 10px; justify-content: center; }
+.laden-kopf img { width: 140px; aspect-ratio: 4 / 3; object-fit: contain; }
+.guthaben { font-size: 22px; font-weight: 900; }
+.laden h3 { margin: 10px 0 4px; font-size: 16px; text-align: left; }
+.laden-reihe { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.laden-reihe button { min-height: 92px; border: 3px solid var(--gt-option-border); border-radius: 14px; background: var(--gt-option-bg); font: inherit; color: var(--gt-ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px; cursor: pointer; }
+.laden-reihe .em { font-size: 30px; line-height: 1.1; }
+.laden-reihe .nm { font-size: 12px; font-weight: 700; line-height: 1.15; }
+.laden-reihe .pr { font-size: 13px; font-weight: 800; }
+.laden-reihe button.an { border-color: var(--gt-good); background: var(--gt-good-bg); }
+.laden-reihe button.zu-teuer .pr { color: #c25e00; }
 /* Auftrag: drei Ziele mit Symbol, erfüllte mit Haken */
 .auftrag-liste { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; }
 .auftrag-liste li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.7); font-size: 18px; font-weight: 700; }
@@ -207,6 +239,7 @@ html.gt-ios .karte b { font-weight: 700; }
     <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
     <div class="gt-row">
       <button type="button" class="gt-btn gt-alt" data-action="album">📖 Dino-Album</button>
+      <button type="button" class="gt-btn gt-alt" data-action="nest">🪺 Nest &amp; Museum</button>
       <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
     </div>
   </div>
@@ -272,6 +305,19 @@ html.gt-ios .karte b { font-weight: 700; }
   </div>
 </section>
 
+<section class="gt-screen" data-screen="nest" hidden>
+  <div class="gt-card breit">
+    <h1>🪺 Nest &amp; Museum</h1>
+    <div class="nest-tabs" role="group" aria-label="Bereich">
+      <button type="button" data-nest-tab="museum">🏛️ Museum</button>
+      <button type="button" data-nest-tab="zeit">🕰️ Zeitstrahl</button>
+      <button type="button" data-nest-tab="laden">🟠 Laden</button>
+    </div>
+    <div id="nest-inhalt"></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nest-zurueck">◀ Zurück</button></div>
+  </div>
+</section>
+
 <section class="gt-screen" data-screen="album" hidden>
   <div class="gt-card breit">
     <h1>📖 Dein Dino-Album</h1>
@@ -291,6 +337,7 @@ html.gt-ios .karte b { font-weight: 700; }
     <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
     <div class="gt-row">
       <button type="button" class="gt-btn gt-alt" data-action="album">📖 Dino-Album</button>
+      <button type="button" class="gt-btn gt-alt" data-action="nest">🪺 Nest &amp; Museum</button>
       <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
     </div>
   </div>

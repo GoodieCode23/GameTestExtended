@@ -5,7 +5,7 @@
    Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
    Auftrag (3 Ziele) erfüllen → Sternschnuppen-Finale, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
    Album-Knopf im Flug (Uhr steht, zurück in den Flug). Abenteuer: Höhle, Ringflug, Aufwind.
-   Sammeln: Bernstein, Dino-Ei, Fossil ausgraben (Pinsel), Album-Sterne und Abzeichen. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
+   Sammeln: Bernstein, Dino-Ei, Fossil ausgraben (Pinsel), Album-Sterne und Abzeichen. Nest: Museum, Zeitstrahl, Laden. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -209,6 +209,30 @@ export default async function (t) {
     t.check(`${size}: Steckbrief im Album erklärt die Sterne`, (await game.textContent('#steck-abzeichen')).includes('alle Fragearten'));
     await game.click('[data-action="steck-weiter"]');
     await game.click('[data-action="album-zurueck"]');
+    /* Nest & Museum (vom Ende aus): Museum mit 7 Skeletten, Zeitstrahl mit den entdeckten Dinos, Laden */
+    await game.click('[data-screen="ende"] [data-action="nest"]');
+    await game.waitForSelector('[data-screen="nest"]', { state: 'visible' });
+    t.check(`${size}: Museum mit 7 Skelett-Plätzen`, await game.locator('.museum-karte').count() === 7);
+    await game.click('[data-nest-tab="zeit"]');
+    const entdeckt = await game.locator('.zeitalter .reihe button:not(:disabled)').count();
+    t.check(`${size}: Zeitstrahl Trias → Jura → Kreide mit den entdeckten Dinos`, await game.locator('.zeitalter').count() === 3 && entdeckt >= 4, entdeckt);
+    await game.locator('.zeitalter .reihe button:not(:disabled)').first().click();
+    await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
+    await game.click('[data-action="steck-weiter"]');
+    await game.waitForSelector('[data-screen="nest"]', { state: 'visible' });
+    t.check(`${size}: Steckbrief führt zurück zum Zeitstrahl`, await game.locator('.zeitstrahl').isVisible());
+    /* Laden: 30 Bernstein gutschreiben, Türkis (8) und Krone (20) kaufen, dann reicht es nicht mehr für den Schatz (25) */
+    await game.evaluate(() => SPIEL.bernsteinGeben(30 - SPIEL.stil().guthaben));
+    await game.click('[data-nest-tab="laden"]');
+    await game.click('[data-artikel="tuerkis"]');
+    await game.click('[data-artikel="krone"]');
+    await game.click('[data-artikel="schatz"]');
+    const stil = await game.evaluate(() => SPIEL.stil());
+    t.check(`${size}: Laden: Farbe und Hut gekauft und angezogen, zu teuer wird abgelehnt`, stil.farbe === 'tuerkis' && stil.hut === 'krone' && stil.guthaben === 2 && !stil.deko.includes('schatz'), JSON.stringify(stil));
+    t.check(`${size}: Laden zeigt „✓ an“ und neues Guthaben`, (await game.textContent('[data-artikel="krone"]')).includes('✓ an') && (await game.textContent('.guthaben')).includes('2'));
+    if (size === 'handy') await t.shot(page, 'laden-handy');
+    await game.click('[data-action="nest-zurueck"]');
+    await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     await game.click('[data-action="nochmal"]');
     await auftragLos(game);
     st = await game.evaluate(() => SPIEL.state());
