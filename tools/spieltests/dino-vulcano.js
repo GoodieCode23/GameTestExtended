@@ -20,6 +20,17 @@ async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {
     const q = await game.evaluate(() => SPIEL.quiz());
     const f = q.fragen[i];
     const knoepfe = game.locator('#antworten .gt-option');
+    if (pruefen && i === 0) {
+      const nr = await game.$$eval('#antworten .nr', (xs) => xs.map((x) => x.textContent).join(','));
+      t.check(`${size}: Antworten mit Nummern 1, 2, 3`, nr === Array.from({ length: f.n }, (_, k) => k + 1).join(','), nr);
+    }
+    if (pruefen && i === 1 && size === 'computer') {
+      /* Taste mit der Nummer der richtigen Antwort */
+      await game.locator('body').press(String(f.r + 1));
+      await game.waitForFunction((n) => !SPIEL.quiz() || SPIEL.quiz().i > n || document.querySelector('#antworten .gt-good'), i);
+      t.check(`${size}: Taste ${f.r + 1} wählt Antwort Nummer ${f.r + 1}`, true);
+      continue;
+    }
     if (fehler && i === 0) {
       await knoepfe.nth(f.r === 0 ? 1 : 0).click();
       t.check(`${size}: falsche Antwort → freundliche Erklärung (${f.typ})`, (await game.textContent('#rueckmeldung')).includes('Nicht schlimm') && (await game.textContent('#erklaerung')) === f.e);
@@ -35,6 +46,13 @@ async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {
       if (pruefen) {
         t.check(`${size}: Lernkarte nach Frage 1 mit 3 Fakten, Größenvergleich und Hinweis`, await game.locator('#steck-fakten li button').count() === 3 && await game.locator('#vergleich').isVisible() && (await game.textContent('#steck-ziel')).includes('Frage zu dieser Karte'));
         t.check(`${size}: Lernkarte liest nicht von selbst vor`, !(await game.evaluate(() => speechSynthesis.speaking)));
+        /* Fakten antippen → grüner Haken; alle drei → Lob */
+        const fakten = game.locator('#steck-fakten li');
+        await fakten.nth(0).locator('button').click();
+        await game.waitForSelector('#steck-fakten li.gelesen', { timeout: 10000 });
+        t.check(`${size}: angetippter Fakt bekommt einen Haken`, await fakten.nth(0).evaluate((x) => x.classList.contains('gelesen')) && await game.locator('#steck-fakten li.gelesen').count() === 1);
+        for (const k of [1, 2]) { await fakten.nth(k).locator('button').click(); await game.waitForFunction((n) => document.querySelectorAll('#steck-fakten li.gelesen').length >= n, k + 1, { timeout: 10000 }); }
+        t.check(`${size}: alle 3 Fakten angehört → Lob`, (await game.textContent('#steck-ziel')).includes('alle Fakten'));
         if (size === 'handy') await t.shot(game.page(), 'lernkarte-handy');
       }
       await game.click('[data-action="steck-weiter"]');
@@ -184,12 +202,12 @@ export default async function (t) {
     t.check('Abenteuer: Vulkan-Uhr lief dabei weiter (kein Anhalten)', (await game.evaluate(() => SPIEL.state().zeit)) > 3);
     /* Dino-Ei: drüberfliegen → ein Baby schlüpft und kommt ins Album */
     const so = (await game.evaluate(() => SPIEL.sammeln())).orte;
-    await game.evaluate((e) => SPIEL.nach(e.x - 7, e.z, e.x, e.z), so.ei);
+    await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), so.ei);   // direkt daneben: unterwegs könnte ein Dino-Quiz starten
     await game.waitForFunction(() => SPIEL.sammeln().eiGefunden && Object.keys(SPIEL.album().babys).length === 1, null, { timeout: 10000 });
     t.check('Sammeln: Dino-Ei gefunden, Baby im Album', true);
     /* Fossil ausgraben: über ein Skelett → Ausgrabung, Uhr steht, Pinsel legt frei */
     const sk = so.skelette[0];
-    await game.evaluate((k) => SPIEL.nach(k.x - 6, k.z, k.x, k.z), sk);
+    await game.evaluate((k) => SPIEL.nach(k.x - 1.5, k.z, k.x, k.z), sk);
     await game.waitForFunction(() => SPIEL.state().phase === 'graben' && !document.querySelector('[data-screen="graben"]').hidden, null, { timeout: 10000 });
     const zeitGraben = await game.evaluate(() => SPIEL.state().zeit);
     for (let k = 0; k < 4 && await game.locator('[data-action="pinsel"]').isVisible(); k++) await game.click('[data-action="pinsel"]');

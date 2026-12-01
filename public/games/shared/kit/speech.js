@@ -3,6 +3,8 @@
    import { createSpeech } from '../shared/kit/kit.js';
    const sprache = createSpeech();              // Optionen: { rate: 1, pitch: 1, lang: 'de-DE' }
    sprache.speak('Wie heißt dieser Dino?');      // bricht Laufendes ab; { rate: 0.8 } z. B. für Lernwörter
+   sprache.speak(text, { onEnd })               // onEnd: wenn der ganze Text gesprochen ist (nicht nach Abbruch);
+                                                // Rückgabe false = konnte nicht vorlesen (dann kommt kein onEnd)
    sprache.stop(); sprache.pause(); sprache.resume();
    sprache.available()                          // false: Gerät kann nicht (Deutsch) vorlesen → Knopf verstecken
    sprache.voice()                              // gewählte Stimme (zum Testen)
@@ -85,7 +87,7 @@ export function createSpeech(options = {}) {
   const { lang = 'de-DE', rate = 1, pitch = 1 } = options;
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
   const ok = !!(synth && window.SpeechSynthesisUtterance);
-  let stimme = null;
+  let stimme = null, auftraege = 0;
   const waehle = () => {
     if (!ok) return null;
     try { stimme = pickVoice(synth.getVoices(), lang) || stimme; } catch { /* egal */ }
@@ -105,22 +107,26 @@ export function createSpeech(options = {}) {
     },
     voice: () => waehle(),
     speak(text, opt = {}) {
-      if (!ok) return;
+      if (!ok) return false;
       try {
         synth.cancel();
         if (synth.paused) synth.resume();   // Chrome bleibt nach langer Stille manchmal „pausiert“ hängen
         const v = stimme || waehle();
-        for (const teil of chunks(speakable(text))) {
+        const auftrag = ++auftraege;        // abgebrochene Texte melden kein Ende
+        const teile = chunks(speakable(text));
+        teile.forEach((teil, i) => {
           const u = new SpeechSynthesisUtterance(teil);
           u.lang = v ? v.lang : lang;
           if (v) u.voice = v;
           u.rate = opt.rate ?? rate;
           u.pitch = opt.pitch ?? pitch;
+          if (opt.onEnd && i === teile.length - 1) u.onend = () => { if (auftrag === auftraege) opt.onEnd(); };
           synth.speak(u);
-        }
-      } catch { /* ohne Vorlesen weiter */ }
+        });
+        return teile.length > 0;
+      } catch { return false; }
     },
-    stop() { try { if (ok) synth.cancel(); } catch { /* egal */ } },
+    stop() { auftraege++; try { if (ok) synth.cancel(); } catch { /* egal */ } },
     pause() { try { if (ok) synth.pause(); } catch { /* egal */ } },
     resume() { try { if (ok) synth.resume(); } catch { /* egal */ } },
   };

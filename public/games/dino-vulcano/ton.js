@@ -122,10 +122,13 @@ export function createTon() {
     /* Ausbruch: kein Knall – ein tiefes, langsames An- und Abschwellen */
     ausbruch() { rausch(0, 4.5, { freq: 120, q: 0.7, vol: 0.18, typ: 'lowpass' }); note(55, 0.2, 4, { vol: 0.06 }); },
 
-    sprich(text) {
-      if (muted || !sprichAn) return;
-      sprache.speak(text);
+    /* sprich(text, { onEnd }) → true, wenn vorgelesen wird (onEnd kommt am Ende); false bei Ton aus / ohne Stimme */
+    sprich(text, opt = {}) {
+      if (muted || !sprichAn) return false;
+      return sprache.speak(text, opt) !== false;
     },
+    /* Fakt angehört: fröhliches Zwei-Ton-Pling */
+    fakt() { note(784, 0, 0.14, { type: 'triangle', vol: 0.11 }); note(1047, 0.1, 0.26, { type: 'triangle', vol: 0.11 }); },
     stillSprechen() { sprache.stop(); },
   };
   return api;

@@ -54,6 +54,16 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 #antworten.bilder img { width: 100%; aspect-ratio: 4 / 3; object-fit: contain; pointer-events: none; }
 #antworten.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 #antworten .gt-option { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; }
+/* Nummern 1, 2, 3 an den Antworten (werden mit vorgelesen) */
+#antworten .gt-option { position: relative; padding-left: 52px; padding-right: 52px; }
+#antworten .nr {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 19px; font-weight: 800; line-height: 1;
+  background: #3b8fd8; color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.18);
+}
+#antworten.zwei .gt-option, #antworten.zeitleiste .gt-option, #antworten.bilder .gt-option { padding-left: 8px; padding-right: 8px; padding-top: 34px; }
+#antworten.zwei .nr, #antworten.zeitleiste .nr, #antworten.bilder .nr { top: 8px; left: 8px; transform: none; width: 28px; height: 28px; font-size: 17px; }
+.gt-option.zeige .nr, .gt-option.gt-good .nr { background: #2f9e44; }
 #antworten .ico { font-size: 34px; line-height: 1; }
 #antworten.zwei .gt-option { flex-direction: column; gap: 2px; min-height: 96px; }
 #antworten.zeitleiste { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; position: relative; padding-bottom: 26px; }
@@ -69,6 +79,11 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 .fakten { text-align: left; margin: 8px 0; padding-left: 0; list-style: none; }
 .fakten li { font-size: 17px; line-height: 1.35; padding: 6px 0 6px 34px; position: relative; }
 .fakten li::before { content: '🦴'; position: absolute; left: 2px; top: 5px; }
+/* angehört: grüner Haken statt Knochen, Zeile leicht grün (🔈 rechts bleibt zum nochmal Anhören) */
+.fakten li.gelesen::before { content: '✅'; }
+.fakten li.gelesen button { background: rgba(47, 158, 68, .10); }
+.fakten li.gelesen { animation: gelesen .4s ease-out; }
+@keyframes gelesen { 50% { transform: scale(1.03); } }
 /* Fakten zum Antippen: ein Tipp liest den Satz vor (sonst wird nichts automatisch vorgelesen) */
 .fakten li button { all: unset; display: block; cursor: pointer; border-radius: 10px; padding: 2px 30px 2px 4px; margin: -2px -4px; position: relative; -webkit-tap-highlight-color: transparent; }
 .fakten li button::after { content: '🔈'; position: absolute; right: 4px; top: 2px; font-size: 15px; opacity: .45; }
