@@ -20,6 +20,8 @@ src/games/scores.ts           saveScore / loadMyScores – Ergebnisse speichern 
 src/games/states.ts           loadState / saveState – Spielstand pro Spieler (Tabelle game_states)
 src/games/plays.ts            useGamePlay – meldet Spielstart + Spielzeit (Tabelle game_plays, für die Statistik)
 src/pages/AdminStats.tsx      Admin-Dashboard #/admin/statistik, Zahlen aus der DB-Funktion admin_stats
+src/pages/Admin.tsx, admin/   Verwaltung #/admin/… (mobil zuerst, iOS-Listen, keine Tabellen unter 600 px): Spieler, Gruppen,
+                              Spiele, Kategorien; Daten in admin/data.tsx, Bausteine (Schalter, Dialog, Toast) in admin/ui.tsx
 src/games/HtmlGame.tsx        zeigt HTML-Spiele im iframe, nimmt deren Ergebnisse an
 src/games/<key>/index.tsx     React-Spiel – derzeit keins; nur für Spiele mit "serverScored" (Spiellogik in der DB)
 public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg + thumbnail.webp (900×600)

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { GAMES } from "../games/catalog";
-import AdminTabs from "./AdminTabs";
+import { Kopf } from "./admin/ui";
 
 // Admin-Dashboard: Nutzungsstatistik der Spiele und der Spieler.
 // Alle Zahlen liefert die Datenbankfunktion admin_stats (Migration 20261121220000_nutzungsstatistik.sql).
@@ -227,9 +227,9 @@ export default function AdminStats() {
 
   return (
     <main className="card wide">
-      <AdminTabs />
+      <Kopf titel="Statistik" zurueck="/admin" />
       <div className="stats-head">
-        <h2>Nutzungsstatistik</h2>
+        <h2 className="muted">Nutzung der Spiele</h2>
         <div className="stats-controls">
           <div className="tabs small" role="group" aria-label="Zeitraum">
             {PERIODS.map((p) => (

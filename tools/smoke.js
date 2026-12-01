@@ -24,7 +24,7 @@ import path from 'node:path';
 import { devices } from 'playwright';
 import {
   OUT, PARALLEL, buildTestApp, gameFrame, launchBrowser, loadGames, loginFuer, mockSupabase, ohne3dZeichnen,
-  parseArgs, pool, sichtbarFuerKinder, startServer, zeichnenAn,
+  parseArgs, pool, sichtbarFuerKinder, startServer, TEST_USERS, zeichnenAn,
 } from './lib.js';
 
 const SIZES = {
@@ -210,12 +210,63 @@ const checkGame = (g, size) => async (page, problems, warnings) => {
   }
 };
 
+/* Verwaltung (als Admin): mobil zuerst – unter 600 px keine Tabellen, Touch-Ziele mindestens 44 px,
+   nichts breiter als der Bildschirm. Die Statistik bleibt eine Tabellen-Seite (nur Breite geprüft). */
+const ADMIN_SEITEN = [
+  { hash: '#/admin', shot: 'admin', text: ['Neuen Spieler anlegen', 'Spieler', 'Gruppen', 'Spiele', 'Kategorien', 'Statistik', '1 ohne Gruppe'] },
+  { hash: '#/admin/spieler', shot: 'admin-spieler', text: ['mia', 'ohnegruppe', 'Ohne Gruppe – sieht keine Spiele', 'Testgruppe'] },
+  { hash: '#/admin/spieler/neu', shot: 'admin-spieler-neu', text: ['Fantasiename', 'Anlegen und Zugang teilen'], extra: async (page, problems) => {
+    const pw = await page.inputValue('input[aria-label="Passwort"]');
+    await page.click('button[aria-label="Neues Passwort würfeln"]');
+    if (pw.length < 8 || pw === await page.inputValue('input[aria-label="Passwort"]')) problems.push('Passwort-Vorschlag fehlt oder der Würfel ändert ihn nicht.');
+    if (!(await page.locator('input[role="switch"]').count())) problems.push('Keine Gruppen-Schalter beim neuen Spieler.');
+  } },
+  { hash: `#/admin/spieler/${TEST_USERS.kind}`, shot: 'admin-spieler-detail', text: ['Gruppen', 'Neues Passwort'], extra: async (page, problems) => {
+    page.on('dialog', (d) => { problems.push(`Browser-Dialog statt eigenem Dialog: ${d.message()}`); d.dismiss(); });
+    await page.click('text=Neues Passwort …');
+    if (!(await page.locator('.sheet[role="dialog"] input[aria-label="Passwort"]').isVisible())) problems.push('Dialog „Neues Passwort“ erscheint nicht.');
+    await page.waitForTimeout(400);   // Einblenden abwarten (Foto)
+  } },
+  { hash: '#/admin/gruppen', shot: 'admin-gruppen', text: ['Testgruppe', '1 Mitglied'] },
+  { hash: '#/admin/gruppen/1', shot: 'admin-gruppe', text: ['Spiele', 'Mitglieder', 'Alle', 'Keine', 'Umbenennen'], extra: async (page, problems) => {
+    if (!(await page.locator('.age-pill').count()) && all.some((g) => g.zielgruppe === 'erwachsene')) problems.push('Erwachsenen-Spiele ohne Altersschild.');
+    await page.click('.segmented button:has-text("Mitglieder")');
+    if (!(await page.locator('label:has-text("mia") input[role="switch"]').isChecked())) problems.push('Mitglied mia ist nicht eingeschaltet.');
+  } },
+  { hash: '#/admin/spiele', shot: 'admin-spiele', text: [all[0].title] },
+  { hash: `#/admin/spiele/${all[0].key}`, shot: 'admin-spiel', text: ['Kategorie', 'Sichtbar für', 'Spiel öffnen'] },
+  { hash: '#/admin/kategorien', shot: 'admin-kategorien', text: ['Anlegen'] },
+  { hash: '#/admin/statistik', shot: 'admin-statistik', text: ['Statistik'], tabellenOk: true },
+];
+const checkAdmin = (seite, size) => async (page, problems) => {
+  await page.waitForSelector('.large-title');
+  await page.waitForFunction(() => !document.querySelector('main .center.muted'), null, { timeout: 10000 }).catch(() => {});
+  const text = await page.textContent('main');
+  for (const t of seite.text) if (!text.includes(t)) problems.push(`Text fehlt: „${t}“`);
+  await noOverflow(page, problems);
+  if (seite.tabellenOk) return;
+  const breite = size.viewport.width;
+  if (breite < 600 && await page.locator('main table').count()) problems.push('Tabelle unter 600 px Breite – dort Listen verwenden.');
+  if (size.hasTouch) {
+    const klein = await page.evaluate(() => [...document.querySelectorAll('main a, main button, main input, main select, .sheet button, .sheet input')]
+      /* Schalter: die ganze Zeile (label) ist das Touch-Ziel */
+      .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && !(e.type === 'checkbox' && e.closest('label') && e.closest('label').getBoundingClientRect().height >= 44) && (r.height < 43.5 || r.width < 43.5); })
+      .map((e) => `${e.tagName.toLowerCase()} „${(e.textContent || e.getAttribute('aria-label') || '').trim().slice(0, 24)}“ ${Math.round(e.getBoundingClientRect().width)}×${Math.round(e.getBoundingClientRect().height)}`));
+    if (klein.length) problems.push(`Touch-Ziele kleiner als 44 px: ${klein.slice(0, 4).join(', ')}`);
+  }
+  if (seite.extra) await seite.extra(page, problems);
+};
+
 /* Alle Besuche: je Größe Übersicht, Highscores und die Spiele */
 const visits = [];
 for (const size of sizes) {
   if (withPages) {
     visits.push({ label: `Übersicht (${size.name})`, hash: '#/', size, shot: 'uebersicht', check: checkOverview });
     visits.push({ label: `Highscores (${size.name})`, hash: '#/highscores', size, shot: 'highscores', check: checkHighscores });
+    /* Verwaltung: Handy und Computer (bzw. iPhone und iPad) reichen – sie ist mobil zuerst gebaut */
+    if (['handy', 'computer', 'iphone', 'ipad'].includes(size.name)) {
+      for (const seite of ADMIN_SEITEN) visits.push({ label: `Verwaltung ${seite.hash.slice(1)} (${size.name})`, hash: seite.hash, size, shot: seite.shot, check: checkAdmin(seite, size), login: { role: 'admin' } });
+    }
   }
   for (const g of games) visits.push({ label: `${g.key} (${size.name})`, hash: `#/spiele/${g.key}`, size, shot: g.key, check: checkGame(g, size), login: loginFuer(g) });
 }

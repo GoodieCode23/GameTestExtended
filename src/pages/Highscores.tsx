@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../auth/AuthProvider";
 import { useAllowedGames } from "../games/catalog";
@@ -41,7 +42,9 @@ export default function Highscores() {
   const { profile } = useAuth();
   const { games: allowed, error: gamesError } = useAllowedGames();
   const games = useMemo(() => allowed?.filter((g) => g.highscore) ?? null, [allowed]);
-  const [tab, setTab] = useState<string | null>(null);
+  // #/highscores?spiel=<key> (z. B. aus der Verwaltung) wählt das Spiel vor
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<string | null>(params.get("spiel"));
   const [variant, setVariant] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState<string | null>(null);

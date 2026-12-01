@@ -310,19 +310,108 @@ html:has(.html-game), html:has(.html-game) body { background: #000; }
 .quiz-btn.wrong { border-color: var(--danger); opacity: 0.6; }
 .quiz-trophy { font-size: 4rem; }
 
-/* ---- Verwaltung (Admin) ---- */
-h2.section { margin-top: 32px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip {
-  min-height: 32px; padding: 4px 12px; font-size: 14px; font-weight: 500; border-radius: 999px;
-  background: var(--fill); color: var(--muted);
+/* ---- Verwaltung (Admin, src/pages/admin/) – mobil zuerst, iOS-Listen statt Tabellen ---- */
+.admin { padding-bottom: 8px; }
+.nav-back {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 -4px -4px; padding: 0 4px;
+  color: var(--accent); text-decoration: none; font-size: 17px;
 }
-.chip.on { background: var(--accent); color: #fff; }
-.form-groups { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
-td.actions { display: flex; gap: 6px; justify-content: flex-end; }
-.admin-select { max-width: 100%; }
-.emoji-input { width: 7em; flex: 0 0 auto; }
-.admin-tabs { max-width: 420px; }
+.admin .segmented { margin: 4px 0 0; }
+.admin .segmented button { min-height: 44px; }
+.list.spaced { margin-top: 16px; }
+.list > li.row { padding: 0; }
+.row-link, .row-switch {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 10px 16px;
+  color: var(--text); text-decoration: none; font-size: 17px; font-weight: 400; cursor: pointer;
+}
+.list > li.row:not(:has(.row-link, .row-switch, .list-button)) { padding: 10px 16px; }
+.row-switch { flex-direction: row; font-weight: 400; }   /* nicht wie andere label (untereinander) */
+.row-link:active { background: var(--fill); }
+.row-icon { flex: 0 0 auto; min-width: 30px; text-align: center; font-size: 22px; line-height: 1; white-space: nowrap; }
+.icon-plus { color: var(--accent); font-weight: 600; }
+.accent { color: var(--accent); }
+.row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.row-sub { font-size: 14px; line-height: 18px; color: var(--muted); overflow-wrap: anywhere; }
+.row-value { flex: 0 0 auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chevron { flex: 0 0 auto; color: var(--separator); opacity: 0.9; }
+.empty-row { color: var(--muted); }
+.warn-pill, .age-pill {
+  display: inline-block; margin-top: 2px; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 600; line-height: 18px;
+  background: color-mix(in srgb, #ff9500 18%, transparent); color: #c25e00;
+}
+.age-pill { margin-top: 0; background: color-mix(in srgb, #af52de 16%, transparent); color: #8e3fb5; }
+.warn-text { color: #c25e00; }
+.avatar.small { width: 32px; height: 32px; font-size: 16px; }
+.list .badge { margin-left: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0; }
+.tags .badge { margin: 0; }
+/* Listen-Knöpfe in Zeilen: ganze Zeile antippbar, auch als Link */
+.list > li.row > .list-button { margin: 0; display: flex; align-items: center; text-decoration: none; }
+/* iOS-Schalter */
+.switch {
+  appearance: none; -webkit-appearance: none; flex: 0 0 auto; position: relative; width: 51px; height: 31px; min-height: 0;
+  margin: 0; padding: 0; border-radius: 999px; background: var(--fill-strong); cursor: pointer;
+  transition: background-color 0.2s var(--ease);
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%;
+  background: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15), 0 1px 1px rgba(0, 0, 0, 0.16); transition: transform 0.2s var(--ease);
+}
+.switch:checked { background: #34c759; }
+.switch:checked::after { transform: translateX(20px); }
+.switch:disabled { opacity: 0.4; }
+.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Felder und Formulare */
+.search { width: 100%; margin: 4px 0 12px; }
+.inline-form { display: flex; flex-direction: row; gap: 8px; margin: 4px 0 0; }
+.inline-form input { flex: 1 1 auto; min-width: 0; }
+.inline-form .emoji-input { flex: 0 0 64px; width: 64px; text-align: center; }
+.admin-form { gap: 0; }
+.list-box { background: var(--card); border-radius: var(--radius-card); box-shadow: var(--shadow-card); padding: 8px; }
+.list-box input, .list-box select { width: 100%; background: transparent; }
+.field-row { display: flex; gap: 8px; align-items: center; }
+.field-row input { flex: 1 1 auto; min-width: 0; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.02em; }
+.icon-btn { flex: 0 0 auto; min-width: 44px; width: 44px; height: 44px; padding: 0; font-size: 22px; display: grid; place-items: center; }
+.ghost-danger { background: transparent; }
+button.block { display: block; width: 100%; margin-top: 24px; }
+.list-header.with-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.list-header.with-actions h2 { margin: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+.link-btn { min-height: 44px; min-width: 44px; padding: 0 8px; background: transparent; color: var(--accent); font-size: 15px; font-weight: 400; text-transform: none; }
+/* Dialog: unten auf dem Handy (wie ein iOS-Sheet), in der Mitte auf großen Bildschirmen */
+.sheet-backdrop {
+  position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(0, 0, 0, 0.35); animation: einblenden 0.2s var(--ease);
+}
+.sheet {
+  width: 100%; max-width: 520px; max-height: 90vh; overflow: auto;
+  padding: 20px 16px calc(16px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0;
+  background: var(--card); box-shadow: var(--shadow-float); animation: hochfahren 0.28s var(--ease);
+}
+.sheet h2 { margin: 0 0 12px; font-size: 20px; line-height: 25px; }
+.sheet p { margin: 0 0 12px; }
+.sheet form { gap: 8px; }
+.sheet input { width: 100%; }
+.sheet-buttons { display: flex; gap: 10px; margin-top: 12px; }
+.sheet-buttons > button { flex: 1 1 0; min-height: 50px; }
+@media (min-width: 600px) { .sheet-backdrop { align-items: center; } .sheet { border-radius: 20px; } }
+@keyframes einblenden { from { opacity: 0; } }
+@keyframes hochfahren { from { transform: translateY(40px); opacity: 0; } }
+/* Toasts über der Tab-Leiste */
+.toasts {
+  position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar-h) + 22px + env(safe-area-inset-bottom)); z-index: 210;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; padding: 0 16px;
+}
+.toast {
+  max-width: 520px; padding: 12px 18px; border-radius: 16px; background: rgba(30, 30, 32, 0.88); color: #fff;
+  font-size: 15px; font-weight: 600; box-shadow: var(--shadow-float); text-align: center;
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); animation: hochfahren 0.25s var(--ease);
+}
+.toast.error { background: var(--danger); }
+/* Statistik nutzt weiter Tabellen: Aktions-Zellen bleiben Tabellenzellen (früher display:flex – das verschob die Zeilen) */
+td.actions { white-space: nowrap; text-align: right; }
+td.actions > * + * { margin-left: 6px; }
 
 /* ---- Statistik-Dashboard (src/pages/AdminStats.tsx) ---- */
 .card.wide { max-width: 1100px; }

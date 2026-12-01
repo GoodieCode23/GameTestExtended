@@ -111,7 +111,9 @@ export const loginFuer = (g) => (g && !sichtbarFuerKinder(g) ? { role: 'admin' }
      highscores  Zeilen, die die Datenbank-Funktion highscore_list liefert
                  ({ game_key, variant, rank, username, groups, points, max_points, seconds, created_at, is_me })
      states      gespeicherte Spielstände je Spiel, z. B. { 'mathe-robi': { bank: 500 } } (Tabelle game_states)
-   Rückgabe: { scores, states }
+   Als Admin (role 'admin') gibt es außerdem die Spielerliste der Edge Function admin-users: der Admin selbst,
+   'mia' (in der Testgruppe) und 'ohnegruppe' (keine Gruppe) – IDs in TEST_USERS. Aufrufe landen in admin.
+   Rückgabe: { scores, states, admin }
      scores  jedes gespeicherte Ergebnis (Inhalt des Inserts in game_scores)
      states  jeder gespeicherte Spielstand (Inhalt des Upserts in game_states, mit game_key und data) */
 export async function mockSupabase(context, options = {}) {
@@ -126,6 +128,14 @@ export async function mockSupabase(context, options = {}) {
   };
   const scores = [];
   const states = [];
+  const admin = [];   // Aufrufe der Verwaltung: Edge Function admin-users und RPC admin_set_role
+  const users = [
+    { id: uid, username, role, created_at: '2026-01-01T00:00:00Z' },
+    ...(role === 'admin' ? [
+      { id: TEST_USERS.kind, username: 'mia', role: 'user', created_at: '2026-02-01T00:00:00Z' },
+      { id: TEST_USERS.ohneGruppe, username: 'ohnegruppe', role: 'user', created_at: '2026-03-01T00:00:00Z' },
+    ] : []),
+  ];
   const saved = { ...(options.states || {}) };
   await context.addInitScript(([key, value]) => {
     try { localStorage.setItem(key, value); } catch { /* z. B. about:blank */ }
@@ -145,6 +155,34 @@ export async function mockSupabase(context, options = {}) {
       for (const row of Array.isArray(body) ? body : [body]) { states.push(row); saved[row.game_key] = row.data; }
       return route.fulfill({ status: 201, body: '' });
     }
+    if (req.method() === 'POST' && url.pathname.endsWith('/functions/v1/admin-users')) {
+      const body = req.postDataJSON() || {};
+      admin.push(body);
+      if (body.action === 'list') return json({ users });
+      if (body.action === 'create') return json({ user: { id: '00000000-0000-4000-8000-0000000000aa', username: body.username, role: body.role } }, 201);
+      return json({ ok: true });
+    }
+    if (req.method() === 'POST' && table === 'admin_set_role') {
+      admin.push({ action: 'setRole', ...req.postDataJSON() });
+      return route.fulfill({ status: 204, body: '' });
+    }
+    /* Statistik der Verwaltung: kleine, gültige Antwort (Inhalt prüft der Smoke-Test nicht) */
+    if (req.method() === 'POST' && (table === 'admin_stats' || table === 'admin_stats_detail')) {
+      const now = '2026-12-01T12:00:00Z', days = req.postDataJSON()?.p_days ?? 30;
+      if (table === 'admin_stats_detail') return json({ generated_at: now, period_days: days, pairs: [], sessions: [] });
+      const keys = loadGames().map((g) => g.key);
+      return json({
+        generated_at: now, period_days: days, tracking_since: '2026-11-21T00:00:00Z',
+        users: { total: users.length, new_in_period: 1, active_today: 1, active_7d: 1, active_30d: 1, active_period: 1, active_prev: 0, login_7d: 1, never_played: 1, without_group: 1 },
+        totals: { plays: 3, plays_prev: 1, scores: 2, scores_prev: 0, play_seconds: 600, play_seconds_prev: 60, short_plays: 0, games_played: 1, games_total: keys.length },
+        daily: [{ day: '2026-12-01', users: 1, plays: 3, scores: 2, minutes: 10 }],
+        hours: Array.from({ length: 24 }, (_, hour) => ({ hour, count: hour === 16 ? 3 : 0 })),
+        weekdays: Array.from({ length: 7 }, (_, i) => ({ dow: i + 1, count: i === 0 ? 3 : 0 })),
+        games: keys.map((game_key, i) => ({ game_key, highscore: 'high', plays: i ? 0 : 3, plays_prev: 0, players: i ? 0 : 1, scores: i ? 0 : 2, play_seconds: i ? 0 : 600, short_plays: 0, last_played: i ? null : now, eligible: 1 })),
+        groups: [{ name: 'Testgruppe', members: 1, active: 1, plays: 3, play_seconds: 600, games: keys.length }],
+        user_list: users.map((u) => ({ username: u.username, role: u.role, created_at: u.created_at, last_sign_in_at: now, last_active: now, plays: 1, play_seconds: 200, scores: 1, active_days: 1, games: 1, top_game: keys[0], groups: ['Testgruppe'] })),
+      });
+    }
     if (req.method() === 'POST' && table === 'highscore_list') {
       const key = req.postDataJSON()?.p_game_key ?? null;
       return json(highscores.filter((h) => key === null || h.game_key === key));
@@ -156,7 +194,8 @@ export async function mockSupabase(context, options = {}) {
       case 'groups':
         return json([{ id: 1, name: 'Testgruppe', created_at: '2026-01-01T00:00:00Z' }]);
       case 'user_groups':
-        return json([{ user_id: uid, group_id: 1 }]);
+        /* Spieler: seine eigene Gruppe. Admin: alle Zuordnungen – testkind ist in der Testgruppe, ohnegruppe nicht */
+        return json(role === 'admin' ? [{ user_id: TEST_USERS.kind, group_id: 1 }] : [{ user_id: uid, group_id: 1 }]);
       case 'game_groups':
         return json(games.map((k) => ({ game_key: k, group_id: 1 })));
       case 'categories':
@@ -179,8 +218,9 @@ export async function mockSupabase(context, options = {}) {
         return json([]);
     }
   });
-  return { scores, states };
+  return { scores, states, admin };
 }
+export const TEST_USERS = { kind: '00000000-0000-4000-8000-000000000002', ohneGruppe: '00000000-0000-4000-8000-000000000003' };
 
 /* Inhalt des iframes eines HTML-Spiels, sobald game-test.js geladen ist. */
 export async function gameFrame(page) {
