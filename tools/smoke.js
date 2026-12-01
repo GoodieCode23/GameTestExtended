@@ -84,11 +84,13 @@ async function visit({ hash, size, shot, check, login }) {
     return route.abort();
   });
   if (!opts.zeichnen) await ohne3dZeichnen(context);
-  await mockSupabase(context, login);
+  const mock = await mockSupabase(context, login);
   const page = await context.newPage();
+  page.logins = mock.logins;
   page.on('pageerror', (e) => problems.push(`JavaScript-Fehler: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) problems.push(`Konsole: ${m.text()}`); });
-  page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()}: ${r.url().replace(url, '')}`); });
+  /* 400 beim Anmelden ist im Login-Test gewollt (falsche Bilder) */
+  page.on('response', (r) => { if (r.status() >= 400 && !/\/auth\/v1\/token/.test(r.url())) problems.push(`HTTP ${r.status()}: ${r.url().replace(url, '')}`); });
   try {
     await page.goto(url + hash, { waitUntil: 'load', timeout: opts.zeichnen ? 60000 : 30000 });
     await page.waitForTimeout(1500);
@@ -215,16 +217,36 @@ const checkGame = (g, size) => async (page, problems, warnings) => {
 const ADMIN_SEITEN = [
   { hash: '#/admin', shot: 'admin', text: ['Neuen Spieler anlegen', 'Spieler', 'Gruppen', 'Spiele', 'Kategorien', 'Statistik', '1 ohne Gruppe'] },
   { hash: '#/admin/spieler', shot: 'admin-spieler', text: ['mia', 'ohnegruppe', 'Ohne Gruppe – sieht keine Spiele', 'Testgruppe'] },
-  { hash: '#/admin/spieler/neu', shot: 'admin-spieler-neu', text: ['Fantasiename', 'Anlegen und Zugang teilen'], extra: async (page, problems) => {
+  { hash: '#/admin/spieler/neu', shot: 'admin-spieler-neu', text: ['Fantasiename', 'Anlegen und Zugang teilen', 'Bilder'], extra: async (page, problems) => {
+    /* Standard: Bilder-Passwort (4 Bilder); 🎲 würfelt neue; „Text“ zeigt ein Textfeld mit Vorschlag */
+    const bilder = () => page.getAttribute('.bilder-pw', 'aria-label');
+    const vorher = await bilder();
+    if (!vorher || (await page.locator('.bilder-pw > span').count()) !== 4) problems.push('Kein Bilder-Passwort mit 4 Bildern vorgeschlagen.');
+    let anders = false;
+    for (let k = 0; k < 3 && !anders; k++) { await page.click('button[aria-label="Neues Passwort würfeln"]'); anders = (await bilder()) !== vorher; }
+    if (!anders) problems.push('Der Würfel ändert die Bilder nicht.');
+    await page.click('.passwort-wahl .segmented button:has-text("Text")');
     const pw = await page.inputValue('input[aria-label="Passwort"]');
-    await page.click('button[aria-label="Neues Passwort würfeln"]');
-    if (pw.length < 8 || pw === await page.inputValue('input[aria-label="Passwort"]')) problems.push('Passwort-Vorschlag fehlt oder der Würfel ändert ihn nicht.');
+    if (pw.length < 8) problems.push('Text-Passwort-Vorschlag fehlt.');
+    await page.click('.passwort-wahl .segmented button:has-text("Bilder")');
+    /* Anlegen → Spieler-Seite mit Zugangskarte (Name, Bilder, QR-Code, Teilen, Drucken) */
+    await page.fill('input[aria-label="Benutzername"]', 'sternenfuchs');
+    await page.click('button:has-text("Anlegen und Zugang teilen")');
+    await page.waitForSelector('.zugangskarte', { timeout: 10000 }).catch(() => {});
+    const karte = page.locator('.zugangskarte');
+    if (!(await karte.isVisible())) problems.push('Nach dem Anlegen erscheint keine Zugangskarte.');
+    else {
+      if (!(await karte.textContent()).includes('sternenfuchs') || (await karte.locator('.zk-bilder > span').count()) !== 4) problems.push('Zugangskarte ohne Name oder ohne 4 Bilder.');
+      if (((await karte.locator('.zk-qr path').getAttribute('d')) || '').length < 200) problems.push('Zugangskarte ohne QR-Code.');
+      for (const k of ['Teilen', 'Drucken']) if (!(await page.locator(`.sheet button:has-text("${k}")`).isVisible())) problems.push(`Knopf „${k}“ fehlt auf der Zugangskarte.`);
+      await page.waitForTimeout(400);   // Einblenden abwarten (Foto)
+    }
     if (!(await page.locator('input[role="switch"]').count())) problems.push('Keine Gruppen-Schalter beim neuen Spieler.');
   } },
   { hash: `#/admin/spieler/${TEST_USERS.kind}`, shot: 'admin-spieler-detail', text: ['Gruppen', 'Neues Passwort'], extra: async (page, problems) => {
     page.on('dialog', (d) => { problems.push(`Browser-Dialog statt eigenem Dialog: ${d.message()}`); d.dismiss(); });
     await page.click('text=Neues Passwort …');
-    if (!(await page.locator('.sheet[role="dialog"] input[aria-label="Passwort"]').isVisible())) problems.push('Dialog „Neues Passwort“ erscheint nicht.');
+    if (!(await page.locator('.sheet[role="dialog"] .bilder-pw').isVisible())) problems.push('Dialog „Neues Passwort“ (mit Bildern) erscheint nicht.');
     await page.waitForTimeout(400);   // Einblenden abwarten (Foto)
   } },
   { hash: '#/admin/gruppen', shot: 'admin-gruppen', text: ['Testgruppe', '1 Mitglied'] },
@@ -238,6 +260,45 @@ const ADMIN_SEITEN = [
   { hash: '#/admin/kategorien', shot: 'admin-kategorien', text: ['Anlegen'] },
   { hash: '#/admin/statistik', shot: 'admin-statistik', text: ['Statistik'], tabellenOk: true },
 ];
+/* Zugangskarte als Link: #/login?z=… meldet an (Mock lehnt ab → freundliche Meldung) und verschwindet aus der Adresszeile */
+const KARTE = { u: 'sternenfuchs', p: 'Fuchs-Rakete-Mond-Eule' };
+const KARTE_HASH = `#/login?z=${Buffer.from(JSON.stringify(KARTE)).toString('base64url')}`;
+async function checkKartenLogin(page, problems) {
+  await page.waitForSelector('.login-fehler', { timeout: 10000 }).catch(() => {});
+  const login = page.logins.at(-1);
+  if (!login || login.password !== KARTE.p || login.email !== `${KARTE.u}@game-test.local`) problems.push(`Karten-Link meldet nicht mit Name und Passwort an: ${JSON.stringify(login)}`);
+  if ((await page.evaluate(() => location.hash)).includes('z=')) problems.push('Zugang bleibt in der Adresszeile stehen.');
+  if (!((await page.textContent('.login-fehler').catch(() => '')) || '').includes('passt nicht mehr')) problems.push('Keine Meldung bei ungültiger Karte.');
+}
+/* Karte auf einem Gerät, auf dem schon jemand angemeldet ist: nachfragen */
+async function checkKartenWechsel(page, problems) {
+  if (!(await page.locator('button:has-text("Als sternenfuchs anmelden")').isVisible())) problems.push('Keine Nachfrage beim Wechsel auf einen anderen Zugang.');
+  await page.click('button:has-text("weiterspielen")');
+  await page.waitForSelector('.overview, .large-title');
+  if ((await page.evaluate(() => location.hash)).includes('z=')) problems.push('Zugang bleibt nach „weiterspielen“ in der Adresszeile.');
+}
+
+/* Login (niemand angemeldet): Bilder-Passwort – 16 große Bilder, 4 antippen → Anmeldung mit der Wortfolge,
+   bei falschen Bildern freundliche Meldung und alles wieder leer. „Passwort“ zeigt das Textfeld. */
+const checkLogin = (size) => async (page, problems) => {
+  await page.waitForSelector('.bilder-raster');
+  const bilder = page.locator('.bilder-raster button.bild');
+  if (await bilder.count() !== 16) problems.push(`${await bilder.count()} Bilder statt 16.`);
+  const klein = await page.evaluate(() => [...document.querySelectorAll('.login button, .login input')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.height < 43.5 || r.width < 43.5); }).length);
+  if (size.hasTouch && klein) problems.push(`${klein} Knöpfe/Felder kleiner als 44 px.`);
+  await page.fill('input[autocomplete="username"]', 'sternenfuchs');
+  for (const w of ['Fuchs', 'Rakete', 'Mond', 'Eule']) await page.click(`.bilder-raster button[aria-label="${w}"]`);
+  await page.waitForSelector('.login-fehler');
+  const login = page.logins.at(-1);
+  if (!login || login.password !== 'Fuchs-Rakete-Mond-Eule' || login.email !== 'sternenfuchs@game-test.local') problems.push(`Anmeldung nicht mit der Bilder-Wortfolge: ${JSON.stringify(login)}`);
+  if (!(await page.textContent('.login-fehler')).includes('nicht deine Bilder')) problems.push('Keine freundliche Meldung bei falschen Bildern.');
+  if (await page.locator('.bilder-gewaehlt .slot.voll').count()) problems.push('Nach falschen Bildern ist die Auswahl nicht leer.');
+  await page.click('.login-art button:has-text("Passwort")');
+  if (!(await page.locator('input[type="password"]').isVisible())) problems.push('„Passwort“ zeigt kein Passwortfeld.');
+  await page.click('.login-art button:has-text("Bilder")');
+  await noOverflow(page, problems);
+};
+
 const checkAdmin = (seite, size) => async (page, problems) => {
   await page.waitForSelector('.large-title');
   await page.waitForFunction(() => !document.querySelector('main .center.muted'), null, { timeout: 10000 }).catch(() => {});
@@ -263,6 +324,11 @@ for (const size of sizes) {
   if (withPages) {
     visits.push({ label: `Übersicht (${size.name})`, hash: '#/', size, shot: 'uebersicht', check: checkOverview });
     visits.push({ label: `Highscores (${size.name})`, hash: '#/highscores', size, shot: 'highscores', check: checkHighscores });
+    visits.push({ label: `Login (${size.name})`, hash: '#/', size, shot: 'login', check: checkLogin(size), login: { ohneLogin: true } });
+    if (['handy', 'iphone'].includes(size.name)) {
+      visits.push({ label: `Zugangskarte-Link (${size.name})`, hash: KARTE_HASH, size, shot: 'login-karte', check: checkKartenLogin, login: { ohneLogin: true } });
+      visits.push({ label: `Zugangskarte bei angemeldetem Gerät (${size.name})`, hash: KARTE_HASH, size, shot: 'login-wechsel', check: checkKartenWechsel });
+    }
     /* Verwaltung: Handy und Computer (bzw. iPhone und iPad) reichen – sie ist mobil zuerst gebaut */
     if (['handy', 'computer', 'iphone', 'ipad'].includes(size.name)) {
       for (const seite of ADMIN_SEITEN) visits.push({ label: `Verwaltung ${seite.hash.slice(1)} (${size.name})`, hash: seite.hash, size, shot: seite.shot, check: checkAdmin(seite, size), login: { role: 'admin' } });

@@ -35,6 +35,8 @@ public/manifest.webmanifest   Home-Bildschirm-App (PWA), Icons in public/icons/ 
 public/sw.js                  Service Worker (registriert in src/main.tsx, nur im Build): online immer neueste Fassung,
                               ohne Netz aus dem Speicher; vendor/ und assets/ aus dem Speicher – neue Fassung: VERSION erhöhen
 src/lib/offline.ts            letztes Profil und Freigaben pro Spieler merken, damit die App ohne Netz startet
+src/lib/bilder.ts             Bilder-Passwort für Kinder (4 aus 16 Bildern → Wortfolge als Passwort; Liste nie umsortieren)
+src/lib/zugang.ts             Zugangskarte: Link #/login?z=… (QR-Code, qrcode-generator) meldet direkt an, Login.tsx entfernt ihn sofort
 supabase/migrations/          Datenbank; jedes Spiel braucht eine Zeile in der Tabelle games
                               Kategorien der Übersicht (Schulfächer): Tabellen categories, game_categories (pflegt der Admin)
 tools/                        neues-spiel.js, check.js, smoke.js, spieltest.js, geaendert.js, schnell.js, leistung.js,

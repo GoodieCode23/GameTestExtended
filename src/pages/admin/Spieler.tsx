@@ -1,28 +1,41 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Zugangskarte from "./Zugangskarte";
 import { supabase, type Role } from "../../lib/supabase";
 import { useAuth } from "../../auth/AuthProvider";
-import { callAdmin, check, kindPasswort, useAdmin, zugangTeilen } from "./data";
+import { callAdmin, check, kindPasswort, useAdmin } from "./data";
+import { BILDER, bilderVorschlag, bilderZuPasswort, passwortZuBildern } from "../../lib/bilder";
 import { Dialog, Kopf, Laden, Schalter, Segment, Zeile } from "./ui";
 
 const ROLLEN: { id: Role; text: string }[] = [{ id: "user", text: "Spieler" }, { id: "admin", text: "Admin" }];
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
 
-/** Rückmeldung nach dem Teilen */
-function teilenToast(toast: (t: string, ok?: boolean) => void, r: Awaited<ReturnType<typeof zugangTeilen>>) {
-  if (r === "kopiert") toast("Zugang kopiert – jetzt z. B. in eine Nachricht einfügen");
-  if (r === "fehler") toast("Teilen ging nicht – Name und Passwort bitte selbst weitergeben", false);
-}
-
-/** Passwortfeld mit Würfel (neuer Vorschlag) – sichtbar, damit man es abschreiben kann */
-function PasswortFeld({ wert, onChange }: { wert: string; onChange: (w: string) => void }) {
+/** Passwort wählen: Bilder (4 Bilder, für Kinder) oder Text – je mit Würfel für einen neuen Vorschlag.
+    Das Ergebnis ist immer ein Passwort-Text (Bilder → Wortfolge, src/lib/bilder.ts). */
+export function PasswortWahl({ wert, onChange }: { wert: string; onChange: (w: string) => void }) {
+  const bilder = passwortZuBildern(wert);
+  const art = bilder ? "bilder" : "text";
+  const neu = (a: "bilder" | "text") => onChange(a === "bilder" ? bilderZuPasswort(bilderVorschlag()) : kindPasswort());
   return (
-    <div className="field-row">
-      <input
-        aria-label="Passwort" value={wert} onChange={(e) => onChange(e.target.value)} minLength={8} required
-        autoComplete="off" autoCapitalize="none" spellCheck={false} className="mono"
-      />
-      <button type="button" className="secondary icon-btn" onClick={() => onChange(kindPasswort())} aria-label="Neues Passwort würfeln" title="Neues Passwort würfeln">🎲</button>
+    <div className="passwort-wahl">
+      <Segment label="Art des Passworts" werte={[{ id: "bilder", text: "Bilder" }, { id: "text", text: "Text" }]} wert={art}
+        onChange={(a) => { if (a !== art) neu(a); }} />
+      <div className="list-box">
+        <div className="field-row">
+          {bilder ? (
+            <span className="bilder-pw" aria-label={`Bilder: ${bilder.map((i) => BILDER[i].w).join(", ")}`}>
+              {bilder.map((i, k) => <span key={k}>{BILDER[i].e}</span>)}
+            </span>
+          ) : (
+            <input aria-label="Passwort" value={wert} onChange={(e) => onChange(e.target.value)} minLength={8} required
+              autoComplete="off" autoCapitalize="none" spellCheck={false} className="mono" />
+          )}
+          <button type="button" className="secondary icon-btn" onClick={() => neu(art)} aria-label="Neues Passwort würfeln" title="Neues Passwort würfeln">🎲</button>
+        </div>
+      </div>
+      <p className="footnote">{bilder
+        ? "Das Kind tippt beim Anmelden diese 4 Bilder in dieser Reihenfolge an. 🎲 würfelt neue."
+        : "Vorschlag zum leichten Merken. 🎲 würfelt einen neuen. Mindestens 8 Zeichen."}</p>
     </div>
   );
 }
@@ -66,7 +79,7 @@ export function SpielerNeu() {
   const { groups, run, toast } = useAdmin();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
-  const [password, setPassword] = useState(kindPasswort);
+  const [password, setPassword] = useState(() => bilderZuPasswort(bilderVorschlag()));
   const [role, setRole] = useState<Role>("user");
   const [auswahl, setAuswahl] = useState<Set<number>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -84,8 +97,8 @@ export function SpielerNeu() {
     }, `${name} angelegt`);
     setBusy(false);
     if (!ok) return;
-    teilenToast(toast, await zugangTeilen(name, password));
-    navigate(`/admin/spieler/${id}`, { replace: true });
+    /* weiter zum Spieler – dort erscheint die Zugangskarte (Teilen, Drucken, QR-Code) */
+    navigate(`/admin/spieler/${id}`, { replace: true, state: { zugang: { u: name, p: password } } });
   };
 
   return (
@@ -100,8 +113,7 @@ export function SpielerNeu() {
         <p className="footnote">Am besten ein Fantasiename – nicht der echte Name des Kindes. 3–20 Zeichen: a–z, 0–9, _</p>
 
         <h2 className="list-header">Passwort</h2>
-        <div className="list-box"><PasswortFeld wert={password} onChange={setPassword} /></div>
-        <p className="footnote">Vorschlag zum leichten Merken. 🎲 würfelt einen neuen. Mindestens 8 Zeichen.</p>
+        <PasswortWahl wert={password} onChange={setPassword} />
 
         <h2 className="list-header">Rolle</h2>
         <Segment label="Rolle" werte={ROLLEN} wert={role} onChange={setRole} />
@@ -128,8 +140,10 @@ export function SpielerNeu() {
 export function SpielerDetail() {
   const { id = "" } = useParams();
   const { profile } = useAuth();
-  const { users, groups, loaded, userGroups, setUserGroup, setRole, run, toast } = useAdmin();
+  const { users, groups, loaded, userGroups, setUserGroup, setRole, run } = useAdmin();
   const navigate = useNavigate();
+  const ort = useLocation();
+  const [karte, setKarte] = useState<{ u: string; p: string } | null>(() => (ort.state as { zugang?: { u: string; p: string } } | null)?.zugang ?? null);
   const [dialog, setDialog] = useState<"passwort" | "loeschen" | null>(null);
   const [neuesPw, setNeuesPw] = useState("");
   const u = users.find((x) => x.id === id);
@@ -143,7 +157,7 @@ export function SpielerDetail() {
     const ok = await run(() => callAdmin({ action: "resetPassword", userId: u.id, password: pw }), "Neues Passwort gespeichert");
     if (!ok) return;
     setDialog(null);
-    teilenToast(toast, await zugangTeilen(u.username, pw));
+    setKarte({ u: u.username, p: pw });
   };
   const loeschen = async () => {
     const ok = await run(() => callAdmin({ action: "delete", userId: u.id }), `${u.username} gelöscht`);
@@ -173,22 +187,23 @@ export function SpielerDetail() {
 
       <h2 className="list-header">Zugang</h2>
       <ul className="list">
-        <li className="row"><button type="button" className="list-button" onClick={() => { setNeuesPw(kindPasswort()); setDialog("passwort"); }}>Neues Passwort …</button></li>
+        <li className="row"><button type="button" className="list-button" onClick={() => { setNeuesPw(bilderZuPasswort(bilderVorschlag())); setDialog("passwort"); }}>Neues Passwort …</button></li>
         {!ich && <li className="row"><button type="button" className="list-button danger" onClick={() => setDialog("loeschen")}>Spieler löschen …</button></li>}
       </ul>
 
       {dialog === "passwort" && (
         <Dialog titel={`Neues Passwort für ${u.username}`} onClose={() => setDialog(null)}>
           <form onSubmit={passwortSpeichern}>
-            <PasswortFeld wert={neuesPw} onChange={setNeuesPw} />
-            <p className="footnote">Danach kannst du den Zugang teilen. Das alte Passwort gilt dann nicht mehr.</p>
+            <PasswortWahl wert={neuesPw} onChange={setNeuesPw} />
+            <p className="footnote">Danach bekommst du die Zugangskarte zum Teilen oder Drucken. Das alte Passwort gilt dann nicht mehr.</p>
             <div className="sheet-buttons">
               <button type="button" className="secondary" onClick={() => setDialog(null)}>Abbrechen</button>
-              <button>Speichern und teilen</button>
+              <button>Speichern</button>
             </div>
           </form>
         </Dialog>
       )}
+      {karte && <Zugangskarte u={karte.u} p={karte.p} onClose={() => { setKarte(null); navigate(ort.pathname, { replace: true, state: null }); }} />}
       {dialog === "loeschen" && (
         <Dialog titel={`${u.username} löschen?`} onClose={() => setDialog(null)}>
           <p>Der Spieler, seine Ergebnisse und Spielstände werden gelöscht. Das lässt sich nicht rückgängig machen.</p>

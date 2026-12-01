@@ -113,7 +113,8 @@ export const loginFuer = (g) => (g && !sichtbarFuerKinder(g) ? { role: 'admin' }
      states      gespeicherte Spielstände je Spiel, z. B. { 'mathe-robi': { bank: 500 } } (Tabelle game_states)
    Als Admin (role 'admin') gibt es außerdem die Spielerliste der Edge Function admin-users: der Admin selbst,
    'mia' (in der Testgruppe) und 'ohnegruppe' (keine Gruppe) – IDs in TEST_USERS. Aufrufe landen in admin.
-   Rückgabe: { scores, states, admin }
+   ohneLogin   true: niemand ist angemeldet (Login-Seite). Anmeldeversuche landen in logins und schlagen fehl.
+   Rückgabe: { scores, states, admin, logins }
      scores  jedes gespeicherte Ergebnis (Inhalt des Inserts in game_scores)
      states  jeder gespeicherte Spielstand (Inhalt des Upserts in game_states, mit game_key und data) */
 export async function mockSupabase(context, options = {}) {
@@ -128,6 +129,7 @@ export async function mockSupabase(context, options = {}) {
   };
   const scores = [];
   const states = [];
+  const logins = [];  // Anmeldeversuche (ohneLogin): { email, password }
   const admin = [];   // Aufrufe der Verwaltung: Edge Function admin-users und RPC admin_set_role
   const users = [
     { id: uid, username, role, created_at: '2026-01-01T00:00:00Z' },
@@ -137,9 +139,11 @@ export async function mockSupabase(context, options = {}) {
     ] : []),
   ];
   const saved = { ...(options.states || {}) };
-  await context.addInitScript(([key, value]) => {
-    try { localStorage.setItem(key, value); } catch { /* z. B. about:blank */ }
-  }, [STORAGE_KEY, JSON.stringify(session)]);
+  if (!options.ohneLogin) {
+    await context.addInitScript(([key, value]) => {
+      try { localStorage.setItem(key, value); } catch { /* z. B. about:blank */ }
+    }, [STORAGE_KEY, JSON.stringify(session)]);
+  }
   await context.route((u) => u.hostname === 'test.supabase.co', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -155,11 +159,19 @@ export async function mockSupabase(context, options = {}) {
       for (const row of Array.isArray(body) ? body : [body]) { states.push(row); saved[row.game_key] = row.data; }
       return route.fulfill({ status: 201, body: '' });
     }
+    if (req.method() === 'POST' && url.pathname.endsWith('/auth/v1/token')) {
+      logins.push(req.postDataJSON());
+      return json({ code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' }, 400);
+    }
     if (req.method() === 'POST' && url.pathname.endsWith('/functions/v1/admin-users')) {
       const body = req.postDataJSON() || {};
       admin.push(body);
       if (body.action === 'list') return json({ users });
-      if (body.action === 'create') return json({ user: { id: '00000000-0000-4000-8000-0000000000aa', username: body.username, role: body.role } }, 201);
+      if (body.action === 'create') {
+        const neu = { id: '00000000-0000-4000-8000-0000000000aa', username: body.username, role: body.role, created_at: '2026-12-01T00:00:00Z' };
+        users.push(neu);
+        return json({ user: neu }, 201);
+      }
       return json({ ok: true });
     }
     if (req.method() === 'POST' && table === 'admin_set_role') {
@@ -218,7 +230,7 @@ export async function mockSupabase(context, options = {}) {
         return json([]);
     }
   });
-  return { scores, states, admin };
+  return { scores, states, admin, logins };
 }
 export const TEST_USERS = { kind: '00000000-0000-4000-8000-000000000002', ohneGruppe: '00000000-0000-4000-8000-000000000003' };
 

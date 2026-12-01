@@ -1,7 +1,8 @@
-import { Suspense, createElement, lazy, type ComponentType } from "react";
+import { Suspense, createElement, lazy, useEffect, useState, type ComponentType } from "react";
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider";
-import Login from "./pages/Login";
+import Login, { KartenWechsel } from "./pages/Login";
+import { leseZugang } from "./lib/zugang";
 import Overview from "./pages/Overview";
 import Highscores from "./pages/Highscores";
 import Admin from "./pages/Admin";
@@ -28,9 +29,15 @@ function GameView({ game }: { game: (typeof GAMES)[number] }) {
 
 export default function App() {
   const { session, profile, loading } = useAuth();
+  // Zugangskarte (#/login?z=…) bei schon angemeldetem Gerät: erst nachfragen (KartenWechsel)
+  const [karte, setKarte] = useState(() => leseZugang(location.hash));
+  const karteFertig = () => { history.replaceState(null, "", location.pathname + location.search + "#/"); setKarte(null); };
+  const gleicherName = !!(karte && profile && karte.u === profile.username);
+  useEffect(() => { if (gleicherName) karteFertig(); }, [gleicherName]);
 
   if (loading) return <p className="center muted">Lade…</p>;
   if (!session) return <Login />;
+  if (karte && profile && karte.u !== profile.username) return <KartenWechsel jetzt={profile.username} neu={karte} onWeiter={karteFertig} />;
 
   const isAdmin = profile?.role === "admin";
 
