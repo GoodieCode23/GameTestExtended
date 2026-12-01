@@ -5,7 +5,7 @@
 
    Dateien: dinos.js (Steckbriefe) · fragen.js (Quizfragen) · modelle.js (3D-Modelle) · insel.js (Welt) · ton.js (Klänge)
             abenteuer.js (Wasserfall, Höhle, Ringflug, Aufwind) · sammeln.js (Bernstein, Dino-Ei, Fossilien)
-            himmel.js · ueberraschungen.js
+            auftrag.js (Auftrag pro Runde) · laden.js (Bernstein ausgeben) · nest.js (Nest-Deko) · himmel.js · ueberraschungen.js
 
    Ablauf einer Runde:
      Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 37,5 s, Ausbruch nach 2:30)
@@ -16,7 +16,7 @@
 import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
 import { isMobile } from '../shared/flug/flug.js';
 import { makeLabel } from '../shared/flug/karte.js';
-import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
+import { DINOS, MEGALODON, FLUGSAURIER, ZEITALTER } from './dinos.js';
 import { baueQuiz, kartenFrage, shuffle, verfuegbareTypen, STUFEN } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
@@ -24,6 +24,8 @@ import { baueUeberraschungen } from './ueberraschungen.js';
 import { baueAbenteuer } from './abenteuer.js';
 import { baueSammeln, FOSSIL_TEILE, SKELETT_DINOS } from './sammeln.js';
 import { baueAuftrag, fortschritt, passt, zielText } from './auftrag.js';
+import { ARTIKEL, farbeVon, guthaben, hat, stilVon, waehle } from './laden.js';
+import { baueNestDeko } from './nest.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
 
@@ -57,14 +59,14 @@ const S = {
 const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
 /* Album (Spielstand): dinos = bestes Quiz je Dino, typen = richtig beantwortete Fragearten, babys, fossilien (0–3), bernstein (gesamt) */
 /* stufe = gewählte Stufe (fragen.js STUFEN), wiederholen = Fragearten je Dino, die zuletzt falsch waren */
-let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0, typen: {}, babys: {}, fossilien: {}, bernstein: 0, muecke: false, stufe: null, wiederholen: {} };
-let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra, abenteuer, sammeln, kameraArt = null;
+let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0, typen: {}, babys: {}, fossilien: {}, bernstein: 0, muecke: false, stufe: null, wiederholen: {}, ausgegeben: 0, gekauft: [], stil: {} };
+let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra, abenteuer, sammeln, nestDeko, kameraArt = null;
 const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
 let fertig = false;
 
 function ladeAlbum() {
   const s = storage.loadProgress();
-  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0, typen: s.typen || {}, babys: s.babys || {}, fossilien: s.fossilien || {}, bernstein: s.bernstein || 0, muecke: !!s.muecke, stufe: STUFEN[s.stufe] ? s.stufe : null, wiederholen: s.wiederholen || {} };
+  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0, typen: s.typen || {}, babys: s.babys || {}, fossilien: s.fossilien || {}, bernstein: s.bernstein || 0, muecke: !!s.muecke, stufe: STUFEN[s.stufe] ? s.stufe : null, wiederholen: s.wiederholen || {}, ausgegeben: s.ausgegeben || 0, gekauft: s.gekauft || [], stil: s.stil || {} };
 }
 const speichereAlbum = () => storage.saveProgress(album);
 
@@ -82,9 +84,11 @@ function baueSzene() {
   insel = baueInsel(scene, { mobil: isMobile, windZeit: himmel.windZeit, wind: himmel.WIND });
 
   /* Flugsaurier mit Schatten */
-  ptero = baueFlugsaurier();
+  /* Flugsaurier: äußere Gruppe bleibt, das Modell darin wird beim Umstylen (Laden) ausgetauscht */
+  ptero = { group: new THREE.Group(), model: null, schlagen(t, s) { this.model.schlagen(t, s); } };
   ptero.group.scale.setScalar(0.9); ptero.group.rotation.order = 'YXZ';
   scene.add(ptero.group);
+  setzeStil();
   const schattenMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false });
   ptero.schatten = new THREE.Mesh(new THREE.CircleGeometry(1, 16), schattenMat);
   ptero.schatten.rotation.x = -Math.PI / 2; ptero.schatten.scale.set(2.2, 1.1, 1); scene.add(ptero.schatten);
@@ -107,6 +111,7 @@ function baueSzene() {
   extra = baueUeberraschungen(scene, insel, { mobil: isMobile, dinos });
   /* Wasserfall, Höhle, Ringflug, Aufwind */
   abenteuer = baueAbenteuer(scene, insel, { mobil: isMobile, ton });
+  nestDeko = baueNestDeko(scene, insel); nestDeko.setze(stilVon(album).deko);
   /* Bernstein, Dino-Ei, Fossilien */
   sammeln = baueSammeln(scene, insel, { mobil: isMobile, ton, abenteuer, dinos: DINOS, baueDino });
   himmel.vorbereiten(camera);
@@ -147,9 +152,17 @@ function setzeLabel(z) {
 
 /* ---------- Bilder der Dinos für Quiz, Steckbrief und Album (eigener kleiner Renderer, Ergebnis wird gemerkt) ---------- */
 const bildCache = new Map();
+/* Stil aus dem Laden: Farbe und Hut des Flugsauriers, Deko am Nest */
+const flugStil = () => { const st = stilVon(album); return { farbe: farbeVon(st), hut: st.hut }; };
+function setzeStil() {
+  if (ptero.model) ptero.group.remove(ptero.model.group);
+  ptero.model = baueFlugsaurier(flugStil());
+  ptero.group.add(ptero.model.group);
+  if (nestDeko) nestDeko.setze(stilVon(album).deko);
+}
 let bildR = null, bildSzene = null, bildKamera = null, schattenMat = null;
 function bildVon(id, schatten = false) {
-  const key = `${id}|${schatten}`;
+  const key = `${id}|${schatten}${id === 'pteranodon' ? JSON.stringify(stilVon(album)) : ''}`;
   if (bildCache.has(key)) return bildCache.get(key);
   let url = '';
   try {
@@ -163,7 +176,7 @@ function bildVon(id, schatten = false) {
       bildKamera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 100);
       schattenMat = new THREE.MeshBasicMaterial({ color: 0x3a3346 });
     }
-    const obj = id === 'megalodon' ? baueMegalodon().group : (id === 'pteranodon' ? baueFlugsaurier().group : baueDino(DINOS.find((x) => x.id === id)).group);
+    const obj = id === 'megalodon' ? baueMegalodon().group : (id === 'pteranodon' ? baueFlugsaurier(flugStil()).group : baueDino(DINOS.find((x) => x.id === id)).group);
     if (id === 'pteranodon') obj.rotation.set(0.35, Math.PI * 0.8, 0);
     else obj.rotation.y = schatten ? Math.PI / 2 : Math.PI / 2 - 0.55;
     bildSzene.add(obj);
@@ -357,6 +370,7 @@ function update(dt) {
   himmel.imFlug(fliegt || S.phase === 'finale');
   himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
   abenteuer.update(t, dt, camera);
+  nestDeko.update(t);
   if (fliegt && S.stand) {
     const ab = abenteuer.stand();
     if ((ab.ringeGeschafft >= ab.ringe && !S.stand.ringe) || (ab.tunnel && !S.stand.hoehle)) { S.stand.ringe ||= ab.ringeGeschafft >= ab.ringe; S.stand.hoehle ||= ab.tunnel; pruefeAuftrag(); }
@@ -635,7 +649,7 @@ function quizFertig() {
    Vorgelesen wird nur auf Wunsch: 🔈 liest die Karte, ein Tipp auf einen Fakt liest diesen. */
 let steckZurueck = null, steckTimer = 0;
 const LESEZEIT = 4;   // Sekunden, bis „Weiter“ auf der Lernkarte erscheint
-function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohneFehler = false, neu = false } = {}) {
+function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohneFehler = false, neu = false, zurueck = 'album' } = {}) {
   const lernen = modus === 'lernen', ergebnis = modus === 'ergebnis';
   $('steck-titel').textContent = lernen ? (Q && Q.neu ? '📖 Neu im Album! Lies genau:' : '📖 Lies genau:') : ergebnis ? (ohneFehler ? '🎉 Alles richtig!' : '🦕 Quiz fertig!') : '📖 Steckbrief';
   $('steck-bild').src = bildVon(d.id); $('steck-bild').alt = d.name;
@@ -678,8 +692,8 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   $('steck-ziel').hidden = !ziel;
   $('steck-ziel').classList.toggle('hinweis', lernen);
   const knopf = document.querySelector('[data-action="steck-weiter"]');
-  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.auftragFertig ? '🌠 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
-  steckZurueck = lernen ? 'quiz' : ergebnis ? 'flug' : 'album';
+  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.auftragFertig ? '🌠 Zum Nest!' : '🦅 Weiterfliegen') : zurueck === 'nest' ? '◀ Zurück zum Zeitstrahl' : '◀ Zurück zum Album';
+  steckZurueck = lernen ? 'quiz' : ergebnis ? 'flug' : zurueck;
   /* Lernkarte: erst lesen, dann weiter – kein Zeitdruck, nur kein Wegtippen */
   clearTimeout(steckTimer);
   knopf.hidden = lernen && !TEST_SCHNELL();
@@ -756,6 +770,7 @@ function steckWeiter() {
   ton.stillSprechen();
   clearTimeout(steckTimer);
   if (steckZurueck === 'album') { zeigeAlbum(); return; }
+  if (steckZurueck === 'nest') { zeigeNest('zeit'); return; }
   if (steckZurueck === 'quiz') { Q.karteGelesen = true; setPhase('quiz'); zeigeFrage(); return; }
   Q = null;
   if (S.auftragFertig) { starteFinale('gewonnen'); return; }
@@ -846,7 +861,7 @@ const abzeichenKurz = (d) => (album.babys[d.id] ? ' 🐣' : '') + (album.fossili
 
 /* ---------- Ausgraben: Sand wegwischen (Finger/Maus) oder Pinsel-Knopf (Tastatur, kleine Hände) ---------- */
 let G = null;
-const ARTIKEL = { Zahn: 'einen', Kralle: 'eine', Schädel: 'einen' };
+const FUND_ARTIKEL = { Zahn: 'einen', Kralle: 'eine', Schädel: 'einen' };
 function starteGraben({ i, dino }) {
   const d = DINOS.find((x) => x.id === dino);
   const teil = Math.min(FOSSIL_TEILE.length - 1, album.fossilien[dino] || 0);
@@ -922,7 +937,7 @@ function grabFertig() {
   album.fossilien[G.d.id] = n; speichereAlbum();
   sammeln.gegraben(G.i);
   S.stand.fossil = true; pruefeAuftrag();
-  $('graben-text').textContent = `🎉 Du hast ${ARTIKEL[teil]} ${teil} vom ${G.d.name} gefunden!`;
+  $('graben-text').textContent = `🎉 Du hast ${FUND_ARTIKEL[teil]} ${teil} vom ${G.d.name} gefunden!`;
   $('graben-info').textContent = n >= FOSSIL_TEILE.length ? '🦴🦴🦴 Das Skelett ist komplett! Schau in dein Album.' : `🦴 ${n} von ${FOSSIL_TEILE.length} Fossilien – das nächste liegt beim nächsten Besuch hier.`;
   document.querySelector('[data-action="pinsel"]').hidden = true;
   const w = document.querySelector('[data-action="graben-weiter"]'); w.hidden = false;
@@ -949,6 +964,86 @@ function pinsel() {
 }
 function grabenWeiter() { G = null; kit.show(null); setPhase('flug'); }
 
+/* ---------- Nest & Museum (zwischen den Runden): Museum, Zeitstrahl, Laden ---------- */
+let nestVon = 'start', nestTab = 'museum';
+const ZEIT_INFO = { trias: { icon: '🦎', jahre: 'vor 252 bis 201 Millionen Jahren', farbe: '#c2763a' }, jura: { icon: '🌴', jahre: 'vor 201 bis 145 Millionen Jahren', farbe: '#3d9a5a' }, kreide: { icon: '🌸', jahre: 'vor 145 bis 66 Millionen Jahren', farbe: '#c95ca8' } };
+function zeigeNest(tab = nestTab) {
+  nestTab = tab;
+  setPhase('menu');
+  document.querySelectorAll('[data-nest-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.nestTab === tab)));
+  const box = $('nest-inhalt'); box.innerHTML = '';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  if (tab === 'museum') {
+    const summe = SKELETT_DINOS.reduce((n, id) => n + Math.min(FOSSIL_TEILE.length, album.fossilien[id] || 0), 0);
+    box.appendChild(el('p', 'nest-info', `🦴 ${summe} von ${SKELETT_DINOS.length * FOSSIL_TEILE.length} Fossilien. Grab an den Skeletten auf der Insel (⛏️) – mit jedem Fund wächst ein Skelett.`));
+    const g = el('div', 'museum');
+    SKELETT_DINOS.forEach((id) => {
+      const d = DINOS.find((x) => x.id === id), n = Math.min(FOSSIL_TEILE.length, album.fossilien[id] || 0);
+      const k = el('div', `museum-karte${n >= FOSSIL_TEILE.length ? ' komplett' : ''}`);
+      if (n) {
+        const im = el('img'); im.src = bildVon(id, true); im.alt = `Skelett von ${d.name}`;
+        im.style.clipPath = `inset(0 ${Math.round(100 - 100 * n / FOSSIL_TEILE.length)}% 0 0)`;   // wächst von links mit jedem Fossil
+        k.appendChild(im); k.appendChild(el('b', '', d.name));
+      } else { k.appendChild(el('div', 'leer', '❓')); k.appendChild(el('b', '', 'noch leer')); }
+      k.appendChild(el('small', '', n >= FOSSIL_TEILE.length ? '🦴 komplett!' : `🦴 ${n}/${FOSSIL_TEILE.length}`));
+      g.appendChild(k);
+    });
+    box.appendChild(g);
+  } else if (tab === 'zeit') {
+    box.appendChild(el('p', 'nest-info', 'Wann haben deine Dinos gelebt? Tipp auf einen Dino für seinen Steckbrief.'));
+    const z = el('div', 'zeitstrahl');
+    ['trias', 'jura', 'kreide'].forEach((t, i) => {
+      if (i) z.appendChild(el('div', 'zeit-pfeil', '⬇ später'));
+      const sec = el('section', 'zeitalter'); sec.style.setProperty('--farbe', ZEIT_INFO[t].farbe);
+      sec.appendChild(el('h3', '', `${ZEIT_INFO[t].icon} ${ZEITALTER[t].name}${t === 'trias' ? '' : 'zeit'}`));
+      sec.appendChild(el('p', '', ZEIT_INFO[t].jahre));
+      const reihe = el('div', 'reihe');
+      DINOS.filter((d) => d.zeit === t).forEach((d) => {
+        const b = el('button'); b.type = 'button';
+        if (album.dinos[d.id] != null) {
+          const im = el('img'); im.src = bildVon(d.id); im.alt = ''; b.appendChild(im); b.appendChild(el('span', '', d.name));
+          b.addEventListener('click', () => zeigeSteckbrief(d, { zurueck: 'nest' }));
+        } else { b.textContent = '❓'; b.disabled = true; b.setAttribute('aria-label', 'noch nicht entdeckt'); }
+        reihe.appendChild(b);
+      });
+      sec.appendChild(reihe); z.appendChild(sec);
+    });
+    box.appendChild(z);
+  } else {
+    const l = el('div', 'laden');
+    const kopf = el('div', 'laden-kopf');
+    const im = el('img'); im.src = bildVon('pteranodon'); im.alt = 'Dein Flugsaurier'; kopf.appendChild(im);
+    kopf.appendChild(el('div', 'guthaben', `🟠 ${guthaben(album)}`));
+    l.appendChild(kopf);
+    l.appendChild(el('p', 'nest-info', 'Bernstein sammelst du im Flug. Kaufe Farben und Hüte für deinen Flugsaurier und Deko fürs Nest.'));
+    const st = stilVon(album);
+    [['farbe', '🎨 Farbe'], ['hut', '🎩 Hut'], ['deko', '🪺 Nest-Deko']].forEach(([art, titel]) => {
+      l.appendChild(el('h3', '', titel));
+      const reihe = el('div', 'laden-reihe');
+      ARTIKEL.filter((a) => a.art === art).forEach((a) => {
+        const besitzt = hat(album, a.id), an = art === 'farbe' ? st.farbe === a.id : art === 'hut' ? st.hut === a.id : st.deko.includes(a.id);
+        const b = el('button', `${an ? 'an' : ''}${!besitzt && guthaben(album) < a.preis ? ' zu-teuer' : ''}`); b.type = 'button';
+        b.appendChild(el('span', 'em', a.emoji)); b.appendChild(el('span', 'nm', a.name));
+        b.appendChild(el('span', 'pr', an ? '✓ an' : besitzt ? 'anziehen' : `🟠 ${a.preis}`));
+        b.setAttribute('aria-pressed', String(an));
+        b.dataset.artikel = a.id;
+        b.addEventListener('click', () => {
+          const neuGekauft = !besitzt;
+          const r = waehle(album, a.id);
+          if (!r.ok) { kit.toast(r.text, 2600); ton.falsch(); return; }
+          speichereAlbum(); setzeStil();
+          if (neuGekauft) { ton.bernstein(); kit.toast(`Gekauft: ${r.text}!`, 2200); } else ton.fakt();
+          zeigeNest('laden');
+        });
+        reihe.appendChild(b);
+      });
+      l.appendChild(reihe);
+    });
+    box.appendChild(l);
+  }
+  kit.show('nest');
+}
+
 let albumVon = 'start';
 function albumZurueck() {
   ton.stillSprechen();
@@ -971,6 +1066,9 @@ async function zeigeStart() {
 /* ---------- Knöpfe ---------- */
 const knopf = (a, fn) => document.querySelectorAll(`[data-action="${a}"]`).forEach((b) => b.addEventListener('click', fn));
 knopf('start', starten);
+knopf('nest', () => { nestVon = S.phase === 'ende' ? 'ende' : 'start'; zeigeNest(); });
+knopf('nest-zurueck', () => { if (nestVon === 'ende') { setPhase('ende'); kit.show('ende'); } else zeigeStart(); });
+document.querySelectorAll('[data-nest-tab]').forEach((b) => b.addEventListener('click', () => zeigeNest(b.dataset.nestTab)));
 knopf('auftrag-los', auftragLos);
 knopf('auftrag-zeigen', () => { if (S.phase === 'flug') { ton.stillSprechen(); zeigeAuftrag(false); } });
 knopf('stufe-aendern', () => zeigeStufe('menu'));
@@ -1012,6 +1110,9 @@ window.SPIEL = {
   sammeln: () => sammeln && { ...sammeln.stand(), orte: { bernstein: sammeln.orte.bernstein, ei: sammeln.orte.ei, skelette: sammeln.orte.skelette } },
   zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
   album: () => album,
+  stil: () => ({ ...stilVon(album), guthaben: guthaben(album), modellKinder: ptero.model.group.children.length }),
+  /* nur für den Test: Bernstein gutschreiben */
+  bernsteinGeben(n) { album.bernstein += n; speichereAlbum(); },
   auftrag: () => S.auftrag && { ziele: S.auftrag.ziele.map((z) => ({ ...z, wert: fortschritt(z, S.stand), fertig: S.erfuellt.has(z.id) })), fertig: !!S.auftragFertig },
   /* nur für den Test: festen Auftrag setzen, z. B. [{ art: 'ohneFehler', n: 3 }, { art: 'essen', essen: 'pflanzen', n: 1 }, { art: 'ei', n: 1 }] */
   auftragSetzen(ziele) { S.auftrag = { ziele: ziele.map((z, i) => ({ ...z, id: i, ...zielText(z) })) }; S.erfuellt = new Set(); zeigeHud(); },
