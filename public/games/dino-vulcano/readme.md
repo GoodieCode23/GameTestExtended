@@ -8,17 +8,29 @@ Zeitalter, Größe und Besonderheiten der Dinos.
 
 ## Spielablauf
 
-- Eine Runde dauert höchstens **5 Minuten Flugzeit**. Die Vulkane zeigen die Zeit: alle 75 Sekunden werden sie eine
+- Eine Runde dauert höchstens **2:30 Minuten Flugzeit**. Die Vulkane zeigen die Zeit: alle 37,5 Sekunden werden sie eine
   Stufe unruhiger (mehr und dunklerer Rauch, stärkere Glut, lauteres Grollen, ab Stufe 3 ein leichtes Beben).
-  Nach 5:00 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
+  Nach 2:30 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
   Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem.
 - Die Uhr läuft **nur im Flug**. Während Quiz und Steckbrief steht sie: Die Kinder können in Ruhe lesen und zuhören.
 - **Ziel:** 5 Dino-Quizze ganz ohne Fehler. Dann erlöschen die Vulkane, und die Runde ist gewonnen.
   Ein Quiz mit Fehler kommt trotzdem ins Album, zählt aber nicht für die 5.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
   (noch nicht entdeckte Dinos zuerst). Über unentdeckten Dinos schwebt ein „?“, entdeckte tragen ihren Namen.
+- **Album im Flug:** Der Knopf 📖 oben links öffnet das Dino-Album. Solange es offen ist, steht die Vulkan-Uhr;
+  „Zurück“ führt wieder in den Flug.
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
   Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
+
+## Überraschungen
+
+Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis (`ueberraschungen.js`):
+- **Geysir:** alle 16 Sekunden schießt eine Wasserfontäne hoch, danach steht kurz ein Regenbogen darüber.
+- **Dino-Babys:** drei kleine Triceratops und zwei Parasaurolophus laufen hinter ihrer Mutter her.
+- **Flugsaurier-Schwarm:** kreist über dem höchsten Vulkan; wer hinfliegt, bekommt 15 Sekunden Begleitung.
+- **Felsbogen** an der Küste.
+- **Im Meer:** neben dem Megalodon streckt ein **Plesiosaurier** (Meeresreptil, kein Dino) in einer Bucht den Hals
+  aus dem Wasser und schaut zum Flugsaurier; ab und zu springen Fische in Bögen.
 
 ## Fragen
 
@@ -82,23 +94,47 @@ Ausrichtung: `portrait` (hochkant). Auf Handy und Tablet quer gehalten erscheint
 Alles wird im Browser mit Web Audio erzeugt, es gibt keine Tondateien: leiser Dschungel-Loop (weiche Akkorde,
 Marimba-Töne, Vögel, Zirpen, ferne Tierrufe), Flügelschlag, Vulkangrollen, das mit jeder Stufe lauter wird,
 gelegentliches gedämpftes Brüllen in Dino-Nähe, Erfolgs- und sanfter Fehlerklang, leiser Ausbruch.
-Vorlesen mit der Sprachausgabe des Geräts (`speechSynthesis`, Deutsch). Mit Ton aus wird auch nicht vorgelesen;
-das Spiel ist ohne Ton vollständig spielbar.
+Vorlesen mit der Sprachausgabe des Geräts über `createSpeech()` aus dem Kit: Es nimmt die beste deutsche Stimme
+(Premium/Erweitert, „Natural“, Google vor einfachen Stimmen), liest Satz für Satz in fast normalem Tempo und lässt
+Emojis weg. Am natürlichsten klingt es auf iPhone/iPad mit einer geladenen Premium-Stimme („Anna“ oder „Helena“):
+Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch. Mit Ton aus wird auch nicht
+vorgelesen; das Spiel ist ohne Ton vollständig spielbar.
+
+## Aussehen
+
+Look iOS des Kits (`startKit({ look: 'ios' })`): Systemschrift, Fenster aus mattem Glas, Hauptknopf als breite
+Kapsel, Text-Antworten als iOS-Liste mit ✓/✕, Anzeigen, Steuerkreuz und Minikarte aus Glas.
 
 ## Aufbau
 
 - `index.html` – Gerüst, Anzeigen, Fenster (Start, Quiz, Steckbrief, Album, Ende)
 - `game.js` – Ablauf, Flug, Kamera, Quiz, Steckbrief, Album, Bestenliste
-- `dinos.js` – Steckbriefe · `fragen.js` – Quizfragen · `modelle.js` – 3D-Modelle · `insel.js` – Insel · `ton.js` – Klänge
+- `dinos.js` – Steckbriefe · `fragen.js` – Quizfragen · `modelle.js` – 3D-Modelle · `insel.js` – Insel ·
+  `himmel.js` – Himmel, Wolken, Wind, Schatten · `ueberraschungen.js` – Überraschungen · `ton.js` – Klänge
 - Baut auf den Flugspielen auf: `../shared/flug/flug.css` (Szene, Minikarte), `makeLabel` aus `karte.js`, `isMobile`
   aus `flug.js`. `createFlug` selbst passt nicht: Rundenzeit, Quiz beim Überfliegen ohne Landen, Fehler mit Erklärung
   statt neuem Versuch und das Album sind ein anderer Ablauf.
 - Kit: Leiste, Pause, Ton, Vollbild, Drehen-Hinweis, Speicher, Spielschleife (`createLoop`), Detailstufe (`createQuality`).
 
 Die Dinos (8 Bauformen: Raubsaurier, kleiner Raubsaurier, Langhals, Horn-Dino, Platten-Dino, Panzer-Dino,
-Entenschnabel, Ur-Langhals), der Flugsaurier und der Megalodon entstehen aus Three.js-Grundformen (r128 aus
-`shared/vendor/`), es gibt keine Modell- oder Bilddateien. Das Spiel lädt darum nur ca. 0,7 MB (Three.js eingerechnet).
-Gleiche Pflanzen, Felsen und Knochen sind je ein `InstancedMesh`. Im Menü und hinter Fenstern zeichnet die Szene
-nur mit 20 Bildern/s, in der Pause gar nicht.
+Entenschnabel, Ur-Langhals), der Flugsaurier, der Megalodon und der Plesiosaurier entstehen aus Three.js-Grundformen
+(r128 aus `shared/vendor/`), es gibt keine Modell- oder Bilddateien. Das Spiel lädt darum nur ca. 0,7 MB (Three.js
+eingerechnet).
 
-Durchspiel-Test: `node tools/spieltest.js dino-vulcano` (Zugang `window.SPIEL`).
+Grafik:
+- Dinos: glatte Formen, Haut mit Streifen oder Flecken und hellem Bauch (kleine Canvas-Textur je Dino), Lider,
+  Nasenlöcher, Krallen, Rückenzacken; der Schwanz schwingt zweiteilig nach, der Kopf dreht sich zum Flugsaurier.
+  Teile, die sich nicht gegeneinander bewegen, werden zu einem Mesh je Material verschmolzen (`buendeln`).
+- `himmel.js`: Himmel mit Verlauf und Sonne, ziehende Wolken, Wind; echte Schatten der Sonne in einem Ausschnitt
+  um den Flugsaurier – nur im Flug. Senkt die Detailstufe (`createQuality`) bis Stufe 2, gibt es stattdessen nur den
+  weichen Fleck unter dem Flugsaurier.
+- `insel.js`: Palmen, Farne, Schachtelhalme und Blumen wiegen sich im Wind (im Vertex-Shader), Schaum und
+  Glitzern an der Küste (Tiefe aus einer kleinen Höhenkarte), Gesteinsschichten und Lavarinnen an den Vulkanen
+  (glühen stärker mit jeder Stufe, nach dem Sieg grau), der Rauch weht mit dem Wind.
+
+Gleiche Pflanzen, Felsen und Knochen sind je ein `InstancedMesh`, Dinos weit im Dunst werden nicht gezeichnet.
+Im Menü und hinter Fenstern zeichnet die Szene nur mit 12 Bildern/s (sie liegt unscharf unter dem Glas), in der
+Pause gar nicht.
+
+Durchspiel-Test: `node tools/spieltest.js dino-vulcano` (Zugang `window.SPIEL`; für Fotos `SPIEL.foto = true`:
+der Flugsaurier schwebt, kein Quiz; `SPIEL.nach(x, z, zielX, zielZ)` und `SPIEL.orte()` für die Überraschungen).

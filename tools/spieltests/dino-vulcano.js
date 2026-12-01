@@ -4,7 +4,7 @@
    Geprüft wird auf Computer und Handy hoch: Start-Bildschirm, Album (17 Karten), Leiste des Kits (Pause, Ton,
    Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
    5 Quizze ohne Fehler → Vulkane erlöschen, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
-   Am Computer zusätzlich: Vulkanausbruch nach 5:00 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
+   Album-Knopf im Flug (Uhr steht, zurück in den Flug). Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -77,6 +77,18 @@ export default async function (t) {
       await page.keyboard.up('ArrowLeft');
     }
     t.check(`${size}: Flugsaurier lässt sich lenken`, true);
+
+    /* Album-Knopf oben links: öffnet das Album, die Vulkan-Uhr steht, „Zurück“ führt in den Flug */
+    const albumBox = await game.locator('#album-knopf').boundingBox();
+    t.check(`${size}: Album-Knopf oben links, groß genug`, albumBox && albumBox.x < 80 && albumBox.y < 80 && albumBox.width >= 44, JSON.stringify(albumBox));
+    await game.click('#album-knopf');
+    await game.waitForSelector('[data-screen="album"]', { state: 'visible' });
+    const zeitAlbum = await game.evaluate(() => SPIEL.state().zeit);
+    await game.waitForTimeout(400);
+    t.check(`${size}: im Album steht die Vulkan-Uhr`, (await game.evaluate(() => SPIEL.state().zeit)) === zeitAlbum && await game.locator('.karte').count() === 17);
+    await game.click('[data-action="album-zurueck"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    t.check(`${size}: „Zurück“ führt wieder in den Flug`, await game.locator('#album-knopf').isVisible());
     await t.shot(page, `flug-${size}`);
 
     /* Quiz 1 mit einem Fehler: Erklärung, kommt ins Album, zählt aber nicht für die 5 */
@@ -126,7 +138,7 @@ export default async function (t) {
     t.check(`${size}: „Nochmal spielen“ startet eine neue Runde`, st.phase === 'flug' && st.punkte === 0 && st.erledigt === 0 && st.zeit < 2);
   }
 
-  /* Vulkanausbruch nach 5:00 – die Punkte zählen trotzdem */
+  /* Vulkanausbruch nach 2:30 – die Punkte zählen trotzdem */
   {
     const page = await t.newPage(t.DESK);
     await page.goto(t.url, { waitUntil: 'load' });
@@ -138,7 +150,7 @@ export default async function (t) {
     await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
     await quizLoesen(t, game, 'Ausbruch');
     await game.click('[data-action="steck-weiter"]');
-    await game.evaluate(() => { SPIEL.schnell = false; SPIEL.zeitVor(3 * 75 + 10); });
+    await game.evaluate(() => { SPIEL.schnell = false; SPIEL.zeitVor(3 * 37.5 + 5); });
     await game.waitForFunction(() => SPIEL.state().stufe === 3 && document.querySelectorAll('#vulkan .stufen i.heiss').length >= 3);
     t.check('Ausbruch: Vulkane werden stufenweise unruhiger (Stufe 3)', true);
     await game.evaluate(() => SPIEL.zeitVor(100));
@@ -148,7 +160,7 @@ export default async function (t) {
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     t.check('Ausbruch: Ende „ausgebrochen“, Punkte zählen', (await game.textContent('#ende-titel')).includes('ausgebrochen') && (await game.evaluate(() => SPIEL.state().punkte)) === 600);
     await page.waitForSelector('.html-game-toast');
-    t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 300, JSON.stringify(page.scores));
+    t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 150, JSON.stringify(page.scores));
   }
 
   /* Handy quer: das Spiel ist für hochkant gebaut → „Bitte Gerät drehen“, Spiel pausiert */

@@ -7,7 +7,7 @@
      🔤 ABC-Ordnung         vier Wörter nach dem ABC antippen (wie auf dem Blatt nummerieren)
    Eine Runde: 8 Wörter (ABC: 5 Mal 4 Wörter). Bestenliste je Übung: Fehlversuche, bei Gleichstand die Zeit.
    Spielstand pro Spieler (saveKey): Sterne je Wort – Wörter mit wenig Sternen kommen öfter dran. */
-import { startKit, createLoop, fitCanvas } from '../shared/kit/kit.js';
+import { startKit, createLoop, fitCanvas, createSpeech } from '../shared/kit/kit.js';
 import { LISTEN } from './woerter.js';
 
 const RUNDE = 8;            // Wörter je Runde
@@ -33,6 +33,7 @@ const abcVergleich = (a, b) => a.localeCompare(b, 'de', { sensitivity: 'base' })
 const feineMaus = matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 /* ---------- Kit: Leiste, Pause, Ton, Drehen-Hinweis, Speicher ---------- */
+const sprache = createSpeech();
 const kit = startKit({
   key: 'lernwoerter',
   orientation: 'any',
@@ -568,7 +569,7 @@ function tafelKnoepfe({ gemerkt = false, spicken = false, weiter = false, vorles
   btn('gemerkt').hidden = !gemerkt;
   btn('spicken').hidden = !spicken;
   btn('weiter').hidden = !weiter;
-  btn('vorlesen').hidden = !(vorlesen && 'speechSynthesis' in window);
+  btn('vorlesen').hidden = !(vorlesen && sprache.available());
 }
 function wortGroesse(laenge) {
   const breite = $('tafel').clientWidth - 30;
@@ -825,16 +826,9 @@ function meineWoerter() {
 
 function vorlesen() {
   const a = aufgabe();
-  if (!a?.wort || !('speechSynthesis' in window)) return;
-  const stimmen = speechSynthesis.getVoices();
-  const de = stimmen.find((v) => v.lang && v.lang.toLowerCase().startsWith('de'));
-  if (!de && stimmen.length) { kit.toast('Vorlesen geht auf diesem Gerät leider nicht.'); return; }
-  const u = new SpeechSynthesisUtterance(a.wort.w);
-  u.lang = 'de-DE';
-  if (de) u.voice = de;
-  u.rate = 0.8;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  if (!a?.wort) return;
+  if (!sprache.available()) { kit.toast('Vorlesen geht auf diesem Gerät leider nicht.'); return; }
+  sprache.speak(a.wort.w, { rate: 0.8 });   // Lernwort langsam, damit man jeden Laut hört
 }
 
 /* ---------- Eingaben ---------- */

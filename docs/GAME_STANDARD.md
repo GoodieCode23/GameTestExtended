@@ -101,11 +101,12 @@ Ein vollständiges Beispiel ist die Vorlage `tools/vorlage/html/` (Sterne-Quiz).
 | Datei | Inhalt |
 |---|---|
 | `theme.css` | Design als CSS-Variablen, Grundregeln, Knöpfe, Fenster, Anzeigen, Steuerknöpfe, Hinweise |
-| `kit.js` | `startKit()`: Leiste, Pause-Fenster, Tasten P/M, Auto-Pause, Drehen-Hinweis; exportiert alle Bausteine |
+| `kit.js` | `startKit()`: Leiste, Pause-Fenster, Tasten P/M, Auto-Pause, Drehen-Hinweis; exportiert alle Bausteine; `look: 'ios'` = Aussehen wie eine iOS-App (Glas-Fenster, Systemschrift) |
 | `viewport.js` | `createViewport()`, `fitCanvas()`, `board()` – sichtbarer Bereich, Retina, Spielbrett |
 | `loop.js` | `createLoop()` – Spielschleife mit dt, Pause ohne Zeichnen, `setMaxFps()`, Zeitraffer für Tests |
 | `input.js` | `createInput()` – Aktionen für Tastatur, Touch-Knöpfe, Wischen |
 | `sound.js` | `createSound()` – Web-Audio-Klänge, **eine** Ton-Einstellung für alle Spiele |
+| `speech.js` | `createSpeech()` – Vorlesen: beste deutsche Stimme des Geräts, Satz für Satz, Text vorher lesbar gemacht (✓) |
 | `storage.js` | `createStorage()` – Speicher-Schicht (Abschnitt 7) |
 | `orientation.js` | „Bitte Gerät drehen“ |
 | `fullscreen.js` | Vollbild, nur wo verfügbar |

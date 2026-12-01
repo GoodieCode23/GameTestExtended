@@ -372,6 +372,7 @@ function main() {
     }
 
     if (/TODO/.test(code)) err(g.key, 'Spielcode enthält noch „TODO“ (Texte oder Fragen aus der Vorlage).');
+    if (/new\s+SpeechSynthesisUtterance\b/.test(code)) err(g.key, 'Vorlesen über createSpeech() aus dem Kit (beste Stimme, Satz für Satz, natürliches Tempo), nicht speechSynthesis direkt.');
 
     const s = storageKeys(code);
     if (typeof g.saveKey === 'string') {

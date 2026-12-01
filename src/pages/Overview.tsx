@@ -25,15 +25,34 @@ function GameTile({ g }: { g: GameInfo }) {
       </picture>
       <div className="game-tile-body">
         <h3>{g.title}</h3>
-        <p className="muted">{g.description}</p>
-        <span className="game-tile-age">{g.age}</span>
-        {g.highscore && <span className="game-tile-age" title="mit Bestenliste">🏅 Bestenliste</span>}
-        {g.status === "beta" && <span className="game-tile-age" title="wird noch getestet">🧪 Beta</span>}
-        {g.status === "entwurf" && <span className="game-tile-age" title="nur für Admins sichtbar">📝 Entwurf</span>}
+        <p>{g.description}</p>
+        <div className="game-tile-meta">
+          <span>{g.age}</span>
+          {g.highscore && <span title="mit Bestenliste">🏅 Bestenliste</span>}
+          {g.status === "beta" && <span className="game-tile-pill beta" title="wird noch getestet">Beta</span>}
+          {g.status === "entwurf" && <span className="game-tile-pill" title="nur für Admins sichtbar">Entwurf</span>}
+        </div>
       </div>
     </Link>
   );
 }
+
+/** Platzhalter beim Laden: graue Kacheln statt „Lade…“ */
+function SkeletonGrid() {
+  return (
+    <div className="game-grid" aria-hidden="true">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="game-tile skeleton">
+          <div className="game-tile-img" />
+          <div className="game-tile-body"><div className="line" style={{ width: "70%" }} /><div className="line" /><div className="line" style={{ width: "50%" }} /></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Kurzform für den Segment-Umschalter: „🧒 Kinder · Lernen“ → „🧒 Kinder“ */
+const kurz = (label: string) => label.split(" · ")[0];
 
 export default function Overview() {
   const { profile } = useAuth();
@@ -78,9 +97,10 @@ export default function Overview() {
 
   return (
     <main className="overview">
-      <h2>Hallo {profile?.username}! Was möchtest du spielen?</h2>
+      <h1 className="large-title">Spiele</h1>
+      <p className="lead">Hallo {profile?.username}! Was möchtest du spielen?</p>
       {error && <p className="error">{error}</p>}
-      {!games && !error && <p className="muted">Lade…</p>}
+      {!games && !error && <SkeletonGrid />}
       {games && games.length === 0 && (
         <p className="card muted">
           Für dich sind noch keine Spiele freigeschaltet. Bitte frag den Admin,
@@ -88,27 +108,28 @@ export default function Overview() {
         </p>
       )}
       {showAreas && (
-        <nav className="area-filter" aria-label="Bereiche">
-          {[{ id: "alle" as Area, label: "⭐ Alle Spiele" }, ...areas].map((a) => (
+        <nav className="area-filter segmented" aria-label="Bereiche">
+          {[{ id: "alle" as Area, label: "⭐ Alle" }, ...areas].map((a) => (
             <button
               key={a.id}
               type="button"
-              className={a.id === activeArea ? "chip big on" : "chip big"}
+              title={a.label}
+              className={a.id === activeArea ? "on" : ""}
               aria-pressed={a.id === activeArea}
               onClick={() => chooseArea(a.id)}
             >
-              {a.label}
+              {kurz(a.label)}
             </button>
           ))}
         </nav>
       )}
       {showFilter && (
-        <nav className="category-filter" aria-label="Kategorien">
+        <nav className="category-filter chip-row" aria-label="Kategorien">
           {[["alle", "⭐ Alle"], ...chips].map(([id, title]) => (
             <button
               key={id}
               type="button"
-              className={id === active ? "chip big on" : "chip big"}
+              className={id === active ? "on" : ""}
               aria-pressed={id === active}
               onClick={() => chooseCategory(id)}
             >

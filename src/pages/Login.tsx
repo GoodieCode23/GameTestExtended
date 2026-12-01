@@ -16,16 +16,22 @@ export default function Login() {
   };
 
   return (
-    <main className="card narrow">
-      <h1>Game-Test</h1>
-      <p className="muted">Zugangsdaten erhältst du vom Admin.</p>
-      <form onSubmit={onSubmit}>
+    <main className="login">
+      <div className="login-head">
+        <img className="app-icon" src="icons/icon-192.png" alt="" width={88} height={88} />
+        <h1>Game-Test</h1>
+        <p>Zugangsdaten erhältst du vom Admin.</p>
+      </div>
+      <form className="card" onSubmit={onSubmit}>
         <label>
           Username
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
             required
           />
         </label>
@@ -40,7 +46,7 @@ export default function Login() {
           />
         </label>
         {error && <p className="error">{error}</p>}
-        <button disabled={busy}>{busy ? "…" : "Einloggen"}</button>
+        <button className="big" disabled={busy}>{busy ? "…" : "Einloggen"}</button>
       </form>
     </main>
   );

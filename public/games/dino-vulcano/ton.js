@@ -8,9 +8,12 @@
    ton.grollen(staerke)   Vulkangrollen 0 … 1, wird langsam lauter
    ton.fluegel()          ein Flügelschlag   ton.bruellen(nah)   gedämpftes Brüllen (nah 0 … 1)
    ton.richtig(), ton.falsch(), ton.gewonnen(), ton.ausbruch(), ton.entdeckt()
-   ton.sprich(text)       vorlesen (Deutsch), ton.stillSprechen() */
+   ton.sprich(text)       vorlesen (Deutsch, beste Stimme des Geräts über createSpeech aus dem Kit), ton.stillSprechen() */
+
+import { createSpeech } from '../shared/kit/kit.js';
 
 export function createTon() {
+  const sprache = createSpeech({ rate: 0.95 });   // Kinder 6–9: kaum langsamer, sonst klingt es künstlich
   let ctx = null, master = null, musikBus = null, grollGain = null, grollFilter = null;
   let muted = false, musikAn = false, musikTimer = 0, rauschen = null;
 
@@ -87,8 +90,8 @@ export function createTon() {
     },
     get muted() { return muted; },
     set vorlesen(v) { sprichAn = v; },
-    suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); try { speechSynthesis.pause(); } catch { /* egal */ } },
-    resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); try { speechSynthesis.resume(); } catch { /* egal */ } },
+    suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); sprache.pause(); },
+    resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); sprache.resume(); },
     musik(an) {
       if (an === musikAn) return;
       musikAn = an; clearTimeout(musikTimer);
@@ -114,17 +117,10 @@ export function createTon() {
     ausbruch() { rausch(0, 4.5, { freq: 120, q: 0.7, vol: 0.18, typ: 'lowpass' }); note(55, 0.2, 4, { vol: 0.06 }); },
 
     sprich(text) {
-      if (muted || !sprichAn || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
-      try {
-        speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '').replace(/–/g, ','));
-        u.lang = 'de-DE'; u.rate = 0.92; u.pitch = 1.1;
-        const stimme = speechSynthesis.getVoices().find((v) => /^de/i.test(v.lang));
-        if (stimme) u.voice = stimme;
-        speechSynthesis.speak(u);
-      } catch { /* ohne Vorlesen weiter */ }
+      if (muted || !sprichAn) return;
+      sprache.speak(text);
     },
-    stillSprechen() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch { /* egal */ } },
+    stillSprechen() { sprache.stop(); },
   };
   return api;
 }

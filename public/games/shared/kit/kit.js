@@ -31,6 +31,8 @@
      home           false = kein 🏠 in der Leiste (wenn das Spiel einen eigenen Link zeigt)
      pauseScreen    false = das Spiel zeigt in pause() ein eigenes Pause-Fenster (z. B. mit „Aufgeben“);
                     dessen „Weiter“-Knopf ruft kit.resume() auf
+     look           'ios' = Aussehen wie eine iOS-App: Systemschrift, Glas-Fenster, Antworten als Liste
+                    (<html class="gt-ios">, theme.css) – Inhalt und Bedienung bleiben gleich
      pauseButtons   weitere Knöpfe im Pause-Fenster, z. B. [{ label: '↩ Andere Stufe', action: () => … }]:
                     ein Klick setzt das Spiel fort (resume) und ruft dann action() auf */
 
@@ -42,8 +44,9 @@ import { createStorage } from './storage.js';
 import { watchOrientation } from './orientation.js';
 import { fullscreen } from './fullscreen.js';
 import { createQuality } from './quality.js';
+import { createSpeech } from './speech.js';
 
-export { createViewport, fitCanvas, board, createLoop, createInput, createSound, createStorage, watchOrientation, fullscreen, createQuality };
+export { createViewport, fitCanvas, board, createLoop, createInput, createSound, createStorage, watchOrientation, fullscreen, createQuality, createSpeech };
 
 export const HOME_URL = '../../#/';
 
@@ -61,10 +64,11 @@ const el = (tag, attrs = {}, html = '') => {
 };
 
 export function startKit(options = {}) {
-  const { key, orientation = 'any', saveKey, pause: onPause = () => {}, resume: onResume = () => {}, sound: gameSound, bar = true, home = true, pauseScreen: ownPauseScreen = true, pauseButtons = [] } = options;
+  const { key, orientation = 'any', saveKey, pause: onPause = () => {}, resume: onResume = () => {}, sound: gameSound, bar = true, home = true, pauseScreen: ownPauseScreen = true, pauseButtons = [], look } = options;
   if (!key) throw new Error('startKit: key fehlt');
   const root = document.documentElement;
   root.classList.add('gt');
+  if (look === 'ios') root.classList.add('gt-ios');   // Aussehen wie eine iOS-App (theme.css, Abschnitt „Look iOS“)
 
   const viewport = createViewport();
   const input = createInput();
