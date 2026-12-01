@@ -13,6 +13,9 @@ gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Ze
 - „Weiter zur Frage“ erscheint erst nach 4 Sekunden – kein Zeitdruck, aber kein schnelles Wegtippen.
 - Die Karte wird **nicht automatisch** vorgelesen: Die Kinder lesen selbst. Ein Tipp auf einen Fakt liest diesen Satz
   vor, 🔈 oben liest die ganze Karte. Die Quizfragen werden weiter automatisch vorgelesen.
+- **Fakten abhaken:** Nach dem Antippen und Anhören eines Fakts erscheint ein grüner Haken ✅ und ein fröhlicher Ton.
+  Alle drei angehört → kleine Fanfare, Lob, und „Weiter“ erscheint sofort. (Ohne Vorlesen – Ton aus – kommt der
+  Haken nach der Lesezeit.)
 - Nach der letzten Frage zeigt eine kurze Ergebnis-Karte Sterne, Punkte und wie viele Quizze ohne Fehler noch fehlen.
 
 ## Spielablauf
@@ -79,7 +82,9 @@ Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis 
 ## Fragen
 
 Immer 3 Fragen je Dino: 2 in wechselnden Formaten (`fragen.js`) und die Frage zur Lernkarte. „Wie heißt dieser
-Dino?“ kommt immer zuerst, damit die anderen Fragen den Namen nicht verraten. Die Fragen werden vorgelesen
+Dino?“ kommt immer zuerst, damit die anderen Fragen den Namen nicht verraten. Die Antworten tragen **Nummern 1, 2, 3**
+und werden so vorgelesen („Eins: Trias. Zwei: Jura. Drei: Kreide.“) – so können auch Kinder, die noch nicht lesen,
+die gehörte Antwort zuordnen. Bei einem Fehler: „Richtig ist Nummer 2“. Am Computer wählen die Tasten 1–3. Die Fragen werden vorgelesen
 (🔈 wiederholt). Beim Megalodon genauso: 2 seiner Sonderfragen, dann die Frage zu seiner Karte.
 
 | Format | Antworten |

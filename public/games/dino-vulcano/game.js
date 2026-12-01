@@ -470,6 +470,14 @@ function starteMegaQuiz() {
   setPhase('quiz');
   zeigeFrage();
 }
+/* Antworten haben Nummern 1, 2, 3 – vorgelesen als „Eins: …“, damit Kinder, die noch nicht lesen, zuordnen können */
+const ZAHLWORT = ['Eins', 'Zwei', 'Drei', 'Vier'];
+function sprichFrage(f) {
+  const antworten = f.typ === 'schatten'
+    ? `Schatten ${f.antworten.map((_, i) => ZAHLWORT[i].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' oder $1')}?`
+    : f.antworten.map((a, i) => `${ZAHLWORT[i]}: ${a.text}.`).join(' ');
+  return [f.typ === 'karte' ? 'Hast du genau gelesen?' : '', f.t, f.satz || '', antworten].filter(Boolean).join(' ');
+}
 function zeigeFrage() {
   const f = Q.fragen[Q.i];
   const nameBekannt = !(f.typ === 'name' || f.typ === 'schatten') || Q.i > 0;
@@ -486,6 +494,7 @@ function zeigeFrage() {
   f.antworten.forEach((a, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'gt-option';
+    const nr = document.createElement('span'); nr.className = 'nr'; nr.textContent = String(i + 1); nr.setAttribute('aria-hidden', 'true'); b.appendChild(nr);
     if (a.bild !== undefined) { const im = document.createElement('img'); im.src = a.bild; im.alt = `Schatten ${i + 1}`; b.appendChild(im); b.setAttribute('aria-label', `Schatten ${i + 1}`); }
     if (a.icon) { const s = document.createElement('span'); s.className = 'ico'; s.textContent = a.icon; s.setAttribute('aria-hidden', 'true'); b.appendChild(s); }
     if (a.text) b.appendChild(document.createTextNode(a.text));
@@ -497,7 +506,7 @@ function zeigeFrage() {
   $('erklaerung').hidden = true;
   document.querySelector('[data-action="weiter"]').hidden = true;
   kit.show('quiz');
-  ton.sprich(f.sprich);
+  ton.sprich(sprichFrage(f));
 }
 function antworte(i, b) {
   const f = Q.fragen[Q.i];
@@ -518,10 +527,10 @@ function antworte(i, b) {
     /* Fehler: freundlich die richtige Antwort zeigen und erklären, dann geht es weiter */
     b.classList.add('gt-bad');
     knoepfe[f.r].classList.add('zeige');
-    $('rueckmeldung').textContent = '🙂 Nicht schlimm! So ist es richtig:';
+    $('rueckmeldung').textContent = `🙂 Nicht schlimm! Richtig ist Nummer ${f.r + 1}:`;
     $('erklaerung').hidden = false; $('erklaerung').textContent = f.e;
     ton.falsch();
-    ton.sprich(`Nicht schlimm! ${f.e}`);
+    ton.sprich(`Nicht schlimm! Richtig ist ${ZAHLWORT[f.r]}. ${f.e}`);
     const w = document.querySelector('[data-action="weiter"]'); w.hidden = false; w.focus({ preventScroll: true, focusVisible: false });
   }
 }
@@ -565,11 +574,12 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   const fakten = d.fakten.slice(0, 3);
   $('steck-fakten').innerHTML = '';
   $('steck-fakten').hidden = ergebnis;
+  /* Fakten antippen → vorlesen → grüner Haken und ein fröhlicher Ton. Alle drei → kleine Fanfare, „Weiter“ sofort */
   fakten.forEach((f) => {
     const li = document.createElement('li');
     const b = document.createElement('button'); b.type = 'button'; b.textContent = f;
     b.setAttribute('aria-label', `${f} – vorlesen`);
-    b.addEventListener('click', () => ton.sprich(f));
+    b.addEventListener('click', () => faktAnhoeren(li, b, f));
     li.appendChild(b); $('steck-fakten').appendChild(li);
   });
   const vg = $('vergleich');
@@ -607,7 +617,29 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   $('steck-vorlesen').hidden = ergebnis;
   ton.stillSprechen();
 }
-let steckText = '';
+let steckText = '', faktAuftrag = 0;
+function faktAnhoeren(li, b, f) {
+  const auftrag = ++faktAuftrag, start = performance.now();
+  /* Vorlesen bricht ab, wenn ein anderer Fakt angetippt wird – dann zählt nur der neue */
+  const fertig = () => {
+    if (auftrag !== faktAuftrag || li.classList.contains('gelesen') || !li.isConnected) return;
+    li.classList.add('gelesen');
+    b.setAttribute('aria-label', `${f} – angehört ✓`);
+    const alle = [...$('steck-fakten').children], gelesen = alle.filter((x) => x.classList.contains('gelesen')).length;
+    if (gelesen === alle.length) {
+      ton.gewonnen();
+      $('steck-ziel').textContent = '⭐ Super! Du hast alle Fakten angehört.' + (steckZurueck === 'quiz' ? ' Jetzt kommt die Frage!' : '');
+      $('steck-ziel').hidden = false;
+      clearTimeout(steckTimer);
+      document.querySelector('[data-action="steck-weiter"]').hidden = false;
+    } else ton.fakt();
+  };
+  const laeuft = ton.sprich(f, { onEnd: fertig });
+  /* ohne Vorlesen (Ton aus, keine Stimme): Haken nach der Lesezeit; mit Vorlesen als Sicherheit, falls kein Ende gemeldet wird */
+  const lesezeit = Math.max(1200, f.length * 55);
+  if (TEST_SCHNELL()) { setTimeout(fertig, 0); return; }   // Durchspiel-Test: der Test-Browser meldet kein Ende
+  setTimeout(() => { if (performance.now() - start >= lesezeit) fertig(); }, laeuft ? lesezeit * 1.6 + 1500 : lesezeit);
+}
 
 /* Größenvergleich: Kind (1,3 m) – Dino – Bus (12 m), als einfache Silhouetten */
 function zeichneVergleich(d) {
@@ -869,7 +901,14 @@ knopf('album', () => { albumVon = S.phase === 'ende' ? 'ende' : 'start'; zeigeAl
 knopf('album-flug', () => { if (S.phase !== 'flug') return; albumVon = 'flug'; ton.stillSprechen(); zeigeAlbum(); });
 knopf('album-zurueck', albumZurueck);
 knopf('weiter', naechsteFrage);
-knopf('vorlesen', () => { if (Q) ton.sprich(Q.fragen[Q.i].sprich); });
+knopf('vorlesen', () => { if (Q) ton.sprich(sprichFrage(Q.fragen[Q.i])); });
+/* Tasten 1, 2, 3 wählen eine Antwort (Computer) */
+addEventListener('keydown', (e) => {
+  if (S.phase !== 'quiz' || !Q || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = Number(e.key);
+  const b = $('antworten').children[k - 1];
+  if (k >= 1 && b && !b.disabled) { e.preventDefault(); b.click(); }
+});
 knopf('vorlesen-steck', () => ton.sprich(steckText));
 knopf('steck-weiter', steckWeiter);
 knopf('pinsel', pinsel);
