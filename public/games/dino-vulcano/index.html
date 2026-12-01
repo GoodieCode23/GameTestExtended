@@ -76,6 +76,13 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 .fakten li button:focus-visible { outline: 3px solid var(--gt-accent, #3b8fd8); }
 #steck-ziel.hinweis { font-weight: 700; font-size: 16px; color: var(--gt-ink); background: #fff6d6; border-radius: 12px; padding: 8px 10px; }
 #vergleich { display: block; width: 100%; height: 110px; margin: 4px 0; }
+/* Ausgrabung: Bild unten, Sand darüber (wird weggewischt) */
+.grabfeld { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; overflow: hidden; margin: 8px 0; touch-action: none; box-shadow: inset 0 2px 8px rgba(0,0,0,.25); }
+.grabfeld canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#graben-sand { cursor: crosshair; transition: opacity .6s; }
+#graben-sand.weg { opacity: 0; }
+.abzeichen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0; }
+.abzeichen span { background: rgba(255,255,255,.75); border-radius: 999px; padding: 3px 10px; font-size: 14px; font-weight: 700; }
 .gt-card.breit { max-width: 760px; }
 #album-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; margin: 10px 0; }
 .karte { border: 3px solid var(--gt-option-border); border-radius: 16px; background: var(--gt-option-bg); padding: 6px 4px; min-height: 120px; font-family: inherit; color: var(--gt-ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
@@ -146,7 +153,7 @@ html.gt-ios .karte b { font-weight: 700; }
 
 <div id="links" hidden>
   <div class="zeile"><button type="button" class="gt-icon" id="album-knopf" data-action="album-flug" aria-label="Dino-Album" title="Dino-Album" hidden>📖</button><span class="gt-pill" id="punkte">⭐ 0 · 🦕 0/5</span></div>
-  <div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">2:30</span></div>
+  <div class="zeile"><div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">2:30</span></div><span class="gt-pill" id="bern-anzeige" aria-label="Bernstein in dieser Runde" hidden>🟠 0</span></div>
 </div>
 <div id="pfeil" hidden><svg viewBox="0 0 40 40" width="58" height="58"><polygon points="20,3 36,34 20,26 4,34" fill="#ff8a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
 <canvas id="mini" class="hud hidden" width="220" height="220"></canvas>
@@ -190,8 +197,19 @@ html.gt-ios .karte b { font-weight: 700; }
     <p class="gt-small" id="steck-punkte"></p>
     <ul class="fakten" id="steck-fakten"></ul>
     <canvas id="vergleich" aria-label="Größenvergleich mit Kind und Bus"></canvas>
+    <div class="abzeichen" id="steck-abzeichen" hidden></div>
     <p class="gt-small" id="steck-ziel"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="steck-weiter">🦅 Weiterfliegen</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="graben" hidden>
+  <div class="gt-card">
+    <div class="quiz-kopf"><span id="graben-titel">⛏️ Ausgrabung</span></div>
+    <h2 id="graben-text">Hier liegt etwas im Sand!</h2>
+    <div class="grabfeld"><canvas id="graben-bild" aria-hidden="true"></canvas><canvas id="graben-sand" aria-label="Sand – mit dem Finger wegwischen"></canvas></div>
+    <p class="gt-small" id="graben-info">Wisch den Sand mit dem Finger weg – oder tipp auf den Pinsel.</p>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="pinsel">🖌️ Pinsel</button><button type="button" class="gt-btn" data-action="graben-weiter" hidden>🦅 Weiterfliegen</button></div>
   </div>
 </section>
 

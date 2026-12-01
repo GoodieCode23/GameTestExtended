@@ -46,6 +46,26 @@ Regenbogen) und ein **Bergrücken mit Höhle** (`insel.js`, `abenteuer.js`). Nur
   danach gleitet er ein paar Sekunden schneller.
 - Beim ersten Mal je Runde gibt es einen kurzen Hinweis. Die Vulkan-Uhr läuft dabei weiter.
 
+## Sammeln (`sammeln.js`)
+
+Reine Belohnung – zählt nicht für die Bestenliste, kein Zeitdruck. Gespeichert im Spielstand (Album).
+- **Bernstein:** 14 Tropfen pro Runde an besonderen Orten (Höhle, Wasserfall, Plateau, über den Kratern im Aufwind,
+  Nachbarinsel, Lagune …). In der Nähe fliegen sie dem Flugsaurier entgegen – niemand muss genau zielen.
+  Anzeige 🟠 oben links (diese Runde), im Album die Summe. In einem steckt eine **Mücke**: kurzer Lern-Hinweis,
+  wie Harz Tiere Millionen Jahre erhält.
+- **Dino-Ei:** Jede Runde liegt an einem anderen versteckten Ort ein Ei, ein Lichtstrahl hilft beim Finden.
+  Drüberfliegen → ein Baby schlüpft (am liebsten ein Dino, der noch keins hat) und kommt ins Album (🐣).
+- **Fossilien ausgraben:** 7 Skelette gehören zu 7 Dinos; dort funkelt es, solange noch etwas zu finden ist.
+  Drüberfliegen → Ausgrabung: Sand mit dem Finger (oder der Maus) wegwischen oder 🖌️ Pinsel antippen (auch für
+  Tastatur). Je Besuch ein Teil – Zahn, Kralle, Schädel; bei 3 von 3 ist das Skelett komplett (🦴 im Album).
+  Die Vulkan-Uhr steht beim Graben.
+
+## Album-Sterne
+
+Jeder Dino hat bis zu 3 Sterne: ⭐ entdeckt · ⭐ ein Quiz ganz ohne Fehler · ⭐ alle Fragearten zu ihm schon einmal
+richtig beantwortet (die Karte im Album zeigt, wie viele noch fehlen). Dazu Abzeichen 🐣 (Baby) und 🦴 (Fossilien) –
+die erscheinen schon auf verdeckten Karten.
+
 ## Überraschungen
 
 Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis (`ueberraschungen.js`):

@@ -39,8 +39,8 @@ export const VULKANE = [
 ];
 export const NEST = { x: 4, z: -2 };
 /* Lagune: das Meer schneidet eine runde Bucht ins Land; Nachbarinsel draußen im Meer */
-const LAGUNE = { x: 96, z: 92, r: 46 };
-const INSEL2 = { x: -150, z: -95, r: 18 };
+export const LAGUNE = { x: 96, z: 92, r: 46 };
+export const INSEL2 = { x: -150, z: -95, r: 18 };
 /* Hochplateau mit Wasserfall: der Bach fällt an der Kante zum Nest hin in einen See */
 export const PLATEAU = { x: -92, z: 22, r: 26, h: 13 };
 const FDIR = (() => { const dx = NEST.x - PLATEAU.x, dz = NEST.z - PLATEAU.z, l = Math.hypot(dx, dz); return { x: dx / l, z: dz / l }; })();
@@ -472,7 +472,7 @@ export function baueInsel(scene, { mobil = false, windZeit = { value: 0 }, wind 
 
   let zeitAusbruch = 0;
   return {
-    R, NEST: { ...NEST, y: nh + 0.6 }, VULKANE: vulkane, PLATEAU, FALL, BERG, sonder, grund, bergOhneSchlucht, hoehe, meerboden: (x, z) => Math.min(0, grund(x, z)), plaetze, minikarte, zuKarte, kartenGroesse: MK, flussNaehe,
+    R, NEST: { ...NEST, y: nh + 0.6 }, VULKANE: vulkane, PLATEAU, FALL, BERG, LAGUNE, INSEL2, skelette: skelette.map((k) => ({ x: k.x, z: k.z, h: k.h })), sonder, grund, bergOhneSchlucht, hoehe, meerboden: (x, z) => Math.min(0, grund(x, z)), plaetze, minikarte, zuKarte, kartenGroesse: MK, flussNaehe,
     update(t, dt, { stufe = 0, ausbruch = false, erloschen = false, kamera }) {
       uniforms.uTime.value = t;
       if (ausbruch) zeitAusbruch += dt; else zeitAusbruch = 0;
