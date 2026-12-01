@@ -167,7 +167,11 @@ export async function mockSupabase(context, options = {}) {
       const body = req.postDataJSON() || {};
       admin.push(body);
       if (body.action === 'list') return json({ users });
-      if (body.action === 'create') return json({ user: { id: '00000000-0000-4000-8000-0000000000aa', username: body.username, role: body.role } }, 201);
+      if (body.action === 'create') {
+        const neu = { id: '00000000-0000-4000-8000-0000000000aa', username: body.username, role: body.role, created_at: '2026-12-01T00:00:00Z' };
+        users.push(neu);
+        return json({ user: neu }, 201);
+      }
       return json({ ok: true });
     }
     if (req.method() === 'POST' && table === 'admin_set_role') {

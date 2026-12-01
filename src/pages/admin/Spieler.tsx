@@ -1,19 +1,14 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
+import Zugangskarte from "./Zugangskarte";
 import { supabase, type Role } from "../../lib/supabase";
 import { useAuth } from "../../auth/AuthProvider";
-import { callAdmin, check, kindPasswort, useAdmin, zugangTeilen } from "./data";
+import { callAdmin, check, kindPasswort, useAdmin } from "./data";
 import { BILDER, bilderVorschlag, bilderZuPasswort, passwortZuBildern } from "../../lib/bilder";
 import { Dialog, Kopf, Laden, Schalter, Segment, Zeile } from "./ui";
 
 const ROLLEN: { id: Role; text: string }[] = [{ id: "user", text: "Spieler" }, { id: "admin", text: "Admin" }];
 const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
-
-/** Rückmeldung nach dem Teilen */
-function teilenToast(toast: (t: string, ok?: boolean) => void, r: Awaited<ReturnType<typeof zugangTeilen>>) {
-  if (r === "kopiert") toast("Zugang kopiert – jetzt z. B. in eine Nachricht einfügen");
-  if (r === "fehler") toast("Teilen ging nicht – Name und Passwort bitte selbst weitergeben", false);
-}
 
 /** Passwort wählen: Bilder (4 Bilder, für Kinder) oder Text – je mit Würfel für einen neuen Vorschlag.
     Das Ergebnis ist immer ein Passwort-Text (Bilder → Wortfolge, src/lib/bilder.ts). */
@@ -102,8 +97,8 @@ export function SpielerNeu() {
     }, `${name} angelegt`);
     setBusy(false);
     if (!ok) return;
-    teilenToast(toast, await zugangTeilen(name, password));
-    navigate(`/admin/spieler/${id}`, { replace: true });
+    /* weiter zum Spieler – dort erscheint die Zugangskarte (Teilen, Drucken, QR-Code) */
+    navigate(`/admin/spieler/${id}`, { replace: true, state: { zugang: { u: name, p: password } } });
   };
 
   return (
@@ -145,8 +140,10 @@ export function SpielerNeu() {
 export function SpielerDetail() {
   const { id = "" } = useParams();
   const { profile } = useAuth();
-  const { users, groups, loaded, userGroups, setUserGroup, setRole, run, toast } = useAdmin();
+  const { users, groups, loaded, userGroups, setUserGroup, setRole, run } = useAdmin();
   const navigate = useNavigate();
+  const ort = useLocation();
+  const [karte, setKarte] = useState<{ u: string; p: string } | null>(() => (ort.state as { zugang?: { u: string; p: string } } | null)?.zugang ?? null);
   const [dialog, setDialog] = useState<"passwort" | "loeschen" | null>(null);
   const [neuesPw, setNeuesPw] = useState("");
   const u = users.find((x) => x.id === id);
@@ -160,7 +157,7 @@ export function SpielerDetail() {
     const ok = await run(() => callAdmin({ action: "resetPassword", userId: u.id, password: pw }), "Neues Passwort gespeichert");
     if (!ok) return;
     setDialog(null);
-    teilenToast(toast, await zugangTeilen(u.username, pw));
+    setKarte({ u: u.username, p: pw });
   };
   const loeschen = async () => {
     const ok = await run(() => callAdmin({ action: "delete", userId: u.id }), `${u.username} gelöscht`);
@@ -198,14 +195,15 @@ export function SpielerDetail() {
         <Dialog titel={`Neues Passwort für ${u.username}`} onClose={() => setDialog(null)}>
           <form onSubmit={passwortSpeichern}>
             <PasswortWahl wert={neuesPw} onChange={setNeuesPw} />
-            <p className="footnote">Danach kannst du den Zugang teilen. Das alte Passwort gilt dann nicht mehr.</p>
+            <p className="footnote">Danach bekommst du die Zugangskarte zum Teilen oder Drucken. Das alte Passwort gilt dann nicht mehr.</p>
             <div className="sheet-buttons">
               <button type="button" className="secondary" onClick={() => setDialog(null)}>Abbrechen</button>
-              <button>Speichern und teilen</button>
+              <button>Speichern</button>
             </div>
           </form>
         </Dialog>
       )}
+      {karte && <Zugangskarte u={karte.u} p={karte.p} onClose={() => { setKarte(null); navigate(ort.pathname, { replace: true, state: null }); }} />}
       {dialog === "loeschen" && (
         <Dialog titel={`${u.username} löschen?`} onClose={() => setDialog(null)}>
           <p>Der Spieler, seine Ergebnisse und Spielstände werden gelöscht. Das lässt sich nicht rückgängig machen.</p>

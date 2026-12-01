@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "../auth/AuthProvider";
 import { BILDER, BILDER_ANZAHL, bilderZuPasswort } from "../lib/bilder";
+import { leseZugang } from "../lib/zugang";
 
 // Login: Kinder tippen ihren Namen und dann 4 Bilder in der richtigen Reihenfolge (Bilder-Passwort, src/lib/bilder.ts).
 // „Passwort“ bleibt für Admins und ältere Zugänge. Die zuletzt benutzte Art merkt sich das Gerät.
+// Zugangskarte: Ein Link #/login?z=… (QR-Code) meldet direkt an und wird sofort aus der Adresszeile entfernt.
 type Art = "bilder" | "passwort";
 const ART_KEY = "game-test-login-art";
 const mischen = () => {
@@ -21,6 +23,22 @@ export default function Login() {
   const [reihenfolge, setReihenfolge] = useState<number[]>(() => BILDER.map((_, i) => i));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  /* Zugangskarte (QR-Code/Link): einmal beim Öffnen anmelden */
+  const [karte, setKarte] = useState(false);
+  const karteGelesen = useRef(false);
+  useEffect(() => {
+    if (karteGelesen.current) return;
+    karteGelesen.current = true;
+    const z = leseZugang(location.hash);
+    if (!z) return;
+    history.replaceState(null, "", location.pathname + location.search);   // Zugang nicht in der Adresszeile lassen
+    setUsername(z.u); setKarte(true); setBusy(true);
+    void signIn(z.u, z.p).then((fehler) => {
+      setBusy(false); setKarte(false);
+      if (fehler) setError("Diese Zugangskarte passt nicht mehr. Frag den Admin nach einer neuen.");
+    });
+  }, [signIn]);
 
   const setArt = (a: Art) => { setArtState(a); setError(null); try { localStorage.setItem(ART_KEY, a); } catch { /* egal */ } };
 
@@ -57,7 +75,7 @@ export default function Login() {
       <div className="login-head">
         <img className="app-icon" src="icons/icon-192.png" alt="" width={88} height={88} />
         <h1>Game-Test</h1>
-        <p>Deinen Zugang bekommst du vom Admin.</p>
+        <p>{karte ? "Einen Moment – du wirst angemeldet …" : "Deinen Zugang bekommst du vom Admin."}</p>
       </div>
       <form className="card" onSubmit={onSubmit}>
         <label>
@@ -107,6 +125,32 @@ export default function Login() {
         )}
         {error && <p className="error login-fehler" role="alert">{error}</p>}
       </form>
+    </main>
+  );
+}
+
+/** Zugangskarte gescannt, aber schon jemand anderes angemeldet: nachfragen statt still zu wechseln */
+export function KartenWechsel({ jetzt, neu, onWeiter }: { jetzt: string; neu: { u: string; p: string }; onWeiter: () => void }) {
+  const { signIn } = useAuth();
+  const [fehler, setFehler] = useState<string | null>(null);
+  const wechseln = async () => {
+    /* signIn ersetzt die Sitzung – vorher abmelden würde die Login-Seite zeigen */
+    const f = await signIn(neu.u, neu.p);
+    if (f) setFehler("Diese Zugangskarte passt nicht mehr. Frag den Admin nach einer neuen.");
+    else onWeiter();
+  };
+  return (
+    <main className="login">
+      <div className="login-head">
+        <img className="app-icon" src="icons/icon-192.png" alt="" width={88} height={88} />
+        <h1>Zugangskarte</h1>
+        <p>Hier ist schon <b>{jetzt}</b> angemeldet.</p>
+      </div>
+      <div className="card login-wechsel">
+        <button className="big" onClick={() => void wechseln()}>Als {neu.u} anmelden</button>
+        <button className="big secondary" onClick={onWeiter}>Als {jetzt} weiterspielen</button>
+        {fehler && <p className="error login-fehler" role="alert">{fehler}</p>}
+      </div>
     </main>
   );
 }

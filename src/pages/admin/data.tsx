@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase, type Category, type Group, type Profile, type Role } from "../../lib/supabase";
 import { bilderText, passwortZuBildern } from "../../lib/bilder";
+import { zugangLink } from "../../lib/zugang";
 
 // Gemeinsame Daten der Verwaltung: einmal laden, alle Seiten lesen daraus.
 // Schreiben: Gruppen, Zuordnungen und Kategorien direkt in die Tabellen (RLS: nur Admins),
@@ -164,7 +165,7 @@ export function kindPasswort() {
 
 // ---------- Zugang teilen: Teilen-Menü (iPhone/iPad/Android), sonst in die Zwischenablage ----------
 export async function zugangTeilen(username: string, password: string): Promise<"geteilt" | "kopiert" | "abgebrochen" | "fehler"> {
-  const link = `${location.origin}${location.pathname}`;
+  const link = `Direkt anmelden: ${zugangLink(username, password)}`;
   const bilder = passwortZuBildern(password);
   const zugang = bilder ? `Deine Bilder: ${bilderText(bilder)} (in dieser Reihenfolge antippen)` : `Passwort: ${password}`;
   const text = `Dein Zugang für Game-Test:\nName: ${username}\n${zugang}\n${link}`;
