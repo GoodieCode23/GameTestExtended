@@ -4,7 +4,7 @@
    Geprüft wird auf Computer und Handy hoch: Start-Bildschirm, Album (17 Karten), Leiste des Kits (Pause, Ton,
    Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
    5 Quizze ohne Fehler → Vulkane erlöschen, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
-   Album-Knopf im Flug (Uhr steht, zurück in den Flug). Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
+   Album-Knopf im Flug (Uhr steht, zurück in den Flug). Abenteuer: Höhle, Ringflug, Aufwind. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
@@ -150,6 +150,34 @@ export default async function (t) {
     await game.click('[data-action="nochmal"]');
     st = await game.evaluate(() => SPIEL.state());
     t.check(`${size}: „Nochmal spielen“ startet eine neue Runde`, st.phase === 'flug' && st.punkte === 0 && st.erledigt === 0 && st.zeit < 2);
+  }
+
+  /* Abenteuer im Flug: Höhle durchfliegen, Ringflug, Aufwind über dem Krater */
+  {
+    const page = await t.newPage(t.DESK);
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await ohneAnimation(game);
+    await game.click('[data-screen="start"] [data-action="start"]');
+    await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    const o = (await game.evaluate(() => SPIEL.abenteuer())).orte;
+    /* vor den Südeingang der Höhle setzen, Blick hinein – die Flughilfe führt hindurch, unter dem Dach */
+    await game.evaluate((tu) => SPIEL.nach(tu.x + 3, tu.zB + 24, tu.x, tu.zA), o.tunnel);
+    await game.waitForFunction((tu) => SPIEL.abenteuer().tunnel && SPIEL.state().z < tu.zA - 2, o.tunnel, { timeout: 15000 });
+    const a1 = await game.evaluate(() => SPIEL.abenteuer());
+    t.check('Abenteuer: durch die Höhle geflogen, unter dem Dach', a1.tunnel && a1.tunnelMaxHoehe < o.tunnel.rad * 0.95 + 4.6, a1.tunnelMaxHoehe.toFixed(2));
+    /* Ringflug: vor den ersten Ring setzen – alle Ringe nacheinander, danach Turbo */
+    const r0 = o.ringe[0];
+    await game.evaluate((r) => SPIEL.nach(r.x - r.nx * 22, r.z - r.nz * 22, r.x, r.z), r0);
+    await game.waitForFunction(() => { const a = SPIEL.abenteuer(); return a.ringeGeschafft === a.ringe; }, null, { timeout: 20000 });
+    t.check(`Abenteuer: Ringflug ${o.ringe.length}/${o.ringe.length} geschafft`, true);
+    /* Aufwind: über den Krater – der Flugsaurier steigt hoch über den Vulkan */
+    const v = o.vulkane[0];
+    await game.evaluate((x) => SPIEL.nach(x.x + x.r * 0.7, x.z, x.x, x.z), v);
+    await game.waitForFunction((x) => SPIEL.abenteuer().aufwind && SPIEL.state().y > x.top + 8, v, { timeout: 15000 });
+    t.check('Abenteuer: Aufwind trägt über den Vulkan', true);
+    t.check('Abenteuer: Vulkan-Uhr lief dabei weiter (kein Anhalten)', (await game.evaluate(() => SPIEL.state().zeit)) > 3);
   }
 
   /* Vulkanausbruch nach 2:30 – die Punkte zählen trotzdem */

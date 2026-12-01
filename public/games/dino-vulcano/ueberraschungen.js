@@ -13,22 +13,16 @@
      und Fische springen in Bögen aus dem Wasser */
 
 import { baueDino, baueFlugsaurier, bauePlesiosaurier } from './modelle.js';
-import { zufall } from './insel.js';
+import { zufall, weichTextur } from './insel.js';
 
 const THREE = window.THREE;
 
-function weich(farbe) {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, `rgba(${farbe},1)`); g.addColorStop(0.5, `rgba(${farbe},.6)`); g.addColorStop(1, `rgba(${farbe},0)`);
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-}
+const weich = (farbe) => weichTextur(farbe, 0.6);
 
 export function baueUeberraschungen(scene, insel, { mobil = false, dinos = [] } = {}) {
   const rnd = zufall(4242);
   const { hoehe } = insel;
-  const frei = (x, z, abstand) => insel.plaetze.every((p) => Math.hypot(p.x - x, p.z - z) > abstand)
+  const frei = (x, z, abstand) => !insel.sonder(x, z) && insel.plaetze.every((p) => Math.hypot(p.x - x, p.z - z) > abstand)
     && Math.hypot(x - insel.NEST.x, z - insel.NEST.z) > 18
     && insel.VULKANE.every((v) => Math.hypot(v.x - x, v.z - z) > v.r * 1.05);
   const suche = (pruefe, versuche = 4000) => {

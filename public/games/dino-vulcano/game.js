@@ -4,6 +4,7 @@
    anders ist als bei den Flugspielen: Runde mit Vulkan-Uhr, Quiz beim Überfliegen, Album über die Runden.
 
    Dateien: dinos.js (Steckbriefe) · fragen.js (Quizfragen) · modelle.js (3D-Modelle) · insel.js (Welt) · ton.js (Klänge)
+            abenteuer.js (Wasserfall, Höhle, Ringflug, Aufwind) · himmel.js · ueberraschungen.js
 
    Ablauf einer Runde:
      Start → fliegen (Vulkan-Uhr läuft nur im Flug: 4 Stufen à 37,5 s, Ausbruch nach 2:30)
@@ -19,6 +20,7 @@ import { baueQuiz, kartenFrage, shuffle } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
 import { baueUeberraschungen } from './ueberraschungen.js';
+import { baueAbenteuer } from './abenteuer.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
 
@@ -48,7 +50,7 @@ const S = {
 };
 const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
 let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0 };
-let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra;
+let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra, abenteuer, kameraArt = null;
 const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
 let fertig = false;
 
@@ -95,6 +97,8 @@ function baueSzene() {
   mega = baueMegalodon(); mega.group.scale.setScalar(9); scene.add(mega.group);
   /* Überraschungen: Geysir, Dino-Babys, Flugsaurier-Schwarm, Felsbogen, Plesiosaurier, springende Fische */
   extra = baueUeberraschungen(scene, insel, { mobil: isMobile, dinos });
+  /* Wasserfall, Höhle, Ringflug, Aufwind */
+  abenteuer = baueAbenteuer(scene, insel, { mobil: isMobile, ton });
   himmel.vorbereiten(camera);
 
   addEventListener('resize', groesse); groesse();
@@ -204,26 +208,35 @@ function update(dt) {
     if (ziehen.id != null) lenk += Math.max(-1, Math.min(1, ziehen.dx / 70));
     lenk = Math.max(-1, Math.min(1, lenk));
     if (input.down('hoch') || ziehen.dy < -50) tempo = 1.45; else if (input.down('runter') || ziehen.dy > 50) tempo = 0.6;
-    /* zu weit draußen: sanft zurück zur Insel lenken */
+    /* zu weit draußen: sanft zurück zur Insel lenken (die Nachbarinsel liegt noch innerhalb) */
     const dm = Math.hypot(P.x, P.z);
-    if (dm > insel.R * 1.3) {
+    if (dm > insel.R * 1.5) {
       const zurueck = Math.atan2(-P.x, P.z) - P.yaw, w = Math.atan2(Math.sin(zurueck), Math.cos(zurueck));
       lenk = Math.max(-1, Math.min(1, w * 2));
       if (t - wandToast > 4) { kit.toast('Da ist nur Meer – zurück zur Insel! 🏝️'); wandToast = t; }
     }
   } else if (menu) { lenk = 0.35; tempo = 0.8; }
 
+  /* Abenteuer: Höhle, Ringe, Aufwind führen den Flug ein wenig */
+  let hilfe = null;
+  if (fliegt && !FOTO()) {
+    hilfe = abenteuer.steuern(P, { lenk, tempo, dt });
+    lenk = hilfe.lenk; tempo = hilfe.tempo;
+    if (hilfe.hinweis) kit.toast(hilfe.hinweis, 2600);
+  }
   if (fliegt || menu) {
     P.turn += (lenk - P.turn) * Math.min(1, dt * 5);
     P.yaw += P.turn * 1.2 * dt;
     P.tempo += (tempo - P.tempo) * Math.min(1, dt * 2);
-    const sp = FOTO() ? 0 : 9 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const sp = FOTO() ? 0 : 10 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     P.x += fx * sp * dt; P.z += fz * sp * dt;
     /* Höhe automatisch: über den Boden voraus, nie in einen Vulkan */
     let boden = 0;
     for (const a of [0, 6, 12, 20]) boden = Math.max(boden, insel.hoehe(P.x + fx * a, P.z + fz * a));
-    const zielY = Math.max(8, boden + 6.5);
-    P.y += (zielY - P.y) * Math.min(1, dt * (zielY > P.y ? 2.2 : 0.8));
+    let zielY = Math.max(8, boden + 6.5), rate = zielY > P.y ? 2.2 : 0.8;
+    if (hilfe && hilfe.zielY != null) { zielY = hilfe.zielY; rate = hilfe.rate; }
+    else if (hilfe && hilfe.rate != null && zielY < P.y) rate = hilfe.rate;   // nach dem Aufwind langsam sinken
+    P.y += (zielY - P.y) * Math.min(1, dt * rate);
   } else if (S.phase === 'finale') {
     /* zum Nest fliegen und landen */
     S.finale += dt;
@@ -305,6 +318,7 @@ function update(dt) {
   if (fliegt && !FOTO() && !S.mega && oben > 0.3 && md < 9) { starteMegaQuiz(); return; }
 
   /* Kamera */
+  kameraArt = fliegt && hilfe ? hilfe.kamera : (fliegt ? kameraArt : null);
   if (S.phase === 'finale' || S.phase === 'ende') {
     const a = t * 0.15;
     zp.set(insel.NEST.x + Math.cos(a) * 14, insel.NEST.y + 7, insel.NEST.z + Math.sin(a) * 14); zl.set(insel.NEST.x, insel.NEST.y + 1, insel.NEST.z);
@@ -313,6 +327,9 @@ function update(dt) {
     const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     /* Kamera hoch hinter dem Flugsaurier: er fliegt im unteren Drittel, der Blick geht weit nach vorn */
     zp.set(P.x - fx * 9, P.y + 5.8, P.z - fz * 9); zl.set(P.x + fx * 16, P.y - 3.2, P.z + fz * 16);
+    /* in der Höhle tief und nah dahinter, im Aufwind weit zurück mit Blick über die Insel */
+    if (kameraArt === 'tunnel') { zp.set(P.x - fx * 6.5, P.y + 1.4, P.z - fz * 6.5); zl.set(P.x + fx * 14, P.y - 0.4, P.z + fz * 14); }
+    else if (kameraArt === 'hoch') { zp.set(P.x - fx * 15, P.y + 9, P.z - fz * 15); zl.set(P.x + fx * 22, P.y - 9, P.z + fz * 22); }
   }
   const kk = 1 - Math.exp(-dt * 4);
   camPos.lerp(zp, kk); camLook.lerp(zl, kk);
@@ -326,6 +343,7 @@ function update(dt) {
   /* echte Schatten nur im Flug (im Menü und hinter Fenstern liegt die Szene unscharf unter dem Glas) */
   himmel.imFlug(fliegt || S.phase === 'finale');
   himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
+  abenteuer.update(t, dt, camera);
   const hinweis = extra.update(t, dt, { spieler: P, fliegt });
   if (hinweis && fliegt) kit.toast(hinweis, 2800);
   ton.grollen(S.ausgang === 'gewonnen' || menu ? 0 : (S.ausgang === 'ausbruch' ? 0.5 : 0.08 + stufe() * 0.1 + (S.zeit % STUFE > STUFE - 8 ? 0.1 : 0)));
@@ -406,7 +424,7 @@ function setPhase(p) {
 function neueRunde() {
   Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0 });
   S.erledigt = new Set();
-  megaGesehen = false; if (extra) extra.neueRunde();
+  megaGesehen = false; if (extra) extra.neueRunde(); if (abenteuer) abenteuer.neueRunde();
   document.documentElement.classList.remove('ausbruch');
   Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
 }
@@ -717,7 +735,7 @@ input.on('aktion', () => { if (S.phase === 'menu' && !document.querySelector('[d
 /* ---------- Zugang für den Durchspiel-Test (tools/spieltests/dino-vulcano.js) ---------- */
 window.SPIEL = {
   dinos: DINOS.map((d) => d.id), loop, schnell: false,
-  state: () => ({ phase: S.phase, punkte: S.punkte, perfekt: S.perfekt, zeit: S.zeit, stufe: stufe(), erledigt: S.erledigt.size, yaw: P.yaw, x: P.x, z: P.z, ausgang: S.ausgang }),
+  state: () => ({ phase: S.phase, punkte: S.punkte, perfekt: S.perfekt, zeit: S.zeit, stufe: stufe(), erledigt: S.erledigt.size, yaw: P.yaw, x: P.x, y: P.y, z: P.z, ausgang: S.ausgang }),
   quiz: () => Q && { id: Q.d.id, i: Q.i, fragen: Q.fragen.map((f) => ({ typ: f.typ, t: f.t, r: f.r, e: f.e, n: f.antworten.length })) },
   /* Flugsaurier über einen Dino setzen – im nächsten Bild startet sein Quiz */
   zuDino(id) { const z = dinos.find((x) => x.d.id === id); P.x = z.x; P.z = z.z; },
@@ -727,6 +745,7 @@ window.SPIEL = {
   /* an einen Ort setzen und dorthin schauen (Fotos der Überraschungen) */
   nach(x, z, zx, zz) { P.x = x; P.z = z; P.yaw = Math.atan2(zx - x, -(zz - z)); P.turn = 0; camPos.set(P.x - Math.sin(P.yaw) * 9, P.y + 5.8, P.z + Math.cos(P.yaw) * 9); },
   orte: () => extra && extra.orte,
+  abenteuer: () => abenteuer && { ...abenteuer.stand(), orte: abenteuer.orte },
   zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
   album: () => album,
   quality: () => quality && quality.stufe,

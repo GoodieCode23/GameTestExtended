@@ -31,6 +31,21 @@ gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Ze
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
   Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
 
+## Landschaft und Abenteuer im Flug
+
+Die Insel ist groß (Radius 135) und abwechslungsreich: drei Vulkane, eine **Lagune** im Südosten, eine kleine
+**Nachbarinsel** draußen im Meer, ein **Hochplateau** mit Bach und **Wasserfall** in einen See (mit Gischt und
+Regenbogen) und ein **Bergrücken mit Höhle** (`insel.js`, `abenteuer.js`). Nur zum Erleben, keine Punkte:
+
+- **Höhle zum Durchfliegen:** Wer in die Schlucht vor dem Bergrücken fliegt, wird sanft hindurchgeführt (mittig und
+  tief, die Kamera geht nah heran). Innen leuchten Kristalle und Glühwürmchen.
+- **Ringflug:** 5 goldene Ringe führen vom Nest zum Wasserfall. Vor dem leuchtenden Ring geht der Flugsaurier von
+  selbst auf die richtige Höhe und lenkt leicht zur Mitte. Alle 5 geschafft → 5 Sekunden Turbo.
+  Wer 25 Sekunden keinen Ring trifft, fängt wieder beim ersten an.
+- **Aufwind:** Über einem Krater trägt die warme Luft den Flugsaurier hoch hinauf (Kamera zeigt die Insel von oben),
+  danach gleitet er ein paar Sekunden schneller.
+- Beim ersten Mal je Runde gibt es einen kurzen Hinweis. Die Vulkan-Uhr läuft dabei weiter.
+
 ## Überraschungen
 
 Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis (`ueberraschungen.js`):
