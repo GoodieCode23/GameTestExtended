@@ -30,6 +30,11 @@ const showPoints = (p: number, decimals = 0) =>
 
 const time = (s: number | null) =>
   s === null ? "–" : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} min` : `${s} s`;
+const POKAL = (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M7.5 3.5h9v5.5a4.5 4.5 0 0 1-9 0zM7.5 5.5H4.5v1.2a3.4 3.4 0 0 0 3.3 3.4M16.5 5.5h3v1.2a3.4 3.4 0 0 1-3.3 3.4M12 13.5v3.5M8.5 20.5h7M9.5 17h5v3.5h-5z" />
+  </svg>
+);
 const medal = (rank: number) => (rank <= 3 ? ["🥇", "🥈", "🥉"][rank - 1] : rank);
 
 export default function Highscores() {
@@ -67,17 +72,17 @@ export default function Highscores() {
   }, [config, variant]);
 
   const err = error ?? gamesError;
-  if (!games && !err) return <main className="card"><p className="muted">Lade…</p></main>;
+  if (!games && !err) return <main className="page"><h1 className="large-title">Bestenliste</h1><p className="muted">Lade…</p></main>;
 
   const shown = rows.filter((r) => r.game_key === tab && r.variant === variant);
 
   return (
-    <main className="card">
-      <h2>Highscores</h2>
+    <main className="page">
+      <h1 className="large-title">Bestenliste</h1>
       {err && <p className="error">{err}</p>}
 
       {games && games.length === 0 && (
-        <p className="muted">Für deine Spiele gibt es noch keine Bestenlisten.</p>
+        <div className="empty">{POKAL}<h3>Noch keine Bestenliste</h3><p>Für deine Spiele gibt es noch keine Bestenlisten.</p></div>
       )}
 
       {games && games.length > 0 && (
@@ -93,47 +98,49 @@ export default function Highscores() {
       {config && (
         <>
           {config.variants && (
-            <div className="tabs small">
+            <div className="segmented" role="group" aria-label="Stufe">
               {config.variants.map((v) => (
-                <button key={v.id} className={variant === v.id ? "" : "secondary"} onClick={() => setVariant(v.id)}>
+                <button key={v.id} type="button" aria-pressed={variant === v.id} onClick={() => setVariant(v.id)}>
                   {v.label}
                 </button>
               ))}
             </div>
           )}
-          <p className="muted">{config.rule}</p>
           {shown.length === 0 ? (
-            <p className="muted">Noch keine Ergebnisse.</p>
+            <div className="rank-card empty">{POKAL}<h3>Noch keine Ergebnisse</h3><p>Spiel eine Runde – dann stehst du hier.</p></div>
           ) : (
+            <div className="rank-card">
             <table>
               <thead>
                 <tr>
                   <th>#</th><th>Spieler</th><th>{config.pointsLabel}</th>
                   {config.showTime && <th>Zeit</th>}
-                  <th>Datum</th>
+                  <th className="col-date">Datum</th>
                 </tr>
               </thead>
               <tbody>
                 {shown.map((r) => (
                   <tr key={r.rank} className={r.is_me ? "me" : undefined}>
-                    <td>{medal(r.rank)}</td>
-                    <td>
+                    <td className="rank">{medal(r.rank)}</td>
+                    <td className="name">
                       {r.username}
                       <div className="player-groups">
                         👥 {r.groups.map((name, i) => <span key={name}>{i > 0 && ", "}<span className="nowrap">{name}</span></span>)}
                       </div>
                     </td>
-                    <td>
+                    <td className="points">
                       {config.pointsIcon && `${config.pointsIcon} `}
                       {showPoints(r.points, config.pointsDecimals)}{r.max_points !== null && ` / ${r.max_points}`}
                     </td>
-                    {config.showTime && <td>{time(r.seconds)}</td>}
-                    <td>{date(r.created_at)}</td>
+                    {config.showTime && <td className="time">{time(r.seconds)}</td>}
+                    <td className="date col-date">{date(r.created_at)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
           )}
+          <p className="footnote">{config.rule}</p>
         </>
       )}
     </main>

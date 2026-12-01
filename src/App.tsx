@@ -1,11 +1,13 @@
 import { Suspense, createElement, lazy, type ComponentType } from "react";
-import { HashRouter, NavLink, Navigate, Route, Routes } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom";
 import { useAuth } from "./auth/AuthProvider";
 import Login from "./pages/Login";
 import Overview from "./pages/Overview";
 import Highscores from "./pages/Highscores";
 import Admin from "./pages/Admin";
 import AdminStats from "./pages/AdminStats";
+import Profile from "./pages/Profile";
+import TabBar from "./TabBar";
 import GameGate from "./games/GameGate";
 import HtmlGame from "./games/HtmlGame";
 import { GAMES } from "./games/catalog";
@@ -26,7 +28,7 @@ function GameView({ game }: { game: (typeof GAMES)[number] }) {
 }
 
 export default function App() {
-  const { session, profile, loading, signOut } = useAuth();
+  const { session, profile, loading } = useAuth();
 
   if (loading) return <p className="center muted">Lade…</p>;
   if (!session) return <Login />;
@@ -37,20 +39,7 @@ export default function App() {
   // das Neuladen jeder Seite trotzdem.
   return (
     <HashRouter>
-      <header>
-        <nav>
-          <NavLink to="/" end>Spiele</NavLink>
-          <NavLink to="/highscores">Highscores</NavLink>
-          {isAdmin && <NavLink to="/admin">Admin</NavLink>}
-        </nav>
-        <div className="who">
-          <span>
-            {profile?.username}
-            {isAdmin && <span className="badge">admin</span>}
-          </span>
-          <button className="secondary" onClick={signOut}>Logout</button>
-        </div>
-      </header>
+      <div className="statusbar" aria-hidden="true" />
       <Routes>
         <Route path="/" element={<Overview />} />
         {GAMES.map((g) => (
@@ -61,10 +50,12 @@ export default function App() {
           />
         ))}
         <Route path="/highscores" element={<Highscores />} />
+        <Route path="/profil" element={<Profile />} />
         <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to="/" />} />
         <Route path="/admin/statistik" element={isAdmin ? <AdminStats /> : <Navigate to="/" />} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
+      <TabBar isAdmin={isAdmin} />
     </HashRouter>
   );
 }
