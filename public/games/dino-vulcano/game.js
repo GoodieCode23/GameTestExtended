@@ -17,6 +17,8 @@ import { makeLabel } from '../shared/flug/karte.js';
 import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
 import { baueQuiz, shuffle } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
+import { baueHimmel } from './himmel.js';
+import { baueUeberraschungen } from './ueberraschungen.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
 
@@ -46,7 +48,7 @@ const S = {
 };
 const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
 let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0 };
-let renderer, scene, camera, insel, ptero, mega, quality;
+let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra;
 const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
 let fertig = false;
 
@@ -61,13 +63,13 @@ function baueSzene() {
   renderer = new THREE.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0x000000, 0);
-  quality = createQuality({ renderer });
+  /* Detailstufe: erst weniger Pixel, ab Stufe 2 ohne echte Schatten (dann wieder der weiche Fleck unter dem Flugsaurier) */
+  quality = createQuality({ renderer, onChange: (st) => { if (himmel && st >= 2) himmel.schatten(false); } });
   scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xffe2bf, 70, 175);
   camera = new THREE.PerspectiveCamera(62, 1, 0.3, 420);
-  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x5a7050, 0.8));
-  const sonne = new THREE.DirectionalLight(0xfff6e8, 0.7); sonne.position.set(-30, 60, 20); scene.add(sonne);
-  insel = baueInsel(scene, { mobil: isMobile });
+  himmel = baueHimmel(scene, renderer, { mobil: isMobile });
+  insel = baueInsel(scene, { mobil: isMobile, windZeit: himmel.windZeit, wind: himmel.WIND });
 
   /* Flugsaurier mit Schatten */
   ptero = baueFlugsaurier();
@@ -77,19 +79,23 @@ function baueSzene() {
   ptero.schatten = new THREE.Mesh(new THREE.CircleGeometry(1, 16), schattenMat);
   ptero.schatten.rotation.x = -Math.PI / 2; ptero.schatten.scale.set(2.2, 1.1, 1); scene.add(ptero.schatten);
 
-  /* Dinos auf ihren festen Plätzen */
+  /* Dinos auf ihren festen Plätzen (weicher Kontaktschatten unter den Füßen, dazu der echte Schatten der Sonne) */
+  const kontaktMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.13, depthWrite: false });
   const kreis = new THREE.CircleGeometry(1, 16);
   DINOS.forEach((d, i) => {
     const m = baueDino(d), platz = insel.plaetze[i % insel.plaetze.length];
     const groesse = 3.4 + Math.sqrt(d.laenge) * 1.45;          // 1,8 m → 5,3 · 26 m → 10,8 Einheiten
     m.group.scale.setScalar(groesse);
     const g = new THREE.Group(); g.add(m.group);
-    const sch = new THREE.Mesh(kreis, schattenMat); sch.rotation.x = -Math.PI / 2; sch.position.y = 0.06; sch.scale.set(groesse * 0.22, groesse * 0.4, 1); g.add(sch);
+    const sch = new THREE.Mesh(kreis, kontaktMat); sch.rotation.x = -Math.PI / 2; sch.position.y = 0.06; sch.scale.set(groesse * 0.22, groesse * 0.4, 1); g.add(sch);
     scene.add(g);
     dinos.push({ d, m, g, x: platz.x, z: platz.z, hx: platz.x, hz: platz.z, ziel: null, warten: Math.random() * 3, heading: Math.random() * 6.28, groesse, label: null, labelArt: '', blase: null, bruell: 4 + Math.random() * 8 });
   });
   /* Megalodon im Meer */
   mega = baueMegalodon(); mega.group.scale.setScalar(9); scene.add(mega.group);
+  /* Überraschungen: Geysir, Dino-Babys, Flugsaurier-Schwarm, Felsbogen, Plesiosaurier, springende Fische */
+  extra = baueUeberraschungen(scene, insel, { mobil: isMobile, dinos });
+  himmel.vorbereiten(camera);
 
   addEventListener('resize', groesse); groesse();
 }
@@ -211,7 +217,7 @@ function update(dt) {
     P.turn += (lenk - P.turn) * Math.min(1, dt * 5);
     P.yaw += P.turn * 1.2 * dt;
     P.tempo += (tempo - P.tempo) * Math.min(1, dt * 2);
-    const sp = 9 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+    const sp = FOTO() ? 0 : 9 * P.tempo, fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
     P.x += fx * sp * dt; P.z += fz * sp * dt;
     /* Höhe automatisch: über den Boden voraus, nie in einen Vulkan */
     let boden = 0;
@@ -240,6 +246,7 @@ function update(dt) {
   fluegelUhr += dt * (0.6 + flatter);
   if (fluegelUhr > 1.1) { fluegelUhr = 0; if (fliegt && flatter > 0.45) ton.fluegel(); }
   const bodenHier = Math.max(0, insel.hoehe(P.x, P.z));
+  ptero.schatten.visible = !himmel.schattenAn;
   ptero.schatten.position.set(P.x, bodenHier + 0.08, P.z);
   const ss = Math.max(0.4, 1.4 - (P.y - bodenHier) * 0.07); ptero.schatten.scale.set(2.2 * ss, 1.1 * ss, 1); ptero.schatten.rotation.z = -P.yaw;
 
@@ -260,7 +267,16 @@ function update(dt) {
     }
     const y = Math.max(0.2, insel.hoehe(z.x, z.z));
     z.g.position.set(z.x, y, z.z); z.m.group.rotation.y = z.heading;
-    z.m.laufen(t + z.hx, lauf);
+    /* weit weg im Dunst: nicht zeichnen (spart Zeichenaufrufe) */
+    z.g.visible = Math.hypot(z.x - camera.position.x, z.z - camera.position.z) < 125;
+    /* Kopf dreht sich zum Flugsaurier, wenn er nah ist */
+    const bx = P.x - z.x, bz = P.z - z.z, bd = Math.hypot(bx, bz);
+    let blick = null;
+    if (bd < 28 && (fliegt || menu)) {
+      const w = Math.atan2(bx, bz) - z.heading;
+      blick = { yaw: Math.atan2(Math.sin(w), Math.cos(w)), pitch: -Math.atan2(P.y - (y + z.groesse * 0.7), Math.max(1, bd)) * 0.8, staerke: Math.min(1, (28 - bd) / 10) };
+    }
+    z.m.laufen(t + z.hx, lauf, blick);
     setzeLabel(z);
     const dx = z.x - P.x, dz = z.z - P.z, dist = Math.hypot(dx, dz);
     z.label.position.set(z.x, y + z.groesse * 0.9 + (z.labelArt === 'frage' ? 1.8 + Math.sin(t * 3 + z.hx) * 0.3 : 1.2), z.z);
@@ -268,7 +284,7 @@ function update(dt) {
     z.label.material.opacity = Math.min(Math.max(0, (dist - 6) / 8), z.labelArt === 'frage' ? 1 : Math.max(0, Math.min(1, 1.6 - dist / 45)));
     z.label.visible = z.label.material.opacity > 0.02;
     /* Überflogen? → Quiz */
-    if (fliegt && !S.erledigt.has(z.d.id) && dist < 3.2 + z.groesse * 0.35) { starteQuiz(z); return; }
+    if (fliegt && !FOTO() && !S.erledigt.has(z.d.id) && dist < 3.2 + z.groesse * 0.35) { starteQuiz(z); return; }
     /* nächster Dino, der in dieser Runde noch fehlt – unentdeckte zuerst */
     if (!S.erledigt.has(z.d.id)) { const g = dist * (album.dinos[z.d.id] == null ? 0.6 : 1); if (g < nd2) { nd2 = g; naechster = z; } }
     /* gedämpftes Brüllen in der Nähe */
@@ -286,7 +302,7 @@ function update(dt) {
   mega.schwimmen(t);
   const md = Math.hypot(mx - P.x, mz - P.z);
   if (fliegt && mega.group.visible && md < 40 && !megaGesehen) { megaGesehen = true; kit.toast('Huch! Ein Megalodon! 🦈 Flieg drüber!', 2600); }
-  if (fliegt && !S.mega && oben > 0.3 && md < 9) { starteMegaQuiz(); return; }
+  if (fliegt && !FOTO() && !S.mega && oben > 0.3 && md < 9) { starteMegaQuiz(); return; }
 
   /* Kamera */
   if (S.phase === 'finale' || S.phase === 'ende') {
@@ -307,6 +323,11 @@ function update(dt) {
   camera.lookAt(camLook);
 
   insel.update(t, dt, { stufe: stufe(), ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen', kamera: camera });
+  /* echte Schatten nur im Flug (im Menü und hinter Fenstern liegt die Szene unscharf unter dem Glas) */
+  himmel.imFlug(fliegt || S.phase === 'finale');
+  himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
+  const hinweis = extra.update(t, dt, { spieler: P, fliegt });
+  if (hinweis && fliegt) kit.toast(hinweis, 2800);
   ton.grollen(S.ausgang === 'gewonnen' || menu ? 0 : (S.ausgang === 'ausbruch' ? 0.5 : 0.08 + stufe() * 0.1 + (S.zeit % STUFE > STUFE - 8 ? 0.1 : 0)));
 
   if (fliegt) zeigePfeil(naechster, t);
@@ -315,6 +336,7 @@ function update(dt) {
   if (t - hudUhr > 0.25 || t < hudUhr) { hudUhr = t; zeigeHud(); }
 }
 const TEST_SCHNELL = () => !!(window.SPIEL && window.SPIEL.schnell); // nur der Durchspiel-Test setzt das
+const FOTO = () => !!(window.SPIEL && window.SPIEL.foto);            // Fotos: Flugsaurier schwebt auf der Stelle, kein Quiz
 
 /* Pfeil am Bildschirmrand zum nächsten Dino (nur, wenn der Dino nicht schon gut zu sehen ist) */
 function zeigePfeil(z, t) {
@@ -371,7 +393,8 @@ function setPhase(p) {
   S.phase = p;
   kit.setState(p === 'menu' || p === 'album' || p === 'laden' ? 'menu' : p === 'ende' ? 'end' : 'play');
   /* Menü und offene Fenster: die Szene lebt mit 20 Bildern/s weiter (spart Akku) */
-  loop.setMaxFps(p === 'flug' || p === 'finale' ? 0 : 20);
+  /* hinter dem Glas der Fenster bewegt sich die Szene nur sanft: 12 Bilder/s reichen und sparen Akku */
+  loop.setMaxFps(p === 'flug' || p === 'finale' ? 0 : 12);
   const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale';
   $('links').hidden = !imSpiel;
   $('kreuz').hidden = p !== 'flug';
@@ -382,7 +405,7 @@ function setPhase(p) {
 function neueRunde() {
   Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0 });
   S.erledigt = new Set();
-  megaGesehen = false;
+  megaGesehen = false; if (extra) extra.neueRunde();
   document.documentElement.classList.remove('ausbruch');
   Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
 }
@@ -666,6 +689,9 @@ window.SPIEL = {
   /* Flugsaurier ein Stück vor einen Dino setzen, mit Blick auf ihn (Fotos, Vorschaubild) */
   vorDino(id, abstand = 22) { const z = dinos.find((x) => x.d.id === id); const a = Math.random() * 6.28; P.x = z.x + Math.cos(a) * abstand; P.z = z.z + Math.sin(a) * abstand; P.yaw = Math.atan2(z.x - P.x, -(z.z - P.z)); P.turn = 0; camPos.set(P.x - Math.sin(P.yaw) * 9, P.y + 5.8, P.z + Math.cos(P.yaw) * 9); },
   offen: () => dinos.filter((z) => !S.erledigt.has(z.d.id)).map((z) => z.d.id),
+  /* an einen Ort setzen und dorthin schauen (Fotos der Überraschungen) */
+  nach(x, z, zx, zz) { P.x = x; P.z = z; P.yaw = Math.atan2(zx - x, -(zz - z)); P.turn = 0; camPos.set(P.x - Math.sin(P.yaw) * 9, P.y + 5.8, P.z + Math.cos(P.yaw) * 9); },
+  orte: () => extra && extra.orte,
   zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
   album: () => album,
   quality: () => quality && quality.stufe,

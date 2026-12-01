@@ -20,6 +20,16 @@ Zeitalter, Größe und Besonderheiten der Dinos.
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
   Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
 
+## Überraschungen
+
+Nur zum Entdecken – keine Punkte, beim ersten Mal je Runde ein kurzer Hinweis (`ueberraschungen.js`):
+- **Geysir:** alle 16 Sekunden schießt eine Wasserfontäne hoch, danach steht kurz ein Regenbogen darüber.
+- **Dino-Babys:** drei kleine Triceratops und zwei Parasaurolophus laufen hinter ihrer Mutter her.
+- **Flugsaurier-Schwarm:** kreist über dem höchsten Vulkan; wer hinfliegt, bekommt 15 Sekunden Begleitung.
+- **Felsbogen** an der Küste.
+- **Im Meer:** neben dem Megalodon streckt ein **Plesiosaurier** (Meeresreptil, kein Dino) in einer Bucht den Hals
+  aus dem Wasser und schaut zum Flugsaurier; ab und zu springen Fische in Bögen.
+
 ## Fragen
 
 Immer 3 Fragen je Dino, in wechselnden Formaten (`fragen.js`); „Wie heißt dieser Dino?“ kommt immer zuerst,
@@ -97,16 +107,32 @@ Kapsel, Text-Antworten als iOS-Liste mit ✓/✕, Anzeigen, Steuerkreuz und Mini
 
 - `index.html` – Gerüst, Anzeigen, Fenster (Start, Quiz, Steckbrief, Album, Ende)
 - `game.js` – Ablauf, Flug, Kamera, Quiz, Steckbrief, Album, Bestenliste
-- `dinos.js` – Steckbriefe · `fragen.js` – Quizfragen · `modelle.js` – 3D-Modelle · `insel.js` – Insel · `ton.js` – Klänge
+- `dinos.js` – Steckbriefe · `fragen.js` – Quizfragen · `modelle.js` – 3D-Modelle · `insel.js` – Insel ·
+  `himmel.js` – Himmel, Wolken, Wind, Schatten · `ueberraschungen.js` – Überraschungen · `ton.js` – Klänge
 - Baut auf den Flugspielen auf: `../shared/flug/flug.css` (Szene, Minikarte), `makeLabel` aus `karte.js`, `isMobile`
   aus `flug.js`. `createFlug` selbst passt nicht: Rundenzeit, Quiz beim Überfliegen ohne Landen, Fehler mit Erklärung
   statt neuem Versuch und das Album sind ein anderer Ablauf.
 - Kit: Leiste, Pause, Ton, Vollbild, Drehen-Hinweis, Speicher, Spielschleife (`createLoop`), Detailstufe (`createQuality`).
 
 Die Dinos (8 Bauformen: Raubsaurier, kleiner Raubsaurier, Langhals, Horn-Dino, Platten-Dino, Panzer-Dino,
-Entenschnabel, Ur-Langhals), der Flugsaurier und der Megalodon entstehen aus Three.js-Grundformen (r128 aus
-`shared/vendor/`), es gibt keine Modell- oder Bilddateien. Das Spiel lädt darum nur ca. 0,7 MB (Three.js eingerechnet).
-Gleiche Pflanzen, Felsen und Knochen sind je ein `InstancedMesh`. Im Menü und hinter Fenstern zeichnet die Szene
-nur mit 20 Bildern/s, in der Pause gar nicht.
+Entenschnabel, Ur-Langhals), der Flugsaurier, der Megalodon und der Plesiosaurier entstehen aus Three.js-Grundformen
+(r128 aus `shared/vendor/`), es gibt keine Modell- oder Bilddateien. Das Spiel lädt darum nur ca. 0,7 MB (Three.js
+eingerechnet).
 
-Durchspiel-Test: `node tools/spieltest.js dino-vulcano` (Zugang `window.SPIEL`).
+Grafik:
+- Dinos: glatte Formen, Haut mit Streifen oder Flecken und hellem Bauch (kleine Canvas-Textur je Dino), Lider,
+  Nasenlöcher, Krallen, Rückenzacken; der Schwanz schwingt zweiteilig nach, der Kopf dreht sich zum Flugsaurier.
+  Teile, die sich nicht gegeneinander bewegen, werden zu einem Mesh je Material verschmolzen (`buendeln`).
+- `himmel.js`: Himmel mit Verlauf und Sonne, ziehende Wolken, Wind; echte Schatten der Sonne in einem Ausschnitt
+  um den Flugsaurier – nur im Flug. Senkt die Detailstufe (`createQuality`) bis Stufe 2, gibt es stattdessen nur den
+  weichen Fleck unter dem Flugsaurier.
+- `insel.js`: Palmen, Farne, Schachtelhalme und Blumen wiegen sich im Wind (im Vertex-Shader), Schaum und
+  Glitzern an der Küste (Tiefe aus einer kleinen Höhenkarte), Gesteinsschichten und Lavarinnen an den Vulkanen
+  (glühen stärker mit jeder Stufe, nach dem Sieg grau), der Rauch weht mit dem Wind.
+
+Gleiche Pflanzen, Felsen und Knochen sind je ein `InstancedMesh`, Dinos weit im Dunst werden nicht gezeichnet.
+Im Menü und hinter Fenstern zeichnet die Szene nur mit 12 Bildern/s (sie liegt unscharf unter dem Glas), in der
+Pause gar nicht.
+
+Durchspiel-Test: `node tools/spieltest.js dino-vulcano` (Zugang `window.SPIEL`; für Fotos `SPIEL.foto = true`:
+der Flugsaurier schwebt, kein Quiz; `SPIEL.nach(x, z, zielX, zielZ)` und `SPIEL.orte()` für die Überraschungen).
