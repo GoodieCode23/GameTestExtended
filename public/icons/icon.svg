@@ -1,28 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <!-- App-Icon von Game-Test (Quelle für die PNGs, neu erzeugen mit: node tools/icons.js).
-       Himmel und Stern im Stil von „Flug über Europa“; Motiv innerhalb der sicheren Mitte (maskable). -->
+       Lächelnder Stern vor Himmel mit Lichtschein, Wolken und Hügeln; Motiv innerhalb der sicheren Mitte (maskable). -->
   <defs>
-    <linearGradient id="himmel" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#69b9ee"/>
-      <stop offset="1" stop-color="#3b8fd8"/>
-    </linearGradient>
-    <linearGradient id="stern" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffd166"/>
-      <stop offset="1" stop-color="#ff8a1f"/>
-    </linearGradient>
-    <filter id="schatten" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0b3a66" flood-opacity=".35"/>
-    </filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8ff0"/><stop offset=".7" stop-color="#7cc8f8"/><stop offset="1" stop-color="#bfe6ff"/></linearGradient>
+    <radialGradient id="schein" cx=".5" cy=".46" r=".45"><stop offset="0" stop-color="#fff3c4" stop-opacity=".9"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></radialGradient>
+    <linearGradient id="stern" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset=".55" stop-color="#ffb22e"/><stop offset="1" stop-color="#ff7a1a"/></linearGradient>
+    <linearGradient id="glanz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <filter id="sch" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#0b3a66" flood-opacity=".35"/></filter>
   </defs>
-  <rect width="512" height="512" fill="url(#himmel)"/>
-  <path d="M0 392 Q128 324 256 372 T512 352 V512 H0Z" fill="#7bd389"/>
-  <path d="M0 440 Q160 388 300 428 T512 416 V512 H0Z" fill="#4fb06d"/>
-  <g fill="#fff" opacity=".95">
-    <circle cx="128" cy="150" r="34"/><circle cx="166" cy="134" r="44"/><circle cx="206" cy="152" r="30"/>
-    <rect x="104" y="148" width="122" height="36" rx="18"/>
-    <circle cx="372" cy="112" r="24"/><circle cx="398" cy="100" r="30"/><circle cx="426" cy="114" r="22"/>
-    <rect x="356" y="110" width="86" height="26" rx="13"/>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#schein)"/>
+  <path d="M0 400 Q130 340 256 380 T512 360 V512 H0Z" fill="#8edb8f"/>
+  <path d="M0 446 Q170 398 310 436 T512 424 V512 H0Z" fill="#4fb06d"/>
+  <g fill="#fff" opacity=".9"><rect x="70" y="120" width="120" height="40" rx="20"/><circle cx="118" cy="118" r="30"/><circle cx="150" cy="124" r="22"/>
+    <rect x="352" y="92" width="96" height="32" rx="16"/><circle cx="392" cy="92" r="24"/></g>
+  <g filter="url(#sch)">
+    <path d="M256 112 L295 212 L401 217 L318 283 L347 386 L256 326 L165 386 L194 283 L111 217 L217 212 Z" fill="url(#stern)" stroke="#fff" stroke-width="18" stroke-linejoin="round"/>
   </g>
-  <path filter="url(#schatten)" d="M256 136 L289 222 L381 226 L309 283 L334 372 L256 320 L178 372 L203 283 L131 226 L223 222 Z"
-        fill="url(#stern)" stroke="#fff" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M256 140 L285 214 L364 218 L300 262 C280 238 236 232 210 246 L148 218 L227 214Z" fill="url(#glanz)" opacity=".7"/>
+  <g fill="#1b1b24"><ellipse cx="228" cy="262" rx="13" ry="17"/><ellipse cx="284" cy="262" rx="13" ry="17"/></g>
+  <g fill="#fff"><circle cx="232" cy="255" r="5"/><circle cx="288" cy="255" r="5"/></g>
+  <path d="M232 300 q24 22 48 0" fill="none" stroke="#a8431a" stroke-width="9" stroke-linecap="round"/>
 </svg>
