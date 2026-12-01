@@ -22,13 +22,14 @@ import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
 import { baueUeberraschungen } from './ueberraschungen.js';
 import { baueAbenteuer } from './abenteuer.js';
-import { baueSammeln, FOSSIL_TEILE } from './sammeln.js';
+import { baueSammeln, FOSSIL_TEILE, SKELETT_DINOS } from './sammeln.js';
+import { baueAuftrag, fortschritt, passt, zielText } from './auftrag.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
 
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
-const RUNDE = 150, STUFE = RUNDE / 4, ZIEL = 5;          // Sekunden je Runde, je Vulkanstufe; Quizze ohne Fehler zum Sieg
+const RUNDE = 150, STUFE = RUNDE / 4, BONUS = 500;      // Sekunden je Runde, je Vulkanstufe; Punkte für den erfüllten Auftrag
 
 /* ---------- Kit ---------- */
 const ton = createTon();
@@ -46,6 +47,8 @@ const S = {
   zeit: 0,               // Flugzeit der Runde (s) – die Vulkan-Uhr
   punkte: 0, perfekt: 0, erledigt: new Set(), mega: false,
   bernstein: 0,          // Bernstein in dieser Runde (zählt nicht für die Bestenliste)
+  auftrag: null,         // { ziele } aus auftrag.js – alle erfüllt → Sternschnuppen-Finale
+  stand: null,           // was in dieser Runde geschafft ist (auftrag.js fortschritt)
   ausgang: null,         // 'gewonnen' | 'ausbruch'
   finale: 0,             // Sekunden seit Beginn des Finales (Flug zum Nest)
   letzteTypen: [],
@@ -306,7 +309,8 @@ function update(dt) {
     /* Überflogen? → Quiz */
     if (fliegt && !FOTO() && !S.erledigt.has(z.d.id) && dist < 3.2 + z.groesse * 0.35) { starteQuiz(z); return; }
     /* nächster Dino, der in dieser Runde noch fehlt – unentdeckte zuerst */
-    if (!S.erledigt.has(z.d.id)) { const g = dist * (album.dinos[z.d.id] == null ? 0.6 : 1); if (g < nd2) { nd2 = g; naechster = z; } }
+    /* Pfeil: zuerst Dinos, die zum Auftrag passen, dann unentdeckte */
+    if (!S.erledigt.has(z.d.id)) { const fuerAuftrag = S.auftrag && S.auftrag.ziele.some((ziel) => !S.erfuellt.has(ziel.id) && passt(ziel, z.d)); const g = dist * (fuerAuftrag ? 0.35 : 1) * (album.dinos[z.d.id] == null ? 0.6 : 1); if (g < nd2) { nd2 = g; naechster = z; } }
     /* gedämpftes Brüllen in der Nähe */
     if (fliegt && dist < 22) { z.bruell -= dt; if (z.bruell < 0) { z.bruell = 8 + Math.random() * 10; if (['raeuber', 'horn', 'langhals', 'entenschnabel'].includes(z.d.form)) ton.bruellen(1 - dist / 22); } }
   }
@@ -329,6 +333,8 @@ function update(dt) {
   if (S.phase === 'finale' || S.phase === 'ende') {
     const a = t * 0.15;
     zp.set(insel.NEST.x + Math.cos(a) * 14, insel.NEST.y + 7, insel.NEST.z + Math.sin(a) * 14); zl.set(insel.NEST.x, insel.NEST.y + 1, insel.NEST.z);
+    /* Auftrag erfüllt: Blick hebt sich zum Abendhimmel mit den Sternschnuppen */
+    if (S.ausgang === 'gewonnen') { zp.set(insel.NEST.x + Math.cos(a) * 18, insel.NEST.y + 4, insel.NEST.z + Math.sin(a) * 18); zl.set(insel.NEST.x, insel.NEST.y + 9, insel.NEST.z); }
     if (S.phase === 'finale' && S.finale < 3) { zp.set(P.x - Math.sin(P.yaw) * 10, P.y + 4.5, P.z + Math.cos(P.yaw) * 10); zl.copy(ptero.group.position); }
   } else {
     const fx = Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -351,9 +357,13 @@ function update(dt) {
   himmel.imFlug(fliegt || S.phase === 'finale');
   himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
   abenteuer.update(t, dt, camera);
+  if (fliegt && S.stand) {
+    const ab = abenteuer.stand();
+    if ((ab.ringeGeschafft >= ab.ringe && !S.stand.ringe) || (ab.tunnel && !S.stand.hoehle)) { S.stand.ringe ||= ab.ringeGeschafft >= ab.ringe; S.stand.hoehle ||= ab.tunnel; pruefeAuftrag(); }
+  }
   const ev = sammeln.update(t, dt, { P, fliegt: fliegt && !FOTO(), kamera: camera });
-  if (ev.bernstein) { S.bernstein += ev.bernstein; album.bernstein += ev.bernstein; if (ev.muecke) album.muecke = true; speichereAlbum(); zeigeHud(); }
-  if (ev.ei) { album.babys[ev.ei.id] = true; speichereAlbum(); kit.toast(`🐣 Ein Baby-${ev.ei.name} ist geschlüpft! Es ist jetzt in deinem Album.`, 3200); }
+  if (ev.bernstein) { S.bernstein += ev.bernstein; album.bernstein += ev.bernstein; if (ev.muecke) album.muecke = true; speichereAlbum(); S.stand.bernstein = S.bernstein; pruefeAuftrag(); }
+  if (ev.ei) { album.babys[ev.ei.id] = true; speichereAlbum(); kit.toast(`🐣 Ein Baby-${ev.ei.name} ist geschlüpft! Es ist jetzt in deinem Album.`, 3200); S.stand.ei = true; pruefeAuftrag(); }
   else if (ev.hinweis && fliegt) kit.toast(ev.hinweis, 3000);
   if (ev.graben && fliegt) { starteGraben(ev.graben); return; }
   const hinweis = extra.update(t, dt, { spieler: P, fliegt });
@@ -410,7 +420,7 @@ function zeichneMini(ziel, t) {
 }
 
 function zeigeHud() {
-  $('punkte').textContent = `⭐ ${S.punkte} · 🦕 ${S.perfekt}/${ZIEL}`;
+  $('punkte').textContent = `⭐ ${S.punkte} · 📜 ${auftragZahl()}/${S.auftrag ? S.auftrag.ziele.length : 3}`;
   $('bern-anzeige').textContent = `🟠 ${S.bernstein || 0}`; $('bern-anzeige').hidden = !S.bernstein;
   const rest = Math.max(0, Math.ceil(RUNDE - S.zeit)), st = stufe();
   $('uhr').textContent = S.ausgang === 'gewonnen' ? '💧' : `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
@@ -426,7 +436,7 @@ function setPhase(p) {
   /* Menü und offene Fenster: die Szene lebt mit 20 Bildern/s weiter (spart Akku) */
   /* hinter dem Glas der Fenster bewegt sich die Szene nur sanft: 12 Bilder/s reichen und sparen Akku */
   loop.setMaxFps(p === 'flug' || p === 'finale' ? 0 : 12);
-  const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale' || p === 'graben';
+  const imSpiel = p === 'flug' || p === 'quiz' || p === 'steckbrief' || p === 'finale' || p === 'graben' || p === 'auftrag';
   $('links').hidden = !imSpiel;
   $('kreuz').hidden = p !== 'flug';
   $('album-knopf').hidden = p !== 'flug';
@@ -435,13 +445,53 @@ function setPhase(p) {
 }
 
 function neueRunde() {
-  Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0 });
+  Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0, auftragFertig: false });
   S.erledigt = new Set();
   megaGesehen = false; if (extra) extra.neueRunde(); if (abenteuer) abenteuer.neueRunde(); if (sammeln) sammeln.neueRunde(album);
   S.bernstein = 0;
+  const fossilOffen = SKELETT_DINOS.some((id) => (album.fossilien[id] || 0) < FOSSIL_TEILE.length);
+  S.auftrag = baueAuftrag(album.stufe, { dinos: DINOS, fossilOffen });
+  S.stand = { quizze: [], bernstein: 0, ei: false, fossil: false, ringe: false, hoehle: false };
+  S.erfuellt = new Set();
   document.documentElement.classList.remove('ausbruch');
   Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
 }
+/* ---------- Auftrag: Ansage zu Beginn, Stand jederzeit über „📜“ oben (die Uhr steht solange) ---------- */
+const auftragZahl = () => (S.auftrag ? S.auftrag.ziele.filter((z) => fortschritt(z, S.stand) >= z.n).length : 0);
+function zeigeAuftrag(beginn = false) {
+  setPhase('auftrag');
+  const ul = $('auftrag-liste'); ul.innerHTML = '';
+  S.auftrag.ziele.forEach((z) => {
+    const f = Math.min(z.n, fortschritt(z, S.stand)), fertig = f >= z.n;
+    const li = document.createElement('li'); li.className = fertig ? 'fertig' : '';
+    li.innerHTML = `<span class="ico" aria-hidden="true">${fertig ? '✅' : z.icon}</span><span class="txt"></span>${z.n > 1 ? `<span class="zahl">${f}/${z.n}</span>` : ''}`;
+    li.querySelector('.txt').textContent = z.text;
+    ul.appendChild(li);
+  });
+  $('auftrag-titel').textContent = beginn ? '📜 Dein Auftrag' : `📜 Auftrag: ${auftragZahl()} von ${S.auftrag.ziele.length} geschafft`;
+  document.querySelector('[data-action="auftrag-los"]').textContent = beginn ? "▶ Los geht's!" : '🦅 Weiterfliegen';
+  kit.show('auftrag');
+  /* vorlesen: auch Kinder, die noch nicht lesen, sollen den Auftrag kennen */
+  if (beginn) ton.sprich(`Dein Auftrag: ${S.auftrag.ziele.map((z) => z.text).join('. ')}. Schaffst du alles, kommen die Sternschnuppen!`);
+}
+function auftragLos() { ton.stillSprechen(); kit.show(null); setPhase('flug'); }
+/* nach jedem Ereignis: neu erfüllte Ziele melden; alles erfüllt → Finale (im Flug sofort, sonst nach dem Fenster) */
+function pruefeAuftrag() {
+  if (!S.auftrag || S.ausgang) return;
+  S.auftrag.ziele.forEach((z) => {
+    if (!S.erfuellt.has(z.id) && fortschritt(z, S.stand) >= z.n) {
+      S.erfuellt.add(z.id);
+      ton.fakt();
+      kit.toast(`✅ ${z.text}`, 2600);
+    }
+  });
+  zeigeHud();
+  if (S.erfuellt.size === S.auftrag.ziele.length && !S.auftragFertig) {
+    S.auftragFertig = true; S.punkte += BONUS;
+    if (S.phase === 'flug') starteFinale('gewonnen');
+  }
+}
+
 /* Stufe wählen: beim ersten Start, danach im Startbildschirm änderbar */
 let nachStufe = null;
 function zeigeStufe(danach) {
@@ -461,10 +511,8 @@ function zeigeStufeImStart() { $('stufe-jetzt').textContent = album.stufe ? STUF
 function starten() {
   if (!album.stufe) { zeigeStufe('start'); return; }
   neueRunde();
-  kit.show(null);
-  setPhase('flug');
   ton.musik(true);
-  ton.sprich('Los gehts! Flieg über einen Dino.');
+  zeigeAuftrag(true);
 }
 
 /* ---------- Quiz ---------- */
@@ -571,6 +619,7 @@ function quizFertig() {
   const ohneFehler = sterne === Q.fragen.length;
   let bonus = 0;
   if (ohneFehler) { bonus = 300; S.punkte += bonus; if (!Q.sonder) S.perfekt++; }
+  if (!Q.sonder) { S.stand.quizze.push({ d: Q.d, ohneFehler }); pruefeAuftrag(); }
   if (Q.sonder) { album.megalodon = Math.max(album.megalodon || 0, sterne); album.megalodonEntdeckt = true; }
   else { S.erledigt.add(Q.d.id); album.dinos[Q.d.id] = Math.max(album.dinos[Q.d.id] ?? 0, sterne); }
   speichereAlbum();
@@ -612,8 +661,8 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   let ziel = '';
   if (lernen) ziel = '🔎 Gleich kommt eine Frage zu dieser Karte!';
   else if (ergebnis && !Q.sonder) {
-    const fehlen = ZIEL - S.perfekt;
-    ziel = fehlen > 0 ? (ohneFehler ? `🌋 Noch ${fehlen} Quiz${fehlen === 1 ? '' : 'ze'} ohne Fehler – dann erlöschen die Vulkane!` : `🌋 Dieses Quiz hatte einen Fehler – es zählt nicht für die ${ZIEL}. Probier den nächsten Dino!`) : '💧 Geschafft! Die Vulkane erlöschen!';
+    const n = S.auftrag.ziele.length, f = auftragZahl();
+    ziel = S.auftragFertig ? '🌠 Auftrag erfüllt! Gleich kommen die Sternschnuppen!' : `📜 Auftrag: ${f} von ${n} geschafft – tipp oben auf 📜, um ihn anzusehen.`;
   } else if (ergebnis && neu) ziel = '📖 Neu in deinem Album!';
   /* Album: wofür es die Sterne gibt, Baby und Fossilien */
   const abz = $('steck-abzeichen'); abz.innerHTML = '';
@@ -629,7 +678,7 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   $('steck-ziel').hidden = !ziel;
   $('steck-ziel').classList.toggle('hinweis', lernen);
   const knopf = document.querySelector('[data-action="steck-weiter"]');
-  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.perfekt >= ZIEL && !Q.sonder ? '🏆 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
+  knopf.textContent = lernen ? 'Weiter zur Frage ➜' : ergebnis ? (S.auftragFertig ? '🌠 Zum Nest!' : '🦅 Weiterfliegen') : '◀ Zurück zum Album';
   steckZurueck = lernen ? 'quiz' : ergebnis ? 'flug' : 'album';
   /* Lernkarte: erst lesen, dann weiter – kein Zeitdruck, nur kein Wegtippen */
   clearTimeout(steckTimer);
@@ -709,7 +758,7 @@ function steckWeiter() {
   if (steckZurueck === 'album') { zeigeAlbum(); return; }
   if (steckZurueck === 'quiz') { Q.karteGelesen = true; setPhase('quiz'); zeigeFrage(); return; }
   Q = null;
-  if (S.perfekt >= ZIEL) { starteFinale('gewonnen'); return; }
+  if (S.auftragFertig) { starteFinale('gewonnen'); return; }
   kit.show(null);
   setPhase('flug');
 }
@@ -727,8 +776,8 @@ function starteFinale(ausgang) {
     ton.sprich('Die Vulkane brechen aus! Dein Flugsaurier fliegt schnell ins Nest.');
   } else {
     ton.gewonnen();
-    kit.toast('💧 Die Vulkane erlöschen! Du hast es geschafft!', 2600);
-    ton.sprich('Super! Die Vulkane erlöschen. Du hast es geschafft!');
+    kit.toast('🌠 Auftrag erfüllt! Die Vulkane erlöschen – schau, Sternschnuppen!', 3000);
+    ton.sprich('Super! Auftrag erfüllt! Die Vulkane erlöschen, und schau mal: Sternschnuppen!');
   }
 }
 async function zeigeEnde() {
@@ -740,11 +789,11 @@ async function zeigeEnde() {
   speichereAlbum();
   /* Ergebnis für die Bestenliste: Punkte, bei Gleichstand die kürzere Flugzeit */
   if (S.punkte > 0) storage.saveScore({ points: S.punkte, seconds: Math.round(S.zeit), variant: album.stufe || 'kl12' });
-  $('ende-emoji').textContent = gewonnen ? '🏆💧🌋' : '🌋🪺';
-  $('ende-titel').textContent = gewonnen ? 'Die Vulkane sind erloschen!' : 'Die Vulkane sind ausgebrochen!';
+  $('ende-emoji').textContent = gewonnen ? '🌠🪺🌠' : '🌋🪺';
+  $('ende-titel').textContent = gewonnen ? 'Auftrag erfüllt!' : 'Die Vulkane sind ausgebrochen!';
   $('ende-text').textContent = gewonnen
-    ? `Du hast ${ZIEL} Quizze ohne Fehler geschafft. Die Insel ist gerettet!`
-    : `Dein Flugsaurier ist sicher im Nest. Du hast ${S.perfekt} von ${ZIEL} Quizzen ohne Fehler geschafft – deine Punkte zählen trotzdem!`;
+    ? `Die Vulkane sind erloschen, und Sternschnuppen fliegen über die Insel. Dafür gibt es ${BONUS} Extra-Punkte!`
+    : `Dein Flugsaurier ist sicher im Nest. Vom Auftrag hast du ${auftragZahl()} von ${S.auftrag.ziele.length} geschafft – deine Punkte zählen trotzdem!`;
   $('ende-punkte').textContent = `⭐ ${S.punkte} Punkte`;
   const entdeckt = Object.keys(album.dinos).length;
   $('ende-info').textContent = `📖 Im Album: ${entdeckt} von ${DINOS.length} Dinos${album.megalodonEntdeckt ? ' + Megalodon' : ''} · ⏱ Flugzeit ${Math.floor(S.zeit / 60)}:${String(Math.round(S.zeit % 60)).padStart(2, '0')}`;
@@ -872,6 +921,7 @@ function grabFertig() {
   const teil = FOSSIL_TEILE[G.teil], n = Math.min(FOSSIL_TEILE.length, (album.fossilien[G.d.id] || 0) + 1);
   album.fossilien[G.d.id] = n; speichereAlbum();
   sammeln.gegraben(G.i);
+  S.stand.fossil = true; pruefeAuftrag();
   $('graben-text').textContent = `🎉 Du hast ${ARTIKEL[teil]} ${teil} vom ${G.d.name} gefunden!`;
   $('graben-info').textContent = n >= FOSSIL_TEILE.length ? '🦴🦴🦴 Das Skelett ist komplett! Schau in dein Album.' : `🦴 ${n} von ${FOSSIL_TEILE.length} Fossilien – das nächste liegt beim nächsten Besuch hier.`;
   document.querySelector('[data-action="pinsel"]').hidden = true;
@@ -921,6 +971,8 @@ async function zeigeStart() {
 /* ---------- Knöpfe ---------- */
 const knopf = (a, fn) => document.querySelectorAll(`[data-action="${a}"]`).forEach((b) => b.addEventListener('click', fn));
 knopf('start', starten);
+knopf('auftrag-los', auftragLos);
+knopf('auftrag-zeigen', () => { if (S.phase === 'flug') { ton.stillSprechen(); zeigeAuftrag(false); } });
 knopf('stufe-aendern', () => zeigeStufe('menu'));
 document.querySelectorAll('[data-stufe]').forEach((b) => b.addEventListener('click', () => waehleStufe(b.dataset.stufe)));
 knopf('nochmal', starten);
@@ -960,6 +1012,10 @@ window.SPIEL = {
   sammeln: () => sammeln && { ...sammeln.stand(), orte: { bernstein: sammeln.orte.bernstein, ei: sammeln.orte.ei, skelette: sammeln.orte.skelette } },
   zeitVor(s) { S.zeit = Math.min(RUNDE - 0.01, S.zeit + s); },
   album: () => album,
+  auftrag: () => S.auftrag && { ziele: S.auftrag.ziele.map((z) => ({ ...z, wert: fortschritt(z, S.stand), fertig: S.erfuellt.has(z.id) })), fertig: !!S.auftragFertig },
+  /* nur für den Test: festen Auftrag setzen, z. B. [{ art: 'ohneFehler', n: 3 }, { art: 'essen', essen: 'pflanzen', n: 1 }, { art: 'ei', n: 1 }] */
+  auftragSetzen(ziele) { S.auftrag = { ziele: ziele.map((z, i) => ({ ...z, id: i, ...zielText(z) })) }; S.erfuellt = new Set(); zeigeHud(); },
+  info: (id) => { const d = DINOS.find((x) => x.id === id); return d && { essen: d.essen, zeit: d.zeit, laenge: d.laenge }; },
   quality: () => quality && quality.stufe,
 };
 
