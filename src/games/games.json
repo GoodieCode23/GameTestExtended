@@ -407,7 +407,21 @@
       "pointsLabel": "Punkte",
       "pointsIcon": "⭐",
       "showTime": true,
-      "rule": "Bestes Ergebnis je Spieler: meiste Punkte, bei Gleichstand die kürzere Flugzeit."
+      "rule": "Bestes Ergebnis je Spieler und Stufe: meiste Punkte, bei Gleichstand die kürzere Flugzeit.",
+      "variants": [
+        {
+          "id": "vorlesen",
+          "label": "🐣 Noch nicht lesen"
+        },
+        {
+          "id": "kl12",
+          "label": "🦕 1.–2. Klasse"
+        },
+        {
+          "id": "kl34",
+          "label": "🦖 3.–4. Klasse"
+        }
+      ]
     }
   }
 ]

@@ -17,7 +17,7 @@ import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
 import { isMobile } from '../shared/flug/flug.js';
 import { makeLabel } from '../shared/flug/karte.js';
 import { DINOS, MEGALODON, FLUGSAURIER } from './dinos.js';
-import { baueQuiz, kartenFrage, shuffle, verfuegbareTypen } from './fragen.js';
+import { baueQuiz, kartenFrage, shuffle, verfuegbareTypen, STUFEN } from './fragen.js';
 import { baueDino, baueFlugsaurier, baueMegalodon } from './modelle.js';
 import { baueHimmel } from './himmel.js';
 import { baueUeberraschungen } from './ueberraschungen.js';
@@ -53,14 +53,15 @@ const S = {
 };
 const P = { x: 0, z: 70, y: 9, yaw: Math.PI, turn: 0, tempo: 1 };
 /* Album (Spielstand): dinos = bestes Quiz je Dino, typen = richtig beantwortete Fragearten, babys, fossilien (0–3), bernstein (gesamt) */
-let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0, typen: {}, babys: {}, fossilien: {}, bernstein: 0, muecke: false };
+/* stufe = gewählte Stufe (fragen.js STUFEN), wiederholen = Fragearten je Dino, die zuletzt falsch waren */
+let album = { dinos: {}, megalodon: 0, megalodonEntdeckt: false, runden: 0, typen: {}, babys: {}, fossilien: {}, bernstein: 0, muecke: false, stufe: null, wiederholen: {} };
 let renderer, scene, camera, insel, ptero, mega, quality, himmel, extra, abenteuer, sammeln, kameraArt = null;
 const dinos = [];            // { d, m (Modell), g (Gruppe), x, z, ziel, warten, heading, groesse, label, frage }
 let fertig = false;
 
 function ladeAlbum() {
   const s = storage.loadProgress();
-  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0, typen: s.typen || {}, babys: s.babys || {}, fossilien: s.fossilien || {}, bernstein: s.bernstein || 0, muecke: !!s.muecke };
+  if (s && typeof s === 'object') album = { dinos: s.dinos || {}, megalodon: s.megalodon || 0, megalodonEntdeckt: !!s.megalodonEntdeckt, runden: s.runden || 0, typen: s.typen || {}, babys: s.babys || {}, fossilien: s.fossilien || {}, bernstein: s.bernstein || 0, muecke: !!s.muecke, stufe: STUFEN[s.stufe] ? s.stufe : null, wiederholen: s.wiederholen || {} };
 }
 const speichereAlbum = () => storage.saveProgress(album);
 
@@ -441,7 +442,24 @@ function neueRunde() {
   document.documentElement.classList.remove('ausbruch');
   Object.assign(P, { x: insel.NEST.x, z: insel.NEST.z + 4, y: insel.NEST.y + 3, yaw: Math.PI * 0.9, turn: 0, tempo: 1 });
 }
+/* Stufe wählen: beim ersten Start, danach im Startbildschirm änderbar */
+let nachStufe = null;
+function zeigeStufe(danach) {
+  nachStufe = danach;
+  setPhase('menu');
+  document.querySelectorAll('[data-stufe]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.stufe === album.stufe)));
+  kit.show('stufe');
+  ton.sprich('Wer spielt? Tipp an, was zu dir passt.');
+}
+function waehleStufe(id) {
+  album.stufe = id; speichereAlbum();
+  ton.stillSprechen();
+  zeigeStufeImStart();
+  if (nachStufe === 'start') starten(); else zeigeStart();
+}
+function zeigeStufeImStart() { $('stufe-jetzt').textContent = album.stufe ? STUFEN[album.stufe].label : ''; $('stufe-zeile').hidden = !album.stufe; }
 function starten() {
+  if (!album.stufe) { zeigeStufe('start'); return; }
   neueRunde();
   kit.show(null);
   setPhase('flug');
@@ -453,7 +471,7 @@ function starten() {
 let Q = null;   // { z, d, fragen, i, richtig, sonder }
 function starteQuiz(z) {
   /* Frage 1 → Lernkarte → Frage 2 → Frage zur Lernkarte */
-  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen }).slice(0, 2);
+  const fragen = baueQuiz(z.d, DINOS, { bild: (d) => bildVon(d.id), schatten: (d) => bildVon(d.id, true), zuletzt: S.letzteTypen, stufe: album.stufe, wiederholen: album.wiederholen[z.d.id] }).slice(0, 2);
   fragen.push(kartenFrage(z.d));
   S.letzteTypen = fragen.map((f) => f.typ);
   Q = { z, d: z.d, fragen, i: 0, richtig: 0, sonder: false, neu: album.dinos[z.d.id] == null };
@@ -490,14 +508,15 @@ function zeigeFrage() {
   bild.style.filter = '';
   const box = $('antworten');
   box.innerHTML = '';
-  box.className = f.typ === 'schatten' ? 'bilder' : f.zeitleiste ? 'zeitleiste' : f.antworten.length === 2 ? 'zwei' : '';
+  const bilder = f.antworten.every((a) => a.bild !== undefined);
+  box.className = bilder ? (f.antworten.length === 2 ? 'bilder zwei-bilder' : 'bilder') : f.zeitleiste ? 'zeitleiste' : f.antworten.length === 2 ? 'zwei' : '';
   f.antworten.forEach((a, i) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'gt-option';
     const nr = document.createElement('span'); nr.className = 'nr'; nr.textContent = String(i + 1); nr.setAttribute('aria-hidden', 'true'); b.appendChild(nr);
-    if (a.bild !== undefined) { const im = document.createElement('img'); im.src = a.bild; im.alt = `Schatten ${i + 1}`; b.appendChild(im); b.setAttribute('aria-label', `Schatten ${i + 1}`); }
+    if (a.bild !== undefined) { const im = document.createElement('img'); im.src = a.bild; im.alt = a.text || `Schatten ${i + 1}`; b.appendChild(im); b.setAttribute('aria-label', `${i + 1}: ${a.text || `Schatten ${i + 1}`}`); }
     if (a.icon) { const s = document.createElement('span'); s.className = 'ico'; s.textContent = a.icon; s.setAttribute('aria-hidden', 'true'); b.appendChild(s); }
-    if (a.text) b.appendChild(document.createTextNode(a.text));
+    if (a.text) { const t = document.createElement(a.bild !== undefined ? 'small' : 'span'); t.textContent = a.text; b.appendChild(t); }
     if (f.zeitleiste) { const s = document.createElement('small'); s.textContent = ['🦎 älteste', '🌴 mittlere', '🌸 jüngste'][i]; b.appendChild(s); }
     b.addEventListener('click', () => antworte(i, b));
     box.appendChild(b);
@@ -516,7 +535,11 @@ function antworte(i, b) {
   knoepfe.forEach((k) => { k.disabled = true; });
   if (i === f.r) {
     Q.richtig++; S.punkte += 100;
-    if (!Q.sonder) { const ty = album.typen[Q.d.id] || (album.typen[Q.d.id] = []); if (!ty.includes(f.typ)) ty.push(f.typ); }
+    if (!Q.sonder) {
+      const ty = album.typen[Q.d.id] || (album.typen[Q.d.id] = []); if (!ty.includes(f.typ)) ty.push(f.typ);
+      /* gesessen: aus der Wiederholung nehmen */
+      const w = album.wiederholen[Q.d.id]; if (w) { album.wiederholen[Q.d.id] = w.filter((x) => x !== f.typ); if (!album.wiederholen[Q.d.id].length) delete album.wiederholen[Q.d.id]; }
+    }
     b.classList.add('gt-good');
     $('rueckmeldung').textContent = ['✅ Richtig! Super!', '✅ Richtig! Toll gemacht!', '✅ Genau!'][Math.floor(Math.random() * 3)];
     ton.richtig();
@@ -526,6 +549,8 @@ function antworte(i, b) {
   } else {
     /* Fehler: freundlich die richtige Antwort zeigen und erklären, dann geht es weiter */
     b.classList.add('gt-bad');
+    /* falsch: diese Frageart kommt bei diesem Dino später wieder (nicht die Kartenfrage – die hängt an der Karte) */
+    if (!Q.sonder && f.typ !== 'karte') { const w = album.wiederholen[Q.d.id] || (album.wiederholen[Q.d.id] = []); if (!w.includes(f.typ)) w.push(f.typ); }
     knoepfe[f.r].classList.add('zeige');
     $('rueckmeldung').textContent = `🙂 Nicht schlimm! Richtig ist Nummer ${f.r + 1}:`;
     $('erklaerung').hidden = false; $('erklaerung').textContent = f.e;
@@ -714,7 +739,7 @@ async function zeigeEnde() {
   album.runden = (album.runden || 0) + 1;
   speichereAlbum();
   /* Ergebnis für die Bestenliste: Punkte, bei Gleichstand die kürzere Flugzeit */
-  if (S.punkte > 0) storage.saveScore({ points: S.punkte, seconds: Math.round(S.zeit) });
+  if (S.punkte > 0) storage.saveScore({ points: S.punkte, seconds: Math.round(S.zeit), variant: album.stufe || 'kl12' });
   $('ende-emoji').textContent = gewonnen ? '🏆💧🌋' : '🌋🪺';
   $('ende-titel').textContent = gewonnen ? 'Die Vulkane sind erloschen!' : 'Die Vulkane sind ausgebrochen!';
   $('ende-text').textContent = gewonnen
@@ -884,10 +909,11 @@ function albumZurueck() {
 }
 async function zeigeStart() {
   setPhase('menu');
+  zeigeStufeImStart();
   kit.show('start');
   try {
     const liste = await storage.getScores();
-    const best = liste.reduce((m, s) => Math.max(m, s.points || 0), 0);
+    const best = liste.filter((s) => (s.variant || 'kl12') === (album.stufe || 'kl12')).reduce((m, s) => Math.max(m, s.points || 0), 0);   // Rekord je Stufe
     $('rekord').textContent = best ? `🏅 Dein Rekord: ${best} Punkte` : '';
   } catch { /* ohne Rekord */ }
 }
@@ -895,6 +921,8 @@ async function zeigeStart() {
 /* ---------- Knöpfe ---------- */
 const knopf = (a, fn) => document.querySelectorAll(`[data-action="${a}"]`).forEach((b) => b.addEventListener('click', fn));
 knopf('start', starten);
+knopf('stufe-aendern', () => zeigeStufe('menu'));
+document.querySelectorAll('[data-stufe]').forEach((b) => b.addEventListener('click', () => waehleStufe(b.dataset.stufe)));
 knopf('nochmal', starten);
 knopf('album', () => { albumVon = S.phase === 'ende' ? 'ende' : 'start'; zeigeAlbum(); });
 /* Album-Knopf oben links im Flug */
