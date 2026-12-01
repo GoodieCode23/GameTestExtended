@@ -55,6 +55,15 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 #antworten.bilder .gt-option { flex-direction: column; gap: 2px; }
 #antworten.bilder small { font-size: 13px; line-height: 1.15; font-weight: 700; }
 #antworten.zwei-bilder { grid-template-columns: repeat(2, 1fr); }
+/* Auftrag: drei Ziele mit Symbol, erfüllte mit Haken */
+.auftrag-liste { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+.auftrag-liste li { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.7); font-size: 18px; font-weight: 700; }
+.auftrag-liste .ico { font-size: 30px; min-width: 40px; text-align: center; flex: 0 0 auto; white-space: nowrap; letter-spacing: -6px; }
+.auftrag-liste .txt { flex: 1 1 auto; }
+.auftrag-liste .zahl { font-variant-numeric: tabular-nums; color: var(--gt-ink-soft); }
+.auftrag-liste li.fertig { background: rgba(47,158,68,.14); }
+.auftrag-liste li.fertig .txt { text-decoration: line-through; text-decoration-color: rgba(47,158,68,.6); }
+#punkte { font: inherit; cursor: pointer; pointer-events: auto; border: 0; }
 /* Stufe wählen: drei große Knöpfe */
 .stufen-wahl { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .stufen-wahl .gt-option { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; align-items: center; text-align: left; column-gap: 10px; min-height: 76px; margin: 0; }
@@ -179,7 +188,7 @@ html.gt-ios .karte b { font-weight: 700; }
 <div id="loading" class="gt-loading">🦕 Die Urzeitinsel wird gebaut …</div>
 
 <div id="links" hidden>
-  <div class="zeile"><button type="button" class="gt-icon" id="album-knopf" data-action="album-flug" aria-label="Dino-Album" title="Dino-Album" hidden>📖</button><span class="gt-pill" id="punkte">⭐ 0 · 🦕 0/5</span></div>
+  <div class="zeile"><button type="button" class="gt-icon" id="album-knopf" data-action="album-flug" aria-label="Dino-Album" title="Dino-Album" hidden>📖</button><button type="button" class="gt-pill" id="punkte" data-action="auftrag-zeigen" aria-label="Punkte und Auftrag – antippen zeigt den Auftrag">⭐ 0 · 📜 0/3</button></div>
   <div class="zeile"><div id="vulkan" aria-label="Zeit bis zum Vulkanausbruch">🌋 <span class="stufen"><i></i><i></i><i></i><i></i></span> <span id="uhr">2:30</span></div><span class="gt-pill" id="bern-anzeige" aria-label="Bernstein in dieser Runde" hidden>🟠 0</span></div>
 </div>
 <div id="pfeil" hidden><svg viewBox="0 0 40 40" width="58" height="58"><polygon points="20,3 36,34 20,26 4,34" fill="#ff8a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
@@ -191,7 +200,7 @@ html.gt-ios .karte b { font-weight: 700; }
     <div class="gt-emoji" aria-hidden="true">🦕🌋🦖</div>
     <h1>Dino Vulcano</h1>
     <p>Flieg mit deinem <b>Flugsaurier</b> über die Urzeitinsel! Flieg über einen Dino – dann kommt sein Quiz.</p>
-    <p>Schaffst du <b>5 Quizze ohne Fehler</b>, bevor die <b>Vulkane</b> ausbrechen?</p>
+    <p>Jede Runde bekommst du einen <b>Auftrag</b>. Schaffst du ihn, bevor die <b>Vulkane</b> ausbrechen, kommen die <b>Sternschnuppen</b>! 🌠</p>
     <p class="gt-small">💻 Pfeiltasten oder W A S D · 📱 Steuerkreuz unten links oder mit dem Finger ziehen<br>▲ schneller · ▼ langsamer · Der Flugsaurier fliegt von allein.</p>
     <p class="gt-small stufe-zeile" id="stufe-zeile" hidden>Spielt als <b id="stufe-jetzt"></b> <button type="button" class="gt-btn gt-alt klein" data-action="stufe-aendern">ändern</button></p>
     <p class="gt-small" id="rekord"></p>
@@ -213,6 +222,15 @@ html.gt-ios .karte b { font-weight: 700; }
       <button type="button" class="gt-option" data-stufe="kl12"><span class="ico">🦕</span><b>1. und 2. Klasse</b><small>Namen, Futter, Größe, wahr oder falsch</small></button>
       <button type="button" class="gt-option" data-stufe="kl34"><span class="ico">🦖</span><b>3. und 4. Klasse</b><small>dazu Zeitalter, Gewicht, Länge in Metern</small></button>
     </div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="auftrag" hidden>
+  <div class="gt-card">
+    <h2 id="auftrag-titel">📜 Dein Auftrag</h2>
+    <ul class="auftrag-liste" id="auftrag-liste"></ul>
+    <p class="gt-small">Schaffst du alles, bevor die Vulkane ausbrechen, kommen die Sternschnuppen! 🌠<br>Tipp oben auf 📜, dann siehst du den Auftrag wieder.</p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="auftrag-los">▶ Los geht's!</button></div>
   </div>
 </section>
 

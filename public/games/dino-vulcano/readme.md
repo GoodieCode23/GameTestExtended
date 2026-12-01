@@ -23,16 +23,21 @@ gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Ze
 - Eine Runde dauert höchstens **2:30 Minuten Flugzeit**. Die Vulkane zeigen die Zeit: alle 37,5 Sekunden werden sie eine
   Stufe unruhiger (mehr und dunklerer Rauch, stärkere Glut, lauteres Grollen, ab Stufe 3 ein leichtes Beben).
   Nach 2:30 brechen sie aus. Der Ausbruch bleibt sanft: Ascheregen, langsame Glutfunken, tiefes Grollen.
-  Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem.
+  Dann fliegt der Flugsaurier ins Nest – die Punkte zählen trotzdem (Teilziele des Auftrags werden genannt).
 - Die Uhr läuft **nur im Flug**. Während Quiz und Lernkarte steht sie: Die Kinder können in Ruhe lesen.
-- **Ziel:** 5 Dino-Quizze ganz ohne Fehler. Dann erlöschen die Vulkane, und die Runde ist gewonnen.
-  Ein Quiz mit Fehler kommt trotzdem ins Album, zählt aber nicht für die 5.
+- **Ziel: ein Auftrag pro Runde** (`auftrag.js`) mit 3 Teilzielen, passend zur Stufe: ein Wissensziel
+  („Finde 2 Dinos aus der Kreidezeit“, „Finde einen Pflanzenfresser“, „… so lang wie ein Bus“), ein Quiz-Ziel
+  („Löse zwei Quizze ohne Fehler“) und ein Entdecker-Ziel (Dino-Ei, Fossil, 5 Bernstein, alle Ringe, Kristallhöhle).
+  Der Auftrag wird zu Beginn angesagt (und vorgelesen); oben zeigt „📜 1/3“ den Stand – antippen öffnet ihn, die Uhr
+  steht solange. Pfeil und Minikarte zeigen zuerst zu Dinos, die zum Auftrag passen.
+- **Sternschnuppen-Finale:** Alle 3 Ziele erfüllt → +500 Punkte, die Vulkane erlöschen, der Himmel wird abendlich,
+  Sterne und Sternschnuppen erscheinen, der Blick hebt sich zum Himmel.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
   (noch nicht entdeckte Dinos zuerst). Über unentdeckten Dinos schwebt ein „?“, entdeckte tragen ihren Namen.
 - **Album im Flug:** Der Knopf 📖 oben links öffnet das Dino-Album. Solange es offen ist, steht die Vulkan-Uhr;
   „Zurück“ führt wieder in den Flug.
 - Der **Megalodon** zieht vor der Küste seine Kreise und taucht ab und zu auf. Wer über ihn fliegt, bekommt ein
-  Sonder-Quiz (Punkte zählen, aber nicht für die 5 Dino-Quizze).
+  Sonder-Quiz (Punkte zählen, aber nicht für den Auftrag).
 
 ## Landschaft und Abenteuer im Flug
 

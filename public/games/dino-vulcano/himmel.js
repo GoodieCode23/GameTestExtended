@@ -8,6 +8,7 @@
    himmel.imFlug(an)      Schatten nur im Flug – im Menü und hinter Fenstern liegt die Szene unscharf unter dem Glas
    himmel.vorbereiten(kamera)  Shader mit und ohne Schatten vorab übersetzen (kein Ruckeln beim Umschalten)
    himmel.update(t, dt, { kamera, ziel, ausbruch, erloschen })   Kuppel folgt der Kamera, Schattenbereich dem Flugsaurier
+                          erloschen (Auftrag erfüllt): Abendhimmel mit Sternen und Sternschnuppen
 
    Schatten gibt es nur in einem Ausschnitt um den Flugsaurier (dort schaut das Kind hin) – das hält die
    Schattenkarte klein und scharf. Was außerhalb liegt, wirft keinen Schatten. */
@@ -24,13 +25,13 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
   const uni = {
     uSonne: { value: SONNE_RICHTUNG.clone() },
     uOben: { value: new THREE.Color(0x3d8fd6) }, uMitte: { value: new THREE.Color(0x8cc8ee) }, uHorizont: { value: scene.fog.color },
-    uDunkel: { value: 0 },
+    uDunkel: { value: 0 }, uAbend: { value: 0 },
   };
   const kuppel = new THREE.Mesh(new THREE.SphereGeometry(380, 24, 14), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: uni,
     vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
     fragmentShader: [
-      'varying vec3 vD;uniform vec3 uSonne;uniform vec3 uOben;uniform vec3 uMitte;uniform vec3 uHorizont;uniform float uDunkel;',
+      'varying vec3 vD;uniform vec3 uSonne;uniform vec3 uOben;uniform vec3 uMitte;uniform vec3 uHorizont;uniform float uDunkel;uniform float uAbend;',
       'void main(){',
       ' float h=max(vD.y,0.0);',
       ' vec3 c=mix(uHorizont,uMitte,smoothstep(0.0,0.22,h));',
@@ -39,6 +40,10 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
       ' c+=vec3(1.0,0.86,0.6)*(pow(s,8.0)*0.35+pow(s,64.0)*0.5)*(1.0-uDunkel);',
       ' c=mix(c,vec3(1.0,0.99,0.92),smoothstep(0.9975,0.999,s)*(1.0-uDunkel));',
       ' c=mix(c,vec3(0.52,0.46,0.45)*(0.8+0.3*h),uDunkel);',
+      /* Abend: oben tiefes Blau-Lila, am Horizont warmes Rosa-Orange */
+      ' vec3 abend=mix(vec3(1.0,0.62,0.45),vec3(0.42,0.28,0.55),smoothstep(0.0,0.25,h));',
+      ' abend=mix(abend,vec3(0.07,0.08,0.22),smoothstep(0.25,0.8,h));',
+      ' c=mix(c,abend,uAbend);',
       ' gl_FragColor=vec4(c,1.0);',
       '}'].join('\n'),
   }));
@@ -81,6 +86,34 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
     scene.add(w); wolken.push(w);
   }
 
+  /* ---------- Abend (Auftrag erfüllt): Sterne und Sternschnuppen, folgen der Kamera ---------- */
+  const abendGruppe = new THREE.Group(); abendGruppe.visible = false; scene.add(abendGruppe);
+  const sternPos = new Float32Array(260 * 3);
+  for (let i = 0; i < 260; i++) {
+    const zf = (k) => { const x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); };   // fester Zufall
+    const a = zf(1) * Math.PI * 2, hoehe = 0.15 + Math.pow(zf(2), 0.7) * 0.83, r = 360;
+    const ring = Math.sqrt(1 - hoehe * hoehe);
+    sternPos.set([Math.cos(a) * ring * r, hoehe * r, Math.sin(a) * ring * r], i * 3);
+  }
+  const sternGeo = new THREE.BufferGeometry(); sternGeo.setAttribute('position', new THREE.BufferAttribute(sternPos, 3));
+  const sterne = new THREE.Points(sternGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  sterne.renderOrder = -9; sterne.frustumCulled = false; abendGruppe.add(sterne);
+  /* Sternschnuppe: langer, schmaler Streifen (heller Kopf, Schweif verblasst), dreht sich in Flugrichtung */
+  const schweif = (() => {
+    const n = 64, d = new Uint8Array(n * 8 * 4);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < n; x++) {
+      const u = x / (n - 1), v = 1 - Math.abs(y - 3.5) / 4;
+      d.set([255, 250, 230, Math.round(255 * Math.pow(u, 2.2) * v * v)], (y * n + x) * 4);
+    }
+    const t = new THREE.DataTexture(d, n, 8, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  })();
+  const schnuppen = Array.from({ length: 5 }, () => {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schweif, transparent: true, depthWrite: false, fog: false, opacity: 0, blending: THREE.AdditiveBlending }));
+    sp.userData = { t: -1, warte: Math.random() * 2 };
+    abendGruppe.add(sp); return sp;
+  });
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+
   const windZeit = { value: 0 };
   let erlaubt = true, flug = false;
   const setze = () => { sonne.castShadow = erlaubt && flug; };
@@ -100,8 +133,36 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
       windZeit.value = t;
       if (kamera) kuppel.position.copy(kamera.position);
       uni.uDunkel.value += ((ausbruch ? 0.75 : 0) - uni.uDunkel.value) * Math.min(1, dt * 0.6);
-      halb.intensity = 0.78 - uni.uDunkel.value * 0.25;
-      sonne.intensity = 0.78 - uni.uDunkel.value * 0.45;
+      uni.uAbend.value += ((erloschen ? 1 : 0) - uni.uAbend.value) * Math.min(1, dt * 0.5);
+      const abend = uni.uAbend.value;
+      abendGruppe.visible = abend > 0.02;
+      if (abendGruppe.visible && kamera) {
+        abendGruppe.position.copy(kamera.position);
+        sterne.material.opacity = Math.max(0, abend - 0.25) * 1.2;
+        /* Sternschnuppen: starten vor der Kamera am Himmel und ziehen schräg nach unten */
+        kamera.getWorldDirection(v1); v1.y = 0; v1.normalize();
+        v2.set(-v1.z, 0, v1.x);   // rechts
+        schnuppen.forEach((sp) => {
+          const u = sp.userData;
+          if (u.t < 0) {
+            u.warte -= dt;
+            if (u.warte <= 0 && abend > 0.5) {
+              u.t = 0; u.dauer = 0.9 + Math.random() * 0.6; u.links = Math.random() < 0.5 ? -1 : 1;
+              u.start = v3.copy(v1).multiplyScalar(220).addScaledVector(v2, (Math.random() - 0.5) * 260).setY(kamera.position.y + 35 + Math.random() * 70).clone();   // 10–25° über dem Horizont: gut im Bild
+              u.weg = v2.clone().multiplyScalar(u.links * 120).setY(-40);
+            }
+            sp.material.opacity = 0; return;
+          }
+          u.t += dt / u.dauer;
+          if (u.t >= 1) { u.t = -1; u.warte = 0.4 + Math.random() * 1.4; sp.material.opacity = 0; return; }
+          sp.position.copy(u.start).addScaledVector(u.weg, u.t);
+          sp.scale.set(38, 1.6, 1);
+          sp.material.rotation = u.links > 0 ? -0.42 : Math.PI + 0.42;
+          sp.material.opacity = Math.sin(u.t * Math.PI) * abend;
+        });
+      }
+      halb.intensity = 0.78 - uni.uDunkel.value * 0.25 - abend * 0.22;
+      sonne.intensity = 0.78 - uni.uDunkel.value * 0.45 - abend * 0.3;
       if (ziel) {
         /* Schattenbereich folgt dem Flugsaurier – in Texel-Schritten, damit die Schatten nicht flimmern */
         const schritt = (BEREICH * 2) / sonne.shadow.mapSize.x;
@@ -112,8 +173,8 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
       for (const w of wolken) {
         w.position.x += WIND.x * w.userData.v * dt; w.position.z += WIND.z * w.userData.v * dt;
         if (Math.hypot(w.position.x, w.position.z) > 230) { w.position.x = -w.position.x * 0.9; w.position.z = -w.position.z * 0.9; }
-        const grau = erloschen ? 1 : 1 - uni.uDunkel.value * 0.45;
-        w.children.forEach((sp) => sp.material.color.setRGB(grau, grau * 0.98, grau * 0.96));
+        const grau = 1 - uni.uDunkel.value * 0.45, ab = uni.uAbend.value;   // abends rosa angehaucht und etwas dunkler
+        w.children.forEach((sp) => sp.material.color.setRGB(grau * (1 - ab * 0.12), grau * (0.98 - ab * 0.3), grau * (0.96 - ab * 0.2)));
       }
     },
   };

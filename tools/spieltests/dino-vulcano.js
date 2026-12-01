@@ -3,7 +3,7 @@
    Mit SPIEL.schnell = true entfallen die kurzen Wartezeiten nach richtigen Antworten und der Flug ins Nest.
    Geprüft wird auf Computer und Handy hoch: Start-Bildschirm, Album (17 Karten), Leiste des Kits (Pause, Ton,
    Alle Spiele), Steuerung (Pfeiltaste bzw. Steuerkreuz ≥ 48 px), ein Quiz mit einem Fehler (Erklärung, zählt nicht),
-   5 Quizze ohne Fehler → Vulkane erlöschen, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
+   Auftrag (3 Ziele) erfüllen → Sternschnuppen-Finale, Punkte in der Bestenliste, Album im Spielstand, „Nochmal spielen“.
    Album-Knopf im Flug (Uhr steht, zurück in den Flug). Abenteuer: Höhle, Ringflug, Aufwind.
    Sammeln: Bernstein, Dino-Ei, Fossil ausgraben (Pinsel), Album-Sterne und Abzeichen. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
@@ -15,6 +15,12 @@ async function starte(game, stufe = 'kl12') {
   await game.click('[data-screen="start"] [data-action="start"]');
   await game.waitForSelector('[data-screen="stufe"]', { state: 'visible' });
   await game.click(`[data-stufe="${stufe}"]`);
+  await auftragLos(game);
+}
+/* Rundenbeginn: Auftrag wird angesagt (3 Ziele), „Los geht's“ startet den Flug */
+async function auftragLos(game) {
+  await game.waitForSelector('[data-screen="auftrag"]', { state: 'visible' });
+  await game.click('[data-action="auftrag-los"]');
   await game.waitForFunction(() => SPIEL.state().phase === 'flug');
 }
 
@@ -93,6 +99,16 @@ export default async function (t) {
 
     await starte(game);
     t.check(`${size}: Stufe gewählt und gemerkt (1.–2. Klasse)`, (await game.evaluate(() => SPIEL.album().stufe)) === 'kl12');
+    const auftrag = await game.evaluate(() => SPIEL.auftrag());
+    t.check(`${size}: Auftrag mit 3 Zielen (Wissen, Quiz, Entdecken)`, auftrag.ziele.length === 3 && auftrag.ziele[1].art === 'ohneFehler', JSON.stringify(auftrag.ziele.map((z) => z.text)));
+    /* „📜“ oben zeigt den Auftrag, die Uhr steht solange */
+    await game.click('#punkte');
+    await game.waitForSelector('[data-screen="auftrag"]', { state: 'visible' });
+    const zeitAuftrag = await game.evaluate(() => SPIEL.state().zeit);
+    await game.waitForTimeout(300);
+    t.check(`${size}: Auftrag jederzeit ansehen, Uhr steht`, (await game.evaluate(() => SPIEL.state().zeit)) === zeitAuftrag && await game.locator('#auftrag-liste li').count() === 3);
+    if (size === 'handy') await t.shot(page, 'auftrag-handy');
+    await auftragLos(game);
 
     /* Leiste und Pause aus dem Kit */
     t.check(`${size}: Leiste mit Pause, Ton und Alle Spiele`,
@@ -148,29 +164,45 @@ export default async function (t) {
     await game.click('[data-action="steck-weiter"]');
     await game.waitForFunction(() => SPIEL.state().phase === 'flug');
 
-    /* 5 Quizze ohne Fehler → die Vulkane erlöschen */
-    for (let n = 0; n < 5; n++) {
-      const id = (await game.evaluate(() => SPIEL.offen()))[0];
-      await game.evaluate((x) => SPIEL.zuDino(x), id);
+    /* Fester Auftrag für den Test: 3 Quizze ohne Fehler, ein Pflanzenfresser, das Dino-Ei */
+    await game.evaluate(() => SPIEL.auftragSetzen([{ art: 'ohneFehler', n: 3 }, { art: 'essen', essen: 'pflanzen', n: 1 }, { art: 'ei', n: 1 }]));
+    const offen = await game.evaluate(() => SPIEL.offen().map((id) => ({ id, ...SPIEL.info(id) })));
+    const reihe = [offen.find((d) => d.essen === 'pflanzen'), ...offen.filter((d) => d.essen !== 'pflanzen')].slice(0, 3);
+    for (const d of reihe) {
+      await game.evaluate((x) => SPIEL.zuDino(x), d.id);
       await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
+      await quizLoesen(t, game, size);
+      await game.click('[data-action="steck-weiter"]');
+      await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    }
+    const halb = await game.evaluate(() => SPIEL.auftrag());
+    t.check(`${size}: Auftrag: Quizze und Pflanzenfresser erfüllt, Ei noch offen`, halb.ziele[0].fertig && halb.ziele[1].fertig && !halb.ziele[2].fertig && !halb.fertig, JSON.stringify(halb.ziele.map((z) => [z.art, z.wert, z.fertig])));
+    t.check(`${size}: Anzeige oben „📜 2/3“`, (await game.textContent('#punkte')).includes('📜 2/3'));
+    /* letztes Ziel: das Ei → Sternschnuppen-Finale */
+    const ei = (await game.evaluate(() => SPIEL.sammeln())).orte.ei;
+    /* liegt zufällig ein Dino neben dem Ei, startet erst sein Quiz – dann lösen und nochmal zum Ei */
+    for (let versuch = 0; versuch < 3; versuch++) {
+      await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), ei);
+      await game.waitForFunction(() => ['quiz', 'ende'].includes(SPIEL.state().phase) || !document.querySelector('[data-screen="ende"]').hidden, null, { timeout: 15000 });
+      if ((await game.evaluate(() => SPIEL.state().phase)) !== 'quiz') break;
       await quizLoesen(t, game, size);
       await game.click('[data-action="steck-weiter"]');
     }
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     st = await game.evaluate(() => SPIEL.state());
-    t.check(`${size}: Gewinn: Vulkane erloschen`, st.ausgang === 'gewonnen' && (await game.textContent('#ende-titel')).includes('erloschen'));
-    t.check(`${size}: Punkte 200 + 5 × 600 = 3200`, st.punkte === 3200, st.punkte);
+    t.check(`${size}: Auftrag erfüllt → Sternschnuppen-Finale`, st.ausgang === 'gewonnen' && (await game.textContent('#ende-titel')).includes('Auftrag erfüllt'));
+    t.check(`${size}: Punkte 200 + 3 × 600 + 500 Bonus = 2500 (+ 600 je Quiz, das am Ei dazwischenkam)`, st.punkte >= 2500 && (st.punkte - 2500) % 600 === 0, st.punkte);
     t.check(`${size}: Ende mit „Nochmal spielen“ und „🏠 Alle Spiele“`, await game.locator('[data-action="nochmal"]').isVisible() && await game.locator('[data-screen="ende"] a[href="../../#/"]').isVisible());
     await page.waitForSelector('.html-game-toast');
-    t.check(`${size}: Ergebnis gespeichert (3200 Punkte, Flugzeit)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === 3200 && page.scores[0].seconds >= 0 && page.scores[0].variant === 'kl12', JSON.stringify(page.scores));
+    t.check(`${size}: Ergebnis gespeichert (Punkte, Flugzeit, Stufe)`, page.scores.length === 1 && page.scores[0].game_key === t.game.key && page.scores[0].points === st.punkte && page.scores[0].seconds >= 0 && page.scores[0].variant === 'kl12', JSON.stringify(page.scores));
     /* Die App bündelt Spielstände (speichert höchstens einmal pro Sekunde) – kurz darauf warten */
-    const albumVoll = () => page.states.some((r) => r.game_key === t.game.key && Object.keys(r.data.dinos || {}).length === 6 && r.data.runden === 1);
+    const albumVoll = () => page.states.some((r) => r.game_key === t.game.key && Object.keys(r.data.dinos || {}).length >= 4 && r.data.runden === 1);
     for (let i = 0; i < 40 && !albumVoll(); i++) await page.waitForTimeout(100);
-    t.check(`${size}: Album im Spielstand (6 Dinos, 1 Runde)`, albumVoll(), JSON.stringify(page.states.at(-1)?.data));
+    t.check(`${size}: Album im Spielstand (4 Dinos, 1 Runde)`, albumVoll(), JSON.stringify(page.states.at(-1)?.data));
     await t.shot(page, `ende-${size}`);
 
     await game.click('[data-screen="ende"] [data-action="album"]');
-    t.check(`${size}: Album zeigt 6 entdeckte Dinos`, await game.locator('.karte:not(:disabled)').count() === 7); // + Flugsaurier
+    t.check(`${size}: Album zeigt die entdeckten Dinos`, await game.locator('.karte:not(:disabled)').count() >= 5); // + Flugsaurier
     t.check(`${size}: Album-Sterne: entdeckt + ohne Fehler = mindestens ⭐⭐`, (await game.textContent('#album-liste')).includes('⭐⭐'));
     await game.locator('.karte:not(:disabled)').first().click();
     await game.waitForSelector('[data-screen="steckbrief"]', { state: 'visible' });
@@ -178,6 +210,7 @@ export default async function (t) {
     await game.click('[data-action="steck-weiter"]');
     await game.click('[data-action="album-zurueck"]');
     await game.click('[data-action="nochmal"]');
+    await auftragLos(game);
     st = await game.evaluate(() => SPIEL.state());
     t.check(`${size}: „Nochmal spielen“ startet eine neue Runde`, st.phase === 'flug' && st.punkte === 0 && st.erledigt === 0 && st.zeit < 2);
   }
