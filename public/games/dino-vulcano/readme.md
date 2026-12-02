@@ -31,7 +31,12 @@ gestellt („Hast du genau gelesen?“). Die Kinder lernen Namen, Ernährung, Ze
   Der Auftrag wird zu Beginn angesagt (und vorgelesen); oben zeigt „📜 1/3“ den Stand – antippen öffnet ihn, die Uhr
   steht solange. Pfeil und Minikarte zeigen zuerst zu Dinos, die zum Auftrag passen.
 - **Sternschnuppen-Finale:** Alle 3 Ziele erfüllt → +500 Punkte, die Vulkane erlöschen, der Himmel wird abendlich,
-  Sterne und Sternschnuppen erscheinen, der Blick hebt sich zum Himmel.
+  Sterne, Sternschnuppen und ein buntes Sternen-Feuerwerk erscheinen, der Blick hebt sich zum Himmel. Das Finale
+  dauert 14 Sekunden zum Genießen; nach 4 Sekunden erscheint „👆 Tippen = weiter“.
+- **Freude-Effekte** (`jubel.js`, nur DOM/CSS): Konfetti aus der richtigen Antwort und „+100“, das zur Punkte-Anzeige
+  fliegt; goldenes Banner „Ziel geschafft!“ mit Konfetti für jedes Auftragsziel; „+1 🟠“ beim Bernstein, „⭕ 3/5“ bei
+  den Ringen; Sterne im Ergebnis ploppen nacheinander mit Ton auf (drei Sterne → Konfetti); nach einem Quiz ohne
+  Fehler dreht der Flugsaurier eine Freudenrolle. Bei „Bewegung reduzieren“ entfallen Konfetti und Flug.
 - Pfeil am Bildschirmrand und Minikarte zeigen zum nächsten Dino, der in dieser Runde noch fehlt
   (noch nicht entdeckte Dinos zuerst). Über unentdeckten Dinos schwebt ein „?“, entdeckte tragen ihren Namen.
 - **Album im Flug:** Der Knopf 📖 oben links öffnet das Dino-Album. Solange es offen ist, steht die Vulkan-Uhr;

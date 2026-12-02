@@ -63,9 +63,9 @@ async function quizLoesen(t, game, size, { fehler = false, pruefen = false } = {
         /* Fakten antippen → grüner Haken; alle drei → Lob */
         const fakten = game.locator('#steck-fakten li');
         await fakten.nth(0).locator('button').click();
-        await game.waitForSelector('#steck-fakten li.gelesen', { timeout: 10000 });
+        await game.waitForSelector('#steck-fakten li.gelesen', { timeout: t.zeit(10000) });
         t.check(`${size}: angetippter Fakt bekommt einen Haken`, await fakten.nth(0).evaluate((x) => x.classList.contains('gelesen')) && await game.locator('#steck-fakten li.gelesen').count() === 1);
-        for (const k of [1, 2]) { await fakten.nth(k).locator('button').click(); await game.waitForFunction((n) => document.querySelectorAll('#steck-fakten li.gelesen').length >= n, k + 1, { timeout: 10000 }); }
+        for (const k of [1, 2]) { await fakten.nth(k).locator('button').click(); await game.waitForFunction((n) => document.querySelectorAll('#steck-fakten li.gelesen').length >= n, k + 1, { timeout: t.zeit(10000) }); }
         t.check(`${size}: alle 3 Fakten angehört → Lob`, (await game.textContent('#steck-ziel')).includes('alle Fakten'));
         if (size === 'handy') await t.shot(game.page(), 'lernkarte-handy');
       }
@@ -86,7 +86,7 @@ export default async function (t) {
     const page = await t.newPage(options);
     await page.goto(t.url, { waitUntil: 'load' });
     const game = await t.frame(page);
-    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
     t.check(`${size}: Start-Bildschirm mit „🏠 Alle Spiele“`, await game.locator('[data-screen="start"] a[href="../../#/"][target="_top"]').isVisible());
 
@@ -180,13 +180,23 @@ export default async function (t) {
     t.check(`${size}: Anzeige oben „📜 2/3“`, (await game.textContent('#punkte')).includes('📜 2/3'));
     /* letztes Ziel: das Ei → Sternschnuppen-Finale */
     const ei = (await game.evaluate(() => SPIEL.sammeln())).orte.ei;
+    /* Handy: das Finale wirklich laufen lassen (Feuerwerk, „Tippen = weiter“) und fotografieren */
+    if (size === 'handy') await game.evaluate(() => { SPIEL.schnell = false; });
     /* liegt zufällig ein Dino neben dem Ei, startet erst sein Quiz – dann lösen und nochmal zum Ei */
     for (let versuch = 0; versuch < 3; versuch++) {
       await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), ei);
-      await game.waitForFunction(() => ['quiz', 'ende'].includes(SPIEL.state().phase) || !document.querySelector('[data-screen="ende"]').hidden, null, { timeout: 15000 });
+      await game.waitForFunction(() => ['quiz', 'finale', 'ende'].includes(SPIEL.state().phase), null, { timeout: t.zeit(15000) });
       if ((await game.evaluate(() => SPIEL.state().phase)) !== 'quiz') break;
       await quizLoesen(t, game, size);
       await game.click('[data-action="steck-weiter"]');
+    }
+    if (size === 'handy') {
+      await game.waitForSelector('#finale-weiter', { state: 'visible', timeout: t.zeit(15000) });
+      t.check('handy: Finale bleibt stehen, nach 4 s „Tippen = weiter“', await game.evaluate(() => SPIEL.state().phase === 'finale'));
+      await game.waitForTimeout(1200);   // Feuerwerk aufgehen lassen
+      await t.shot(page, 'finale-handy');
+      await game.click('#finale-weiter');
+      await game.evaluate(() => { SPIEL.schnell = true; });
     }
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     st = await game.evaluate(() => SPIEL.state());
@@ -244,36 +254,44 @@ export default async function (t) {
     const page = await t.newPage(t.DESK);
     await page.goto(t.url, { waitUntil: 'load' });
     const game = await t.frame(page);
-    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
     await starte(game);
     const o = (await game.evaluate(() => SPIEL.abenteuer())).orte;
     /* vor den Südeingang der Höhle setzen, Blick hinein – die Flughilfe führt hindurch, unter dem Dach */
     await game.evaluate((tu) => SPIEL.nach(tu.x + 3, tu.zB + 24, tu.x, tu.zA), o.tunnel);
-    await game.waitForFunction((tu) => SPIEL.abenteuer().tunnel && SPIEL.state().z < tu.zA - 2, o.tunnel, { timeout: 15000 });
+    await game.waitForFunction((tu) => SPIEL.abenteuer().tunnel && SPIEL.state().z < tu.zA - 2, o.tunnel, { timeout: t.zeit(15000) });
     const a1 = await game.evaluate(() => SPIEL.abenteuer());
     t.check('Abenteuer: durch die Höhle geflogen, unter dem Dach', a1.tunnel && a1.tunnelMaxHoehe < o.tunnel.rad * 0.95 + 4.6, a1.tunnelMaxHoehe.toFixed(2));
     t.check('Sammeln: Bernstein in der Höhle eingesammelt (Anzeige oben links)', (await game.evaluate(() => SPIEL.sammeln().bernstein)) >= 2 && (await game.textContent('#bern-anzeige')).includes('🟠'));
     /* Ringflug: vor den ersten Ring setzen – alle Ringe nacheinander, danach Turbo */
     const r0 = o.ringe[0];
     await game.evaluate((r) => SPIEL.nach(r.x - r.nx * 22, r.z - r.nz * 22, r.x, r.z), r0);
-    await game.waitForFunction(() => { const a = SPIEL.abenteuer(); return a.ringeGeschafft === a.ringe; }, null, { timeout: 20000 });
+    await game.waitForFunction(() => { const a = SPIEL.abenteuer(); return a.ringeGeschafft === a.ringe; }, null, { timeout: t.zeit(20000) });
     t.check(`Abenteuer: Ringflug ${o.ringe.length}/${o.ringe.length} geschafft`, true);
     /* Aufwind: über den Krater – der Flugsaurier steigt hoch über den Vulkan */
     const v = o.vulkane[0];
     await game.evaluate((x) => SPIEL.nach(x.x + x.r * 0.7, x.z, x.x, x.z), v);
-    await game.waitForFunction((x) => SPIEL.abenteuer().aufwind && SPIEL.state().y > x.top + 8, v, { timeout: 15000 });
+    await game.waitForFunction((x) => SPIEL.abenteuer().aufwind && SPIEL.state().y > x.top + 8, v, { timeout: t.zeit(15000) });
     t.check('Abenteuer: Aufwind trägt über den Vulkan', true);
     t.check('Abenteuer: Vulkan-Uhr lief dabei weiter (kein Anhalten)', (await game.evaluate(() => SPIEL.state().zeit)) > 3);
     /* Dino-Ei: drüberfliegen → ein Baby schlüpft und kommt ins Album */
     const so = (await game.evaluate(() => SPIEL.sammeln())).orte;
-    await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), so.ei);   // direkt daneben: unterwegs könnte ein Dino-Quiz starten
-    await game.waitForFunction(() => SPIEL.sammeln().eiGefunden && Object.keys(SPIEL.album().babys).length === 1, null, { timeout: 10000 });
+    /* direkt daneben; steht zufällig ein Dino am Ei, startet erst sein Quiz – lösen und nochmal hin */
+    for (let versuch = 0; versuch < 3; versuch++) {
+      await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), so.ei);
+      await game.waitForFunction(() => SPIEL.sammeln().eiGefunden || SPIEL.state().phase === 'quiz', null, { timeout: t.zeit(10000) });
+      if ((await game.evaluate(() => SPIEL.state().phase)) !== 'quiz') break;
+      await quizLoesen(t, game, 'computer');
+      await game.click('[data-action="steck-weiter"]');
+      await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    }
+    await game.waitForFunction(() => SPIEL.sammeln().eiGefunden && Object.keys(SPIEL.album().babys).length === 1, null, { timeout: t.zeit(10000) });
     t.check('Sammeln: Dino-Ei gefunden, Baby im Album', true);
     /* Fossil ausgraben: über ein Skelett → Ausgrabung, Uhr steht, Pinsel legt frei */
     const sk = so.skelette[0];
     await game.evaluate((k) => SPIEL.nach(k.x - 1.5, k.z, k.x, k.z), sk);
-    await game.waitForFunction(() => SPIEL.state().phase === 'graben' && !document.querySelector('[data-screen="graben"]').hidden, null, { timeout: 10000 });
+    await game.waitForFunction(() => SPIEL.state().phase === 'graben' && !document.querySelector('[data-screen="graben"]').hidden, null, { timeout: t.zeit(10000) });
     const zeitGraben = await game.evaluate(() => SPIEL.state().zeit);
     for (let k = 0; k < 4 && await game.locator('[data-action="pinsel"]').isVisible(); k++) await game.click('[data-action="pinsel"]');
     await game.waitForSelector('[data-action="graben-weiter"]', { state: 'visible' });
@@ -297,7 +315,7 @@ export default async function (t) {
     const page = await t.newPage(t.DESK);
     await page.goto(t.url, { waitUntil: 'load' });
     const game = await t.frame(page);
-    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
     await starte(game, 'kl34');
     await game.evaluate(() => { SPIEL.schnell = true; SPIEL.zuDino(SPIEL.offen()[0]); });
@@ -322,7 +340,7 @@ export default async function (t) {
     const page = await t.newPage(t.PHONE_QUER);
     await page.goto(t.url, { waitUntil: 'load' });
     const game = await t.frame(page);
-    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: 30000 });
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     t.check('handy-quer: Hinweis „Bitte dreh dein Gerät hochkant“', await game.locator('.gt-turn').isVisible() && (await game.textContent('.gt-turn')).includes('hochkant'));
     await t.shot(page, 'handy-quer');
   }
