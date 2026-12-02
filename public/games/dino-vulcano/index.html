@@ -187,8 +187,10 @@ html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option {
   justify-content: flex-start; text-align: left; font-size: 19px; font-weight: 600;
 }
 html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option + .gt-option::before {
-  content: ''; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--gt-ios-line);
+  content: ''; position: absolute; top: 0; left: 58px; right: 0; border-top: .5px solid var(--gt-ios-line);
 }
+/* Nummer in der Listenzeile im Fluss (nicht absolut), damit sie den Text nie überdeckt */
+html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .nr { position: static; transform: none; flex: none; }
 html.gt-ios #antworten:not(.bilder):not(.zwei):not(.zeitleiste) .gt-option::after { content: '›'; margin-left: auto; padding-left: 8px; font-size: 26px; font-weight: 400; color: #c7c7cc; }
 html.gt-ios #antworten .ico { width: 42px; height: 42px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; background: rgba(255,149,0,.14); font-size: 26px; }
 html.gt-ios #antworten.zwei .ico, html.gt-ios #antworten.zeitleiste .ico { background: none; }
