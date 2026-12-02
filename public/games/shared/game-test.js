@@ -57,4 +57,24 @@
       } catch (e) { /* nicht als JSON speicherbar */ }
     }
   };
+
+  /* Home-Bildschirm-App auf iPhone/iPad (iOS 26): iOS legt oben einen Glas-Verlauf über die Seite (etwa 40–45 pt
+     unter der Statusleiste) – Anzeigen und Knöpfe dort wirken verwaschen. Dann --gt-top (Kit, theme.css) tiefer setzen,
+     darunter liegt alles klar. Ohne Statusleiste (iPhone quer) bleibt es, wie es ist. Im Browser passiert nichts. */
+  function obenFrei() {
+    try {
+      var oben = window.top;
+      if (!embedded || oben.navigator.standalone !== true) return;
+      var probe = oben.document.createElement('div');
+      probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+      oben.document.body.appendChild(probe);
+      var leiste = probe.offsetHeight;
+      probe.remove();
+      var html = document.documentElement;
+      if (leiste > 0) { html.style.setProperty('--gt-top', Math.max(leiste + 44, 100) + 'px'); html.classList.add('gt-glas-oben'); }
+      else { html.style.removeProperty('--gt-top'); html.classList.remove('gt-glas-oben'); }
+    } catch (e) { /* fremde Seite oder alter Browser */ }
+  }
+  obenFrei();
+  window.addEventListener('resize', function () { setTimeout(obenFrei, 50); });
 })();

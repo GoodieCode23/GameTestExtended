@@ -335,6 +335,25 @@ export default async function (t) {
     t.check('Ausbruch: Ergebnis gespeichert (600 Punkte)', page.scores.length === 1 && page.scores[0].points === 600 && page.scores[0].seconds === 150 && page.scores[0].variant === 'kl34', JSON.stringify(page.scores));
   }
 
+  /* Home-Bildschirm-App auf dem iPhone (nachgestellt: navigator.standalone, Statusleiste 59 pt): iOS 26 legt oben
+     einen Glas-Verlauf über die Seite – game-test.js setzt --gt-top tiefer, Anzeigen und Knöpfe liegen darunter */
+  {
+    const page = await t.newPage(t.PHONE);
+    await page.addInitScript(() => {
+      if (window !== window.top) return;
+      Object.defineProperty(navigator, 'standalone', { get: () => true });
+      addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = 'div[style*="safe-area-inset-top"] { height: 59px !important; }'; document.head.appendChild(st); });
+    });
+    await page.goto(t.url, { waitUntil: 'load' });
+    const game = await t.frame(page);
+    await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
+    await ohneAnimation(game);
+    await starte(game);
+    const oben = await game.evaluate(() => ({ top: getComputedStyle(document.documentElement).getPropertyValue('--gt-top').trim(), pause: document.querySelector('.gt-bar, .gt-topbar, [data-gt-bar]')?.getBoundingClientRect().top ?? null, links: document.getElementById('links').getBoundingClientRect().top }));
+    t.check('App auf dem iPhone: Anzeigen unter dem Glas-Verlauf von iOS (--gt-top 103px)', oben.top === '103px' && oben.links >= 100, JSON.stringify(oben));
+    await t.shot(page, 'app-iphone');
+  }
+
   /* Handy quer: das Spiel ist für hochkant gebaut → „Bitte Gerät drehen“, Spiel pausiert */
   {
     const page = await t.newPage(t.PHONE_QUER);
