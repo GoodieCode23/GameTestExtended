@@ -3,9 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AuthProvider } from "./auth/AuthProvider";
 import App from "./App";
 import "./styles.css";
-import { appHoeheBeobachten } from "./lib/appHoehe";
 
-appHoeheBeobachten();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
