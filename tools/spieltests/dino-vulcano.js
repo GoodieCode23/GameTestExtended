@@ -180,13 +180,23 @@ export default async function (t) {
     t.check(`${size}: Anzeige oben „📜 2/3“`, (await game.textContent('#punkte')).includes('📜 2/3'));
     /* letztes Ziel: das Ei → Sternschnuppen-Finale */
     const ei = (await game.evaluate(() => SPIEL.sammeln())).orte.ei;
+    /* Handy: das Finale wirklich laufen lassen (Feuerwerk, „Tippen = weiter“) und fotografieren */
+    if (size === 'handy') await game.evaluate(() => { SPIEL.schnell = false; });
     /* liegt zufällig ein Dino neben dem Ei, startet erst sein Quiz – dann lösen und nochmal zum Ei */
     for (let versuch = 0; versuch < 3; versuch++) {
       await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), ei);
-      await game.waitForFunction(() => ['quiz', 'ende'].includes(SPIEL.state().phase) || !document.querySelector('[data-screen="ende"]').hidden, null, { timeout: 15000 });
+      await game.waitForFunction(() => ['quiz', 'finale', 'ende'].includes(SPIEL.state().phase), null, { timeout: 15000 });
       if ((await game.evaluate(() => SPIEL.state().phase)) !== 'quiz') break;
       await quizLoesen(t, game, size);
       await game.click('[data-action="steck-weiter"]');
+    }
+    if (size === 'handy') {
+      await game.waitForSelector('#finale-weiter', { state: 'visible', timeout: 15000 });
+      t.check('handy: Finale bleibt stehen, nach 4 s „Tippen = weiter“', await game.evaluate(() => SPIEL.state().phase === 'finale'));
+      await game.waitForTimeout(1200);   // Feuerwerk aufgehen lassen
+      await t.shot(page, 'finale-handy');
+      await game.click('#finale-weiter');
+      await game.evaluate(() => { SPIEL.schnell = true; });
     }
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible' });
     st = await game.evaluate(() => SPIEL.state());
@@ -267,7 +277,15 @@ export default async function (t) {
     t.check('Abenteuer: Vulkan-Uhr lief dabei weiter (kein Anhalten)', (await game.evaluate(() => SPIEL.state().zeit)) > 3);
     /* Dino-Ei: drüberfliegen → ein Baby schlüpft und kommt ins Album */
     const so = (await game.evaluate(() => SPIEL.sammeln())).orte;
-    await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), so.ei);   // direkt daneben: unterwegs könnte ein Dino-Quiz starten
+    /* direkt daneben; steht zufällig ein Dino am Ei, startet erst sein Quiz – lösen und nochmal hin */
+    for (let versuch = 0; versuch < 3; versuch++) {
+      await game.evaluate((e) => SPIEL.nach(e.x - 2, e.z, e.x, e.z), so.ei);
+      await game.waitForFunction(() => SPIEL.sammeln().eiGefunden || SPIEL.state().phase === 'quiz', null, { timeout: 10000 });
+      if ((await game.evaluate(() => SPIEL.state().phase)) !== 'quiz') break;
+      await quizLoesen(t, game, 'computer');
+      await game.click('[data-action="steck-weiter"]');
+      await game.waitForFunction(() => SPIEL.state().phase === 'flug');
+    }
     await game.waitForFunction(() => SPIEL.sammeln().eiGefunden && Object.keys(SPIEL.album().babys).length === 1, null, { timeout: 10000 });
     t.check('Sammeln: Dino-Ei gefunden, Baby im Album', true);
     /* Fossil ausgraben: über ein Skelett → Ausgrabung, Uhr steht, Pinsel legt frei */

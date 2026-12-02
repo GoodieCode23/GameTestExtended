@@ -36,12 +36,15 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 #pfeil span { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); font-size: 22px; }
 
 /* Steuerkreuz unten links (Touch) */
-#kreuz { position: fixed; z-index: 55; left: var(--gt-left); bottom: var(--gt-bottom); display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 2px; pointer-events: none; }
+/* Abstand unten: über dem Home-Balken des iPhones, auch wenn das Spiel im iframe keinen safe-area-Wert bekommt */
+:root { --unten: max(30px, calc(env(safe-area-inset-bottom) + 12px)); }
+@media (hover: hover) and (pointer: fine) { :root { --unten: var(--gt-bottom); } }
+#kreuz { position: fixed; z-index: 55; left: max(16px, var(--gt-left)); bottom: var(--unten); display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 2px; pointer-events: none; }
 #kreuz .gt-ctl { width: 62px; height: 62px; font-size: 28px; }
 #kreuz .gt-ctl:nth-child(1) { grid-area: 1 / 2; } #kreuz .gt-ctl:nth-child(2) { grid-area: 2 / 1; }
 #kreuz .gt-ctl:nth-child(3) { grid-area: 2 / 3; } #kreuz .gt-ctl:nth-child(4) { grid-area: 3 / 2; }
 @media (hover: hover) and (pointer: fine) { #kreuz { display: none; } }
-#mini { top: auto; bottom: var(--gt-bottom); }
+#mini { top: auto; bottom: var(--unten); }
 @media (hover: hover) and (pointer: fine) { #mini { top: calc(var(--gt-top) + 58px); bottom: auto; } }
 
 /* Quiz */
@@ -129,6 +132,41 @@ html.ausbruch body { background: linear-gradient(#8a7a78 0%, #d9b49a 40%, #e8cdb
 .steck-bild { display: block; width: min(240px, 60%); aspect-ratio: 4 / 3; margin: 0 auto -6px; object-fit: contain; }
 .sterne { font-size: 34px; letter-spacing: 3px; }
 .sterne .leer { opacity: .22; }
+/* Ergebnis: Sterne springen nacheinander auf (jubel) */
+.sterne.ploppen .stern { display: inline-block; animation: ploppen .5s cubic-bezier(.3,1.6,.5,1) both; }
+@keyframes ploppen { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Freude-Effekte (jubel.js): über allem, fängt keine Tipps ab */
+.jubel-ebene { position: fixed; inset: 0; z-index: 400; pointer-events: none; overflow: hidden; }
+.schnipsel { position: absolute; width: 9px; height: 14px; margin: -7px 0 0 -4px; border-radius: 2px; animation: schnipsel 1.3s cubic-bezier(.2,.7,.4,1) forwards; }
+.schnipsel.rund { width: 10px; height: 10px; border-radius: 50%; }
+@keyframes schnipsel {
+  0% { transform: translate(0,0) rotate(0); opacity: 1; }
+  45% { transform: translate(var(--dx), var(--dy)) rotate(calc(var(--dreh) * .5)); opacity: 1; }
+  100% { transform: translate(calc(var(--dx) * 1.2), calc(var(--dy) + var(--fall))) rotate(var(--dreh)); opacity: 0; }
+}
+.plus { position: absolute; transform: translate(-50%,-50%); font: 900 30px/1 var(--gt-font, system-ui); color: #ffd23f;
+  text-shadow: 0 2px 0 #b35c00, 0 0 12px rgba(255,190,60,.8), 0 3px 8px rgba(0,0,0,.35); white-space: nowrap; animation: plus-steigt .9s ease-out forwards; }
+.plus.fliegt { animation: plus-fliegt 1.1s cubic-bezier(.5,0,.6,1) forwards; }
+@keyframes plus-steigt { from { transform: translate(-50%,-30%) scale(.6); opacity: 0; } 25% { transform: translate(-50%,-70%) scale(1.15); opacity: 1; } to { transform: translate(-50%,-160%) scale(1); opacity: 0; } }
+@keyframes plus-fliegt {
+  0% { transform: translate(-50%,-50%) scale(.5); opacity: 0; }
+  25% { transform: translate(-50%,-110%) scale(1.2); opacity: 1; }
+  45% { transform: translate(-50%,-110%) scale(1.1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--zx)), calc(-50% + var(--zy))) scale(.45); opacity: .3; }
+}
+.huepft { animation: huepft .55s cubic-bezier(.3,1.8,.5,1); }
+@keyframes huepft { 0% { transform: scale(1); } 35% { transform: scale(1.28); } 100% { transform: scale(1); } }
+.jubel-banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%,-50%); max-width: calc(100% - 32px); padding: 14px 26px 12px; border-radius: 22px; text-align: center;
+  background: linear-gradient(180deg, #ffe680, #ffb21a); color: #5a2d00; box-shadow: 0 10px 30px rgba(0,0,0,.3), inset 0 2px 0 rgba(255,255,255,.7);
+  animation: banner 2.4s cubic-bezier(.3,1.4,.5,1) forwards; }
+.jubel-banner b { display: block; font-size: 26px; font-weight: 900; }
+.jubel-banner small { display: block; margin-top: 2px; font-size: 16px; font-weight: 700; }
+@keyframes banner { 0% { transform: translate(-50%,-50%) scale(.3); opacity: 0; } 15% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 85% { transform: translate(-50%,-50%) scale(1); opacity: 1; } 100% { transform: translate(-50%,-80%) scale(.9); opacity: 0; } }
+/* Finale: „Tippen = weiter“ */
+#finale-weiter { position: fixed; z-index: 60; left: 50%; bottom: var(--unten); transform: translateX(-50%); animation: atmen 1.6s ease-in-out infinite; }
+@keyframes atmen { 50% { opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .huepft, .jubel-banner, #finale-weiter, .sterne.ploppen .stern { animation: none; } }
 .fakten { text-align: left; margin: 8px 0; padding-left: 0; list-style: none; }
 .fakten li { font-size: 17px; line-height: 1.35; padding: 6px 0 6px 34px; position: relative; }
 .fakten li::before { content: '🦴'; position: absolute; left: 2px; top: 5px; }
@@ -226,6 +264,7 @@ html.gt-ios .karte b { font-weight: 700; }
 <div id="pfeil" hidden><svg viewBox="0 0 40 40" width="58" height="58"><polygon points="20,3 36,34 20,26 4,34" fill="#ff8a1f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg></div>
 <canvas id="mini" class="hud hidden" width="220" height="220"></canvas>
 <div id="kreuz" class="gt-touch-only" hidden></div>
+<button type="button" class="gt-pill" id="finale-weiter" data-action="finale-weiter" hidden>👆 Tippen = weiter</button>
 
 <section class="gt-screen" data-screen="start" hidden>
   <div class="gt-card">

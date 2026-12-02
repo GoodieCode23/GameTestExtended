@@ -28,9 +28,11 @@ import { ARTIKEL, farbeVon, guthaben, hat, stilVon, waehle } from './laden.js';
 import { baueNestDeko } from './nest.js';
 import { baueInsel } from './insel.js';
 import { createTon } from './ton.js';
+import { banner, huepfen, konfetti, plus } from './jubel.js';
 
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
+const FINALE_GEWONNEN = 14;   // Sekunden Sternschnuppen-Finale mit Feuerwerk, bevor das Ende-Fenster kommt
 const RUNDE = 150, STUFE = RUNDE / 4, BONUS = 500;      // Sekunden je Runde, je Vulkanstufe; Punkte für den erfüllten Auftrag
 
 /* ---------- Kit ---------- */
@@ -271,12 +273,22 @@ function update(dt) {
     P.x += Math.sin(P.yaw) * sp * dt; P.z += -Math.cos(P.yaw) * sp * dt;
     const zielY = nd > 12 ? Math.max(9, insel.hoehe(P.x, P.z) + 7) : insel.NEST.y + 0.7;
     P.y += (zielY - P.y) * Math.min(1, dt * 1.6);
-    if ((S.finale > 6 || (nd < 1.5 && S.finale > 2.5)) || TEST_SCHNELL()) zeigeEnde();
+    /* Auftrag erfüllt: lange genug zum Genießen (Sternschnuppen, Feuerwerk), nach ein paar Sekunden mit Tippen überspringbar */
+    if (S.ausgang === 'gewonnen') {
+      if (S.finale > 4 && $('finale-weiter').hidden) $('finale-weiter').hidden = false;
+      if (S.finale > FINALE_GEWONNEN || TEST_SCHNELL()) zeigeEnde();
+    } else if ((S.finale > 6 || (nd < 1.5 && S.finale > 2.5)) || TEST_SCHNELL()) zeigeEnde();
   }
 
   ptero.group.position.set(P.x, P.y, P.z);
   const steigen = Math.max(-0.3, Math.min(0.3, (insel.hoehe(P.x, P.z) + 6.5 - P.y) * 0.05));
   ptero.group.rotation.set(steigen, -P.yaw, -P.turn * 0.55);
+  if (S.rolle > 0) {
+    S.rolle += dt / 1.1;
+    const u = Math.min(1, S.rolle), e = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+    ptero.group.rotation.z += e * Math.PI * 2; ptero.group.position.y += Math.sin(u * Math.PI) * 1.2;
+    if (u >= 1) S.rolle = 0;
+  }
   const flatter = fliegt || menu || S.phase === 'finale' ? Math.min(1, 0.25 + Math.max(0, P.tempo - 1) * 1.5 + Math.max(0, steigen) * 2 + (Math.sin(t * 0.7) > 0.6 ? 0.5 : 0)) : 0.2;
   ptero.schlagen(t, flatter);
   fluegelUhr += dt * (0.6 + flatter);
@@ -368,16 +380,18 @@ function update(dt) {
   insel.update(t, dt, { stufe: stufe(), ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen', kamera: camera });
   /* echte Schatten nur im Flug (im Menü und hinter Fenstern liegt die Szene unscharf unter dem Glas) */
   himmel.imFlug(fliegt || S.phase === 'finale');
-  himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen' });
+  const knall = himmel.update(t, dt, { kamera: camera, ziel: P, ausbruch: S.ausgang === 'ausbruch', erloschen: S.ausgang === 'gewonnen', feuerwerk: S.ausgang === 'gewonnen' && S.finale > 2.5 });
+  if (knall && S.phase === 'finale') ton.feuerwerk();
   abenteuer.update(t, dt, camera);
   nestDeko.update(t);
   if (fliegt && S.stand) {
     const ab = abenteuer.stand();
+    if (ab.ringeGeschafft > (S.ringeGezeigt || 0)) { S.ringeGezeigt = ab.ringeGeschafft; plus(`⭕ ${ab.ringeGeschafft}/${ab.ringe}`, null, beimFlieger()); if (ab.ringeGeschafft >= ab.ringe) konfetti(beimFlieger(), { n: 26 }); }
     if ((ab.ringeGeschafft >= ab.ringe && !S.stand.ringe) || (ab.tunnel && !S.stand.hoehle)) { S.stand.ringe ||= ab.ringeGeschafft >= ab.ringe; S.stand.hoehle ||= ab.tunnel; pruefeAuftrag(); }
   }
   const ev = sammeln.update(t, dt, { P, fliegt: fliegt && !FOTO(), kamera: camera });
-  if (ev.bernstein) { S.bernstein += ev.bernstein; album.bernstein += ev.bernstein; if (ev.muecke) album.muecke = true; speichereAlbum(); S.stand.bernstein = S.bernstein; pruefeAuftrag(); }
-  if (ev.ei) { album.babys[ev.ei.id] = true; speichereAlbum(); kit.toast(`🐣 Ein Baby-${ev.ei.name} ist geschlüpft! Es ist jetzt in deinem Album.`, 3200); S.stand.ei = true; pruefeAuftrag(); }
+  if (ev.bernstein) { S.bernstein += ev.bernstein; album.bernstein += ev.bernstein; if (ev.muecke) album.muecke = true; speichereAlbum(); S.stand.bernstein = S.bernstein; pruefeAuftrag(); plus(`+${ev.bernstein} 🟠`, $('bern-anzeige'), beimFlieger()); }
+  if (ev.ei) { album.babys[ev.ei.id] = true; speichereAlbum(); kit.toast(`🐣 Ein Baby-${ev.ei.name} ist geschlüpft! Es ist jetzt in deinem Album.`, 3200); konfetti(beimFlieger(), { n: 30 }); S.stand.ei = true; pruefeAuftrag(); }
   else if (ev.hinweis && fliegt) kit.toast(ev.hinweis, 3000);
   if (ev.graben && fliegt) { starteGraben(ev.graben); return; }
   const hinweis = extra.update(t, dt, { spieler: P, fliegt });
@@ -433,6 +447,8 @@ function zeichneMini(ziel, t) {
   c.fillStyle = '#e8590c'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke(); c.restore();
 }
 
+/* ungefähr dort, wo der Flugsaurier im Bild ist (Kamera hinter ihm, unteres Drittel) */
+const beimFlieger = () => ({ x: innerWidth / 2, y: innerHeight * 0.6 });
 function zeigeHud() {
   $('punkte').textContent = `⭐ ${S.punkte} · 📜 ${auftragZahl()}/${S.auftrag ? S.auftrag.ziele.length : 3}`;
   $('bern-anzeige').textContent = `🟠 ${S.bernstein || 0}`; $('bern-anzeige').hidden = !S.bernstein;
@@ -459,7 +475,7 @@ function setPhase(p) {
 }
 
 function neueRunde() {
-  Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0, auftragFertig: false });
+  Object.assign(S, { zeit: 0, punkte: 0, perfekt: 0, mega: false, ausgang: null, finale: 0, auftragFertig: false, rolle: 0, ringeGezeigt: 0 });
   S.erledigt = new Set();
   megaGesehen = false; if (extra) extra.neueRunde(); if (abenteuer) abenteuer.neueRunde(); if (sammeln) sammeln.neueRunde(album);
   S.bernstein = 0;
@@ -495,8 +511,9 @@ function pruefeAuftrag() {
   S.auftrag.ziele.forEach((z) => {
     if (!S.erfuellt.has(z.id) && fortschritt(z, S.stand) >= z.n) {
       S.erfuellt.add(z.id);
-      ton.fakt();
-      kit.toast(`✅ ${z.text}`, 2600);
+      ton.ziel();
+      banner(`${z.icon} Ziel geschafft!`, z.text);
+      setTimeout(() => huepfen($('punkte')), 900);
     }
   });
   zeigeHud();
@@ -603,6 +620,7 @@ function antworte(i, b) {
       const w = album.wiederholen[Q.d.id]; if (w) { album.wiederholen[Q.d.id] = w.filter((x) => x !== f.typ); if (!album.wiederholen[Q.d.id].length) delete album.wiederholen[Q.d.id]; }
     }
     b.classList.add('gt-good');
+    konfetti(b, { n: 18 }); plus('+100', $('punkte'), b);
     $('rueckmeldung').textContent = ['✅ Richtig! Super!', '✅ Richtig! Toll gemacht!', '✅ Genau!'][Math.floor(Math.random() * 3)];
     ton.richtig();
     ton.sprich('Richtig!');
@@ -632,7 +650,7 @@ function quizFertig() {
   const sterne = Q.richtig;
   const ohneFehler = sterne === Q.fragen.length;
   let bonus = 0;
-  if (ohneFehler) { bonus = 300; S.punkte += bonus; if (!Q.sonder) S.perfekt++; }
+  if (ohneFehler) { bonus = 300; S.punkte += bonus; if (!Q.sonder) S.perfekt++; S.rolle = -1; }
   if (!Q.sonder) { S.stand.quizze.push({ d: Q.d, ohneFehler }); pruefeAuftrag(); }
   if (Q.sonder) { album.megalodon = Math.max(album.megalodon || 0, sterne); album.megalodonEntdeckt = true; }
   else { S.erledigt.add(Q.d.id); album.dinos[Q.d.id] = Math.max(album.dinos[Q.d.id] ?? 0, sterne); }
@@ -656,7 +674,13 @@ function zeigeSteckbrief(d, { modus = 'album', sterne = null, punkte = null, ohn
   $('steck-name').textContent = d.name;
   const st = sterne ?? (d.id === 'megalodon' ? album.megalodon : sterneVon(d).n) ?? 0;
   $('steck-sterne').hidden = d.id === 'pteranodon' || lernen;
-  $('steck-sterne').innerHTML = `${'⭐'.repeat(st)}<span class="leer">${'⭐'.repeat(3 - st)}</span>`;
+  $('steck-sterne').innerHTML = `${'<span class="stern">⭐</span>'.repeat(st)}<span class="leer">${'⭐'.repeat(3 - st)}</span>`;
+  /* Ergebnis: Sterne ploppen nacheinander auf, jeder mit eigenem Ton; alle drei → Konfetti */
+  $('steck-sterne').classList.toggle('ploppen', ergebnis);
+  if (ergebnis) {
+    [...$('steck-sterne').querySelectorAll('.stern')].forEach((el, i) => { el.style.animationDelay = `${0.25 + i * 0.35}s`; setTimeout(() => ton.stern(i), 250 + i * 350); });
+    if (st === 3) setTimeout(() => konfetti($('steck-sterne'), { n: 30, streu: 1.3 }), 1200);
+  }
   $('steck-punkte').textContent = punkte != null ? `+${punkte} Punkte${ohneFehler ? ' – alles richtig! 🎉' : ''}` : '';
   $('steck-punkte').hidden = punkte == null;
   const fakten = d.fakten.slice(0, 3);
@@ -776,6 +800,7 @@ function steckWeiter() {
   if (S.auftragFertig) { starteFinale('gewonnen'); return; }
   kit.show(null);
   setPhase('flug');
+  if (S.rolle === -1) { S.rolle = 0.001; ton.richtig(); }   // Freudenrolle nach einem Quiz ohne Fehler
 }
 
 /* ---------- Finale: Vulkane erlöschen (gewonnen) oder brechen sanft aus ---------- */
@@ -797,6 +822,7 @@ function starteFinale(ausgang) {
 }
 async function zeigeEnde() {
   if (S.phase === 'ende') return;
+  $('finale-weiter').hidden = true;
   setPhase('ende');
   ton.musik(false);
   const gewonnen = S.ausgang === 'gewonnen';
@@ -1089,6 +1115,7 @@ addEventListener('keydown', (e) => {
 });
 knopf('vorlesen-steck', () => ton.sprich(steckText));
 knopf('steck-weiter', steckWeiter);
+knopf('finale-weiter', () => { if (S.phase === 'finale') zeigeEnde(); });
 knopf('pinsel', pinsel);
 knopf('graben-weiter', grabenWeiter);
 input.on('aktion', () => { if (S.phase === 'menu' && !document.querySelector('[data-screen="start"]').hidden) starten(); });

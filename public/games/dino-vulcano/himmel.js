@@ -9,6 +9,7 @@
    himmel.vorbereiten(kamera)  Shader mit und ohne Schatten vorab übersetzen (kein Ruckeln beim Umschalten)
    himmel.update(t, dt, { kamera, ziel, ausbruch, erloschen })   Kuppel folgt der Kamera, Schattenbereich dem Flugsaurier
                           erloschen (Auftrag erfüllt): Abendhimmel mit Sternen und Sternschnuppen
+                          feuerwerk: bunte Sternen-Feuerwerke (Finale); gibt die Zahl neuer Feuerwerke zurück
 
    Schatten gibt es nur in einem Ausschnitt um den Flugsaurier (dort schaut das Kind hin) – das hält die
    Schattenkarte klein und scharf. Was außerhalb liegt, wirft keinen Schatten. */
@@ -107,11 +108,34 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
     }
     const t = new THREE.DataTexture(d, n, 8, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
   })();
-  const schnuppen = Array.from({ length: 5 }, () => {
+  const schnuppen = Array.from({ length: 8 }, () => {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: schweif, transparent: true, depthWrite: false, fog: false, opacity: 0, blending: THREE.AdditiveBlending }));
     sp.userData = { t: -1, warte: Math.random() * 2 };
     abendGruppe.add(sp); return sp;
   });
+  /* Sternen-Feuerwerk im Finale: bunte Funken-Kugeln, die aufgehen, sinken und verglühen */
+  const funke = (() => {   // runder, weicher Funke (heller Kern, leuchtender Rand)
+    const n = 32, d = new Uint8Array(n * n * 4);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x - n / 2 + 0.5, y - n / 2 + 0.5) / (n / 2), a = Math.max(0, 1 - r);
+      const kern = Math.max(0, 1 - r * 2.6);
+      d.set([255, 255, 255, Math.round(255 * Math.min(1, kern + a * a * 0.9))], (y * n + x) * 4);
+    }
+    const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  })();
+  const FW_N = 110, FW_FARBEN = [0xffd23f, 0xff7ab8, 0x7df9ff, 0x8cff8c, 0xc58cff, 0xffa64d];
+  const feuer = Array.from({ length: 5 }, () => {
+    const pos = new Float32Array(FW_N * 3), geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ map: funke, size: 14, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    pts.frustumCulled = false; pts.visible = false; abendGruppe.add(pts);
+    const vel = Array.from({ length: FW_N }, (_, i) => {
+      const y = 1 - (i + 0.5) / FW_N * 2, r = Math.sqrt(1 - y * y), a = i * 2.39996;   // gleichmäßig auf der Kugel
+      return new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
+    });
+    return { pts, pos, vel, t: -1, mitte: new THREE.Vector3(), farbe: 0 };
+  });
+  let fwWarte = 0.6;
   const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
 
   const windZeit = { value: 0 };
@@ -129,7 +153,9 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
       } catch { /* egal – dann eben beim ersten Bild */ }
       setze();
     },
-    update(t, dt, { kamera, ziel, ausbruch = false, erloschen = false } = {}) {
+    /** gibt die Zahl der Feuerwerke zurück, die in diesem Bild aufgehen (für den Ton) */
+    update(t, dt, { kamera, ziel, ausbruch = false, erloschen = false, feuerwerk = false } = {}) {
+      let knall = 0;
       windZeit.value = t;
       if (kamera) kuppel.position.copy(kamera.position);
       uni.uDunkel.value += ((ausbruch ? 0.75 : 0) - uni.uDunkel.value) * Math.min(1, dt * 0.6);
@@ -160,6 +186,29 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
           sp.material.rotation = u.links > 0 ? -0.42 : Math.PI + 0.42;
           sp.material.opacity = Math.sin(u.t * Math.PI) * abend;
         });
+        /* Feuerwerk: neue Kugel vor der Kamera, hoch am Himmel */
+        fwWarte -= dt;
+        if (feuerwerk && abend > 0.4 && fwWarte <= 0) {
+          const f = feuer.find((x) => x.t < 0);
+          if (f) {
+            f.t = 0; knall++;
+            f.mitte.copy(v1).multiplyScalar(170).addScaledVector(v2, (Math.random() - 0.5) * Math.min(150, 120 * (kamera.aspect || 1))).setY(kamera.position.y + 60 + Math.random() * 40);
+            f.pts.material.color.setHex(FW_FARBEN[Math.floor(Math.random() * FW_FARBEN.length)]);
+            f.pts.visible = true;
+          }
+          fwWarte = 0.5 + Math.random() * 0.8;
+        }
+        feuer.forEach((f) => {
+          if (f.t < 0) return;
+          f.t += dt;
+          const d = 1.9, u = f.t / d;
+          if (u >= 1) { f.t = -1; f.pts.visible = false; return; }
+          const r = 40 * (1 - Math.pow(1 - Math.min(1, u * 1.6), 3)), fall = 16 * u * u;
+          f.vel.forEach((v, i) => f.pos.set([f.mitte.x + v.x * r, f.mitte.y + v.y * r - fall, f.mitte.z + v.z * r], i * 3));
+          f.pts.geometry.attributes.position.needsUpdate = true;
+          f.pts.material.opacity = (u < 0.1 ? u / 0.1 : 1 - Math.pow((u - 0.1) / 0.9, 1.5)) * abend;
+          f.pts.material.size = (16 - u * 7) * Math.min(2, devicePixelRatio || 1) / 1.5 * (innerWidth < 600 ? 1 : 1.3);
+        });
       }
       halb.intensity = 0.78 - uni.uDunkel.value * 0.25 - abend * 0.22;
       sonne.intensity = 0.78 - uni.uDunkel.value * 0.45 - abend * 0.3;
@@ -176,6 +225,7 @@ export function baueHimmel(scene, renderer, { mobil = false } = {}) {
         const grau = 1 - uni.uDunkel.value * 0.45, ab = uni.uAbend.value;   // abends rosa angehaucht und etwas dunkler
         w.children.forEach((sp) => sp.material.color.setRGB(grau * (1 - ab * 0.12), grau * (0.98 - ab * 0.3), grau * (0.96 - ab * 0.2)));
       }
+      return knall;
     },
   };
 }

@@ -128,6 +128,9 @@ export function createTon() {
       return sprache.speak(text, opt) !== false;
     },
     /* Fakt angehört: fröhliches Zwei-Ton-Pling */
+    ziel() { [784, 988, 1175, 1568].forEach((f, i) => note(f, i * 0.08, 0.28, { type: 'triangle', vol: 0.1 })); },
+    stern(i = 0) { const f = 880 * Math.pow(1.26, i); note(f, 0, 0.16, { type: 'sine', vol: 0.1 }); note(f * 2, 0.04, 0.2, { type: 'sine', vol: 0.04 }); },
+    feuerwerk() { rausch(0, 0.5, { freq: 900, q: 0.5, vol: 0.05, typ: 'bandpass' }); [1319, 1568, 1976].forEach((f, i) => note(f, 0.05 + i * 0.05, 0.3, { type: 'sine', vol: 0.035 })); },
     fakt() { note(784, 0, 0.14, { type: 'triangle', vol: 0.11 }); note(1047, 0.1, 0.26, { type: 'triangle', vol: 0.11 }); },
     stillSprechen() { sprache.stop(); },
   };
