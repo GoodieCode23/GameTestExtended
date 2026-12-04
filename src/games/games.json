@@ -423,5 +423,38 @@
         }
       ]
     }
+  },
+  {
+    "key": "einhorn-regenbogen",
+    "type": "html",
+    "saveKey": "einhorn_regenbogen_v1",
+    "title": "Einhorn Regenbogen",
+    "description": "Galoppiere mit deinem Einhorn über die Zuckerwatte-Strecke, sammle Regenbogen-Portale und weiche den Schlammlöchern aus!",
+    "age": "5–10 Jahre",
+    "zielgruppe": "kinder",
+    "orientation": "any",
+    "status": "beta",
+    "emoji": "🦄🌈",
+    "color": "linear-gradient(135deg, #ffa8e0, #b57bff)",
+    "highscore": {
+      "better": "high",
+      "pointsLabel": "Punkte",
+      "pointsIcon": "🌈",
+      "rule": "Bestes Ergebnis je Spieler und Stufe: meiste Punkte nach 90 Sekunden.",
+      "variants": [
+        {
+          "id": "einfach",
+          "label": "🌸 Einfach"
+        },
+        {
+          "id": "mittel",
+          "label": "🦄 Mittel"
+        },
+        {
+          "id": "schwer",
+          "label": "⚡ Schwer"
+        }
+      ]
+    }
   }
 ]

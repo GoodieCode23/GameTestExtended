@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<title>Einhorn Regenbogen</title>
+<style>
+/* Einhorn Regenbogen: Candy-Farben über die Variablen des Kits, Anzeigen und Steuerung über der Szene */
+:root {
+  --gt-ink: #4a2361; --gt-ink-soft: #7d5296;
+  --gt-sky-1: #c79bff; --gt-sky-2: #ffd3ee;
+  --gt-panel: rgba(255, 255, 255, .9);
+  --gt-glass: rgba(255, 255, 255, .5);
+  --gt-backdrop: rgba(120, 40, 130, .38);
+  --gt-primary-1: #ff7ad1; --gt-primary-2: #d44fe0;
+  --gt-secondary-1: #b8a2ff; --gt-secondary-2: #8a6cff;
+  --gt-accent: #ff4fa8;
+  --gt-active: rgba(255, 130, 220, .9);
+  --gt-option-bg: #fff4fb; --gt-option-border: #ffc6ea;
+  --gt-toast: rgba(110, 40, 130, .9);
+  --gt-shadow: 0 4px 14px rgba(140, 40, 120, .25);
+  /* Abstand unten: über dem Home-Balken des iPhones, auch wenn das Spiel im iframe keinen safe-area-Wert bekommt */
+  --unten: max(26px, calc(env(safe-area-inset-bottom) + 12px));
+}
+@media (hover: hover) and (pointer: fine) { :root { --unten: var(--gt-bottom); } }
+body { background: linear-gradient(#c79bff, #ffc6e8 55%, #ffe3f2); }
+#gl { touch-action: none; }
+
+/* Anzeigen oben links (oben rechts liegt die Leiste des Kits) */
+#hud { flex-direction: column; align-items: flex-start; gap: 7px; max-width: calc(100% - var(--gt-bar-space) - 20px); }
+#hud .zeile { display: flex; gap: 7px; align-items: center; }
+#hud .gt-pill { pointer-events: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; }
+#punkte-pill { font-size: 20px; min-width: 82px; font-variant-numeric: tabular-nums; background: linear-gradient(#ffffff, #fff0fa); }
+#punkte-pill .mal { font-size: 13px; color: #fff; background: linear-gradient(90deg, #ff5c8a, #ffd93d, #4fc3ff, #c86bff); border-radius: 99px; padding: 1px 6px; }
+#bogen { gap: 2px !important; padding: 8px 9px !important; }
+#bogen i { width: 8px; height: 20px; border-radius: 6px; background: #f1e4f2; box-shadow: inset 0 -2px 0 rgba(0,0,0,.08); transition: background .2s, transform .2s; }
+#bogen i.an { transform: scaleY(1.12); box-shadow: inset 0 -3px 0 rgba(0,0,0,.12), 0 0 8px rgba(255,255,255,.9); }
+#bogen.turbo { background: linear-gradient(90deg, #ffe0ef, #fff7c9, #dcffec, #dff1ff, #f0e0ff); animation: glimmer .6s infinite alternate; }
+@keyframes glimmer { to { filter: brightness(1.12) saturate(1.2); } }
+#herzen { letter-spacing: 1px; font-size: 17px; }
+#herzen span { display: inline-block; transition: transform .2s; }
+#herzen span.leer { filter: grayscale(1) opacity(.45); }
+#herzen span.bricht { animation: bricht .6s ease-out; }
+@keyframes bricht { 0% { transform: scale(1.6); } 30% { transform: scale(1.3) rotate(-15deg); } 60% { transform: scale(.9) rotate(10deg); } 100% { transform: none; } }
+#zeit { font-variant-numeric: tabular-nums; font-size: 16px; }
+#zeit .balken { width: 46px; height: 8px; border-radius: 9px; background: #f2e2f4; overflow: hidden; }
+#zeit .balken b { display: block; height: 100%; width: 0; border-radius: 9px; background: linear-gradient(90deg, #ff7ad1, #b77bff); }
+#kraefte:empty { display: none; }
+#kraefte { font-size: 18px; }
+.huepft { animation: huepft .45s cubic-bezier(.3,1.8,.5,1); }
+@keyframes huepft { 40% { transform: scale(1.22); } }
+
+/* Serie (Portale nacheinander) */
+#serie { position: fixed; z-index: 45; left: 50%; top: calc(var(--gt-top) + 96px); transform: translateX(-50%); pointer-events: none;
+  font-weight: 900; font-size: 22px; color: #fff; padding: 6px 16px; border-radius: 99px;
+  background: linear-gradient(90deg, #ff5c8a, #ff9a3c, #ffd93d, #6be38a, #4fc3ff, #7d7bff, #c86bff); box-shadow: var(--gt-shadow);
+  text-shadow: 0 2px 3px rgba(80,0,60,.35); opacity: 0; transition: opacity .3s; white-space: nowrap; }
+#serie.zeigen { opacity: 1; animation: huepft .45s cubic-bezier(.3,1.8,.5,1); }
+
+/* Steuerung (Touch): unten links ◀ ▶, unten rechts Springen */
+#steuerung-links, #steuerung-rechts { bottom: var(--unten); }
+#steuerung-links { left: max(14px, var(--gt-left)); }
+#steuerung-rechts { right: max(14px, var(--gt-right)); }
+#steuerung-links .gt-ctl, #steuerung-rechts .gt-ctl { width: 76px; height: 76px; font-size: 32px; background: rgba(255, 255, 255, .42); border-color: rgba(255, 255, 255, .9); color: #8a3fa8; }
+#steuerung-rechts .gt-ctl { width: 84px; height: 84px; background: linear-gradient(rgba(255,170,230,.6), rgba(200,140,255,.6)); color: #fff; text-shadow: 0 2px 3px rgba(90,0,90,.35); }
+
+/* Countdown */
+#zaehler { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+#zaehler b { font-size: clamp(90px, 26vmin, 190px); font-weight: 900; color: #fff; -webkit-text-stroke: 4px #e04fb0;
+  text-shadow: 0 8px 0 #b03a9a, 0 14px 28px rgba(120,0,100,.4); animation: zaehlen .9s ease-out both; }
+#zaehler b.los { font-size: clamp(70px, 20vmin, 150px); }
+@keyframes zaehlen { 0% { transform: scale(2.2); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(.85); opacity: 0; } }
+
+/* Turbo: Regenbogen-Leuchten am Rand */
+#turbo-rand { position: fixed; inset: 0; z-index: 30; pointer-events: none; opacity: 0; transition: opacity .5s;
+  box-shadow: inset 0 0 50px 10px rgba(255,255,255,.7), inset 0 0 110px 30px rgba(255,120,220,.45); }
+#turbo-rand.an { opacity: 1; animation: rand 1.2s linear infinite; }
+@keyframes rand { 0% { filter: hue-rotate(0deg); } 100% { filter: hue-rotate(360deg); } }
+
+/* Start und Ende */
+.titel { margin: 2px 0 6px; font-size: clamp(30px, 8vw, 40px); line-height: 1.05; font-weight: 900;
+  background: linear-gradient(90deg, #ff4f8f, #ff9a3c, #f5c400, #39c46b, #2fa8ff, #7a5cff, #c44fe8); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #fff) drop-shadow(0 3px 4px rgba(150,40,140,.25)); }
+.gt-card { border: 4px solid #ffe0f3; box-shadow: 0 12px 40px rgba(120, 30, 110, .38), inset 0 0 0 2px #fff; }
+.start-bild { font-size: 58px; line-height: 1; margin-top: -4px; animation: schweben 2.4s ease-in-out infinite; }
+@keyframes schweben { 50% { transform: translateY(-6px) rotate(-3deg); } }
+.stufen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0 4px; }
+.stufen .gt-option { margin: 0; padding: 8px 4px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 92px; }
+.stufen .ico { font-size: 32px; line-height: 1.1; }
+.stufen b { font-size: 17px; }
+.stufen small { font-size: 12.5px; color: var(--gt-ink-soft); font-weight: 700; line-height: 1.2; }
+.stufen [aria-pressed="true"] { border-color: #e04fb0; background: linear-gradient(#fff, #ffe1f4); box-shadow: 0 0 0 3px rgba(255,120,210,.35); }
+.legende { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 8px 0 2px; font-size: 14px; font-weight: 800; color: var(--gt-ink-soft); }
+.legende span { white-space: nowrap; }
+.rekord { font-weight: 800; color: #b03a9a; min-height: 1.3em; }
+.ende-punkte { font-size: 44px; font-weight: 900; color: #c03aa0; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.sterne { font-size: 40px; letter-spacing: 4px; min-height: 52px; }
+.sterne .stern { display: inline-block; animation: ploppen .5s cubic-bezier(.3,1.6,.5,1) both; }
+.sterne .leer { filter: grayscale(1) opacity(.3); }
+@keyframes ploppen { from { transform: scale(0) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.beute { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0; }
+.beute span { background: #fff1fa; border: 2px solid #ffd3ee; border-radius: 99px; padding: 3px 10px; font-weight: 800; font-size: 15px; }
+.bonus { font-weight: 800; color: var(--gt-ink-soft); font-size: 15px; }
+.neu-rekord { display: inline-block; font-weight: 900; color: #fff; background: linear-gradient(90deg, #ff5c8a, #ffb02e); border-radius: 99px; padding: 4px 14px; animation: huepft .6s .4s both; }
+
+/* Freude-Effekte (jubel.js) */
+.jubel-ebene { position: fixed; inset: 0; z-index: 75; pointer-events: none; overflow: hidden; }
+.plus { position: absolute; transform: translate(-50%, -50%); font-weight: 900; font-size: 24px; color: #fff; white-space: nowrap;
+  -webkit-text-stroke: 1.5px #d6409e; text-shadow: 0 2px 4px rgba(120,0,90,.35); animation: aufsteigen 1s ease-out forwards; }
+.plus.gross { font-size: 34px; -webkit-text-stroke-color: #8a4cff; }
+.plus.minus { color: #8a5230; -webkit-text-stroke: 1.5px #fff; text-shadow: 0 2px 4px rgba(80,40,10,.4); }
+@keyframes aufsteigen { 0% { transform: translate(-50%, -30%) scale(.6); opacity: 0; } 20% { transform: translate(-50%, -80%) scale(1.15); opacity: 1; } 100% { transform: translate(-50%, -260%) scale(1); opacity: 0; } }
+.flieg { position: absolute; font-size: 30px; transform: translate(-50%, -50%); animation: fliegen .75s cubic-bezier(.5,0,.8,.6) forwards; }
+.flieg.still { animation: none; opacity: 0; }
+@keyframes fliegen { 0% { transform: translate(-50%, -50%) scale(1.3); } 100% { transform: translate(calc(-50% + var(--zx)), calc(-50% + var(--zy))) scale(.5); opacity: .7; } }
+.schnipsel { position: absolute; width: 10px; height: 14px; border-radius: 2px; transform: translate(-50%, -50%); animation: schnipsel 1.6s cubic-bezier(.2,.7,.4,1) forwards; }
+.schnipsel.rund { border-radius: 50%; width: 11px; height: 11px; }
+.schnipsel.form { width: auto; height: auto; font-size: 18px; font-style: normal; }
+@keyframes schnipsel {
+  0% { transform: translate(-50%, -50%) scale(.4); opacity: 1; }
+  35% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--dreh) * .4)); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx) * 1.2), calc(-50% + var(--dy) + var(--fall))) rotate(var(--dreh)); opacity: 0; } }
+.jubel-banner { position: absolute; left: 50%; top: 30%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  max-width: calc(100% - 30px); padding: 12px 24px; border-radius: 24px; text-align: center;
+  background: linear-gradient(135deg, #ff7ad1, #b77bff); border: 4px solid #fff; color: #fff; box-shadow: 0 10px 30px rgba(140,30,140,.4);
+  animation: banner 2.2s ease-out forwards; }
+.jubel-banner b { font-size: clamp(22px, 6vw, 32px); font-weight: 900; text-shadow: 0 2px 3px rgba(90,0,90,.35); }
+.jubel-banner small { font-size: 16px; font-weight: 800; }
+.jubel-banner small:empty { display: none; }
+@keyframes banner { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0; } 12% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; } 20% { transform: translate(-50%, -50%) scale(1); } 85% { opacity: 1; } 100% { transform: translate(-50%, -60%) scale(.95); opacity: 0; } }
+.klecks { position: absolute; width: var(--g); height: var(--g); transform: rotate(var(--dreh)); opacity: 0;
+  background: radial-gradient(circle at 50% 50%, #7a4a2c 0 34%, transparent 35%),
+    radial-gradient(circle at 18% 30%, #7a4a2c 0 12%, transparent 13%), radial-gradient(circle at 82% 26%, #7a4a2c 0 10%, transparent 11%),
+    radial-gradient(circle at 76% 80%, #7a4a2c 0 13%, transparent 14%), radial-gradient(circle at 22% 78%, #7a4a2c 0 9%, transparent 10%),
+    radial-gradient(circle at 50% 6%, #7a4a2c 0 7%, transparent 8%);
+  filter: drop-shadow(0 2px 0 rgba(255,255,255,.45));
+  animation: klecks 1.2s ease-out forwards; }
+@keyframes klecks { 0% { transform: rotate(var(--dreh)) scale(.2); opacity: 0; } 12% { transform: rotate(var(--dreh)) scale(1.1); opacity: .9; } 65% { opacity: .85; transform: rotate(var(--dreh)) scale(1) translateY(6px); } 100% { opacity: 0; transform: rotate(var(--dreh)) scale(.95) translateY(24px); } }
+/* breite Bildschirme: Start-Fenster links, rechts daneben das Einhorn */
+@media (min-aspect-ratio: 5/4) and (min-width: 800px) {
+  [data-screen="start"] { justify-content: flex-start; padding-left: max(5vw, var(--gt-left)); background: linear-gradient(90deg, rgba(120,40,130,.42), rgba(120,40,130,.05) 70%); }
+  [data-screen="start"] .gt-card { max-width: 470px; }
+}
+.nur-touch { display: none; }
+@media (pointer: coarse) { .nur-touch { display: block; } .nur-maus { display: none; } }
+@media (max-width: 380px) { #hud .gt-pill { padding: 5px 9px; } #punkte-pill { font-size: 18px; min-width: 72px; } #herzen { font-size: 15px; } }
+.sterne:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .start-bild, #turbo-rand.an, #bogen.turbo { animation: none; } }
+</style>
+</head>
+<body>
+<div class="gt-stage"><canvas id="gl" aria-label="Zuckerwatte-Strecke mit Einhorn"></canvas></div>
+<div class="gt-loading" id="laden">🦄 Das Einhorn putzt sich …</div>
+<div id="turbo-rand"></div>
+
+<div class="gt-hud" id="hud" hidden>
+  <div class="zeile">
+    <span class="gt-pill" id="punkte-pill" aria-label="Punkte">🌈 <span id="punkte">0</span></span>
+    <span class="gt-pill" id="bogen" aria-label="Regenbogen-Leiste"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="zeile">
+    <span class="gt-pill" id="herzen" aria-label="Herzen"></span>
+    <span class="gt-pill" id="zeit" aria-label="Zeit"><span id="sek">90</span><span class="balken"><b id="zeit-balken"></b></span></span>
+    <span class="gt-pill" id="kraefte"></span>
+  </div>
+</div>
+<div id="serie" aria-live="polite"></div>
+<div id="zaehler" aria-live="assertive"></div>
+
+<div class="gt-controls gt-left gt-touch-only" id="steuerung-links" hidden></div>
+<div class="gt-controls gt-right gt-touch-only" id="steuerung-rechts" hidden></div>
+
+<section class="gt-screen" data-screen="start" hidden>
+  <div class="gt-card">
+    <div class="start-bild" aria-hidden="true">🦄🌈</div>
+    <h1 class="titel">Einhorn Regenbogen</h1>
+    <p>Lauf mit deinem Einhorn 90 Sekunden über die Zuckerwatte-Strecke. Sammle Regenbogen-Portale und süße Sachen. Pass auf die Schlammlöcher auf!</p>
+    <div class="stufen" role="group" aria-label="Stufe wählen">
+      <button type="button" class="gt-option" data-stufe="einfach" aria-pressed="false"><span class="ico">🌸</span><b>Einfach</b><small>gemütlich · 5 Herzen</small></button>
+      <button type="button" class="gt-option" data-stufe="mittel" aria-pressed="false"><span class="ico">🦄</span><b>Mittel</b><small>flotter · 3 Herzen</small></button>
+      <button type="button" class="gt-option" data-stufe="schwer" aria-pressed="false"><span class="ico">⚡</span><b>Schwer</b><small>sehr schnell · 3 Herzen</small></button>
+    </div>
+    <p class="rekord" id="rekord"></p>
+    <div class="legende" aria-label="Punkte"><span>💖 10</span><span>⭐ 15</span><span>🧁 20</span><span>🍭 25</span><span>💎 50</span><span>👑 100</span><span>🌈 100+</span></div>
+    <p class="gt-small nur-maus">⌨️ ← → Spur wechseln · ↑ oder Leertaste springen</p>
+    <p class="gt-small nur-touch">👆 ◀ ▶ oder wischen: Spur wechseln · ▲ oder nach oben wischen: springen</p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" id="ende-bild" aria-hidden="true">🏆</div>
+    <h1 id="ende-titel">Geschafft!</h1>
+    <div class="sterne" id="ende-sterne" aria-label="Sterne"></div>
+    <div class="ende-punkte" id="ende-punkte">0</div>
+    <p id="ende-text"></p>
+    <div class="beute" id="ende-beute"></div>
+    <p class="bonus" id="ende-bonus"></p>
+    <p id="ende-rekord"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="stufe">🌸 Andere Stufe</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<script src="../shared/vendor/three-r128.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
