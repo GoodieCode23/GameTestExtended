@@ -107,7 +107,21 @@ async function run(key) {
     const test = (await import(pathToFileURL(path.join(DIR, `${key}.js`)).href)).default;
     await test(t);
   } catch (e) {
-    check('Test läuft bis zum Ende', false, e.message.split('\n')[0]);
+    /* Wo es hängt: Zeile im Test, Foto jeder offenen Seite (fehler-*.png) und – falls das Spiel window.SPIEL hat – sein Zustand */
+    const zeile = (e.stack || '').split('\n').find((l) => l.includes('spieltests/'));
+    check('Test läuft bis zum Ende', false, e.message.split('\n')[0] + (zeile ? ` – ${zeile.match(/spieltests\/[^):]+:\d+/)[0]}` : ''));
+    let n = 0;
+    for (const c of contexts) {
+      for (const p of c.pages()) {
+        n++;
+        await p.screenshot({ path: path.join(OUT, `${key}-fehler-${n}.png`), timeout: 30000 }).catch(() => {});
+        const zustand = await Promise.race([
+          gameFrame(p).then((f) => f.evaluate(() => (window.SPIEL && SPIEL.state ? JSON.stringify(SPIEL.state()) : ''))).catch(() => ''),
+          new Promise((r) => setTimeout(() => r(''), 5000)),
+        ]);
+        if (zustand) lines.push(`      Seite ${n}: ${zustand.slice(0, 400)}`);
+      }
+    }
   }
   check('keine JavaScript-Fehler', errors.length === 0, [...new Set(errors)].join(' | '));
   for (const c of contexts) await c.close();
