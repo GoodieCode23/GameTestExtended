@@ -629,7 +629,8 @@ window.SPIEL = {
   state: () => ({
     phase: S.phase, stufe: S.stufe, t: S.t, punkte: S.punkte, herzen: S.herzen, max: S.max, spur: E.spur, x: E.x, y: E.y, v: S.v,
     turbo: S.turbo, bogen: S.bogen, serie: S.serie, magnet: S.magnet, schild: S.schild, gesammelt: { ...S.gesammelt },
-    portale: S.portale, schlamm: S.schlammTreffer, dinge: dinge ? dinge.liste.length : 0, ausgang: S.ausgang, unverwundbar: S.unverwundbar,
+    portale: S.portale, schlamm: S.schlammTreffer, dinge: dinge ? dinge.liste.length : 0,
+    vorne: dinge ? dinge.liste.reduce((m, o) => (o.z < 0 ? Math.min(m, -o.z) : m), 999) : 999, ausgang: S.ausgang, unverwundbar: S.unverwundbar,
   }),
   /* etwas in eine Spur legen, abstand Einheiten vor dem Einhorn */
   setze(art, spur, abstand = 14, y) { const o = dinge.neu(art, spur * SPUR, -abstand, y); if (o && ARTEN[art].punkte > 0) S.maxMoeglich += ARTEN[art].punkte * STUFEN[S.stufe].faktor; return !!o; },

@@ -1144,7 +1144,8 @@ window.SPIEL = {
   /* nur für den Test: festen Auftrag setzen, z. B. [{ art: 'ohneFehler', n: 3 }, { art: 'essen', essen: 'pflanzen', n: 1 }, { art: 'ei', n: 1 }] */
   auftragSetzen(ziele) { S.auftrag = { ziele: ziele.map((z, i) => ({ ...z, id: i, ...zielText(z) })) }; S.erfuellt = new Set(); zeigeHud(); },
   info: (id) => { const d = DINOS.find((x) => x.id === id); return d && { essen: d.essen, zeit: d.zeit, laenge: d.laenge }; },
-  quality: () => quality && quality.stufe,
+  /* Detailstufe lesen oder setzen (0 = volle Qualität … 2 = einfachste) – setzen für Tests mit echtem Zeichnen */
+  quality: (st) => { if (quality && st != null) quality.set(st); return quality && quality.stufe; },
 };
 
 /* ---------- Start ---------- */

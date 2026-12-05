@@ -7,6 +7,10 @@
    Album-Knopf im Flug (Uhr steht, zurück in den Flug). Abenteuer: Höhle, Ringflug, Aufwind.
    Sammeln: Bernstein, Dino-Ei, Fossil ausgraben (Pinsel), Album-Sterne und Abzeichen. Nest: Museum, Zeitstrahl, Laden. Am Computer zusätzlich: Vulkanausbruch nach 2:30 (Punkte zählen trotzdem). Handy quer: „Bitte Gerät drehen“. */
 
+/* Langer Durchlauf über die ganze Insel: im ausführlichen Test (--zeichnen) nur die Fotos echt zeichnen. Jedes Bild auf
+   der CPU machte den Test sonst 3–15 Minuten lang und unzuverlässig; echtes Zeichnen prüft smoke.js --zeichnen. */
+export const zeichnen = 'nur-fotos';
+
 /* Fenster blenden mit einer kurzen Animation ein – Playwright wartet vor jedem Klick darauf. Im Test abschalten. */
 const ohneAnimation = (game) => game.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; }' });
 
