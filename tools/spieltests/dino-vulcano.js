@@ -88,6 +88,9 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
+    /* Mit echtem Zeichnen ohne Grafikkarte (CI) schafft die CPU nur wenige Bilder/s. Das Spiel ginge dort von selbst
+       auf die einfachste Stufe, aber erst nach 60 Bildern – so lange würden Klicks ins Zeitlimit laufen. */
+    if (t.zeichnen) await game.evaluate(() => SPIEL.quality(2));
     t.check(`${size}: Start-Bildschirm mit „🏠 Alle Spiele“`, await game.locator('[data-screen="start"] a[href="../../#/"][target="_top"]').isVisible());
 
     /* Album vom Start aus: 15 Dinos + 2 Sonderkarten, noch alles verdeckt */
@@ -256,6 +259,7 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
+    if (t.zeichnen) await game.evaluate(() => SPIEL.quality(2));
     await starte(game);
     const o = (await game.evaluate(() => SPIEL.abenteuer())).orte;
     /* vor den Südeingang der Höhle setzen, Blick hinein – die Flughilfe führt hindurch, unter dem Dach */
@@ -317,6 +321,7 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
+    if (t.zeichnen) await game.evaluate(() => SPIEL.quality(2));
     await starte(game, 'kl34');
     await game.evaluate(() => { SPIEL.schnell = true; SPIEL.zuDino(SPIEL.offen()[0]); });
     await game.waitForFunction(() => SPIEL.state().phase === 'quiz');
@@ -348,6 +353,7 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
     await ohneAnimation(game);
+    if (t.zeichnen) await game.evaluate(() => SPIEL.quality(2));
     await starte(game);
     const oben = await game.evaluate(() => ({ top: getComputedStyle(document.documentElement).getPropertyValue('--gt-top').trim(), pause: document.querySelector('.gt-bar, .gt-topbar, [data-gt-bar]')?.getBoundingClientRect().top ?? null, links: document.getElementById('links').getBoundingClientRect().top }));
     t.check('App auf dem iPhone: Anzeigen unter dem Glas-Verlauf von iOS (--gt-top 103px)', oben.top === '103px' && oben.links >= 100, JSON.stringify(oben));

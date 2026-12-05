@@ -41,13 +41,14 @@ export default async function (t) {
 
     t.check('computer: Leiste mit Pause, Ton und Alle Spiele',
       await game.locator('.gt-bar [aria-label="Pause"]').isVisible() && await game.locator('.gt-bar a[href="../../#/"][target="_top"]').isVisible());
-    const t0 = await game.evaluate(() => SPIEL.state().t);
     await game.click('.gt-bar [aria-label="Pause"]');
     t.check('computer: Pause-Fenster', await game.locator('[data-gt="pause"]').isVisible());
+    /* erst messen, wenn die Pause steht – mit echtem 3D-Zeichnen dauert der Klick selbst schon mehrere Bilder */
+    const t0 = await game.evaluate(() => SPIEL.state().t);
     await page.waitForTimeout(400);
     const t1 = await game.evaluate(() => SPIEL.state().t);
     await game.click('[data-gt="weiter"]');
-    t.check('computer: in der Pause steht die Uhr', Math.abs(t1 - t0) < 0.25, `${t0.toFixed(2)} → ${t1.toFixed(2)}`);
+    t.check('computer: in der Pause steht die Uhr', Math.abs(t1 - t0) < 0.06, `${t0.toFixed(2)} → ${t1.toFixed(2)}`);
 
     await page.keyboard.press('ArrowLeft');
     await warte(game, () => SPIEL.state().x < -2.2);
@@ -78,17 +79,23 @@ export default async function (t) {
 
     /* Seitenspur ausweichen: Schlamm in Spur 0, Einhorn bleibt links */
     await game.evaluate(() => SPIEL.setze('schlamm', 0, 10));
-    await page.waitForTimeout(1300);
+    await warte(game, () => SPIEL.state().dinge === 0);
     t.check('computer: Schlamm in einer anderen Spur trifft nicht', await game.evaluate(() => SPIEL.state().schlamm === 1));
 
     /* über Schlamm springen */
+    /* Absprung nach Spielzeit, nicht nach Wanduhr: ohne Grafikkarte läuft das Spiel langsamer als die echte Zeit
+       (dt ist je Bild gedeckelt). Darum drückt der Test die Leertaste im Bild, in dem der Schlamm 4,5 vorne liegt. */
     await game.evaluate(() => SPIEL.setze('schlamm', -1, 9));
-    await warte(game, () => SPIEL.state().dinge > 0);
-    await game.waitForFunction(() => { const o = SPIEL.state(); return o.v > 0; });
-    const v = await game.evaluate(() => SPIEL.state().v);
-    await page.waitForTimeout(Math.max(0, (9 - 4.5) / v * 1000 - 50));
-    await page.keyboard.press('Space');
-    await page.waitForTimeout(1200);
+    await game.evaluate(() => new Promise((fertig) => {
+      const schau = () => {
+        if (SPIEL.state().vorne > 4.5) { requestAnimationFrame(schau); return; }
+        dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ' }));
+        dispatchEvent(new KeyboardEvent('keyup', { code: 'Space', key: ' ' }));
+        fertig();
+      };
+      schau();
+    }));
+    await warte(game, () => SPIEL.state().dinge === 0);
     t.check('computer: Sprung über ein Schlammloch', await game.evaluate(() => SPIEL.state().schlamm === 1), await game.evaluate(() => JSON.stringify(SPIEL.state())));
 
     /* Seifenblase schützt einmal */
@@ -117,7 +124,7 @@ export default async function (t) {
     await game.evaluate(() => { SPIEL.setze('stern', 1, 10); SPIEL.setze('schlamm', -1, 8); });
     await warte(game, (p) => SPIEL.state().punkte > p, p0);
     t.check('computer: im Turbo doppelte Punkte (Stern aus der anderen Spur: 15 × 1,5 × 2 = 45)', await game.evaluate((p) => SPIEL.state().punkte - p === 45, p0), await game.evaluate((p) => SPIEL.state().punkte - p, p0));
-    await page.waitForTimeout(900);
+    await warte(game, () => SPIEL.state().dinge === 0);
     t.check('computer: im Turbo stört Schlamm nicht', await game.evaluate(() => SPIEL.state().herzen === 2));
     await t.shot(page, 'turbo-computer');
     await warte(game, () => SPIEL.state().turbo <= 0, null, 9000);

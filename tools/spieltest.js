@@ -25,6 +25,9 @@
      t.check(text, ok, detail)   eine Prüfung melden
      t.shot(page, name)          Screenshot nach test-ergebnisse/<key>-<name>.png
      t.zeit(ms)                  eigene Wartezeit (timeout); mit --zeichnen viermal so lang (CPU zeichnet jedes Bild)
+     t.zeichnen                  true bei --zeichnen: das Spiel läuft dann oft nur mit wenigen Bildern/s, und
+                                 die Spielzeit (dt je Bild gedeckelt) bleibt hinter der echten Zeit zurück – nach
+                                 Spielzustand warten, nie nach festen Millisekunden
      t.DESK, t.TABLET, t.PHONE   übliche Größen für Computer, Tablet (iPad quer) und Handy (iPhone),
      t.PHONE_QUER                Handy quer gehalten. Tablet und Handy mit hoher Pixeldichte wie die echten Geräte.
                                  Von Spielen mit Spielfläche die laufende Szene auf Handy hoch und quer mit t.shot
@@ -92,6 +95,7 @@ async function run(key) {
     },
     frame: gameFrame,
     zeit: (ms) => (opts.zeichnen ? ms * 4 : ms),
+    zeichnen: !!opts.zeichnen,
     async shot(page, name) {
       if (!opts.zeichnen) await zeichnenAn(page, true);
       await page.screenshot({ path: path.join(OUT, `${key}-${name}.png`) });
