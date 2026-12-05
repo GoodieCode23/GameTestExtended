@@ -284,6 +284,10 @@ Die Browser-Werkzeuge öffnen mehrere Seiten gleichzeitig (`--parallel`, Standar
 - Ein Durchspiel-Test soll lokal unter einer Minute bleiben.
 - **Mit echtem 3D** (`--zeichnen`, ausführlicher Test) gelten längere Zeitlimits: `smoke.js` 60 s je Schritt und
   höchstens 2 Seiten gleichzeitig, `spieltest.js` 90 s. Ohne `--zeichnen` bleiben sie kurz (20 s bzw. Playwright-Standard).
+  Mit echtem 3D läuft die Spielzeit langsamer als die echte Zeit (`dt` je Bild gedeckelt): nie Millisekunden
+  abwarten, bis etwas im Spiel passiert, sondern auf den Spielzustand warten (Beispiel: Sprung über Schlamm in
+  `tools/spieltests/einhorn-regenbogen.js`). Lange Durchläufe mit schwerer Szene (Dino Vulcano) schreiben
+  `export const zeichnen = 'nur-fotos'` in die Testdatei: dann zeichnet auch der ausführliche Test nur für `t.shot` echt.
 - **Zufall im Spiel:** Prüfungen nicht an einen bestimmten Hinweistext hängen, wenn das Spiel je nach Aufgabe
   verschiedene Texte zeigt – auf das Gemeinsame prüfen (z. B. Lernwörter: jeder Hinweis beginnt mit „🤔“).
 

@@ -28,6 +28,10 @@
      t.zeichnen                  true bei --zeichnen: das Spiel läuft dann oft nur mit wenigen Bildern/s, und
                                  die Spielzeit (dt je Bild gedeckelt) bleibt hinter der echten Zeit zurück – nach
                                  Spielzustand warten, nie nach festen Millisekunden
+   Langer Durchlauf mit schwerer 3D-Szene: in der Testdatei  export const zeichnen = 'nur-fotos';
+     Dann zeichnet auch --zeichnen nur für t.shot echt, sonst läuft der Test wie ohne die Option (Spielzeit wie echte
+     Zeit). Ohne Grafikkarte bräuchte so ein Test sonst viele Minuten mit stark schwankender Dauer.
+     Echtes Zeichnen prüft dann noch smoke.js --zeichnen (alle Größen) und jedes t.shot.
      t.DESK, t.TABLET, t.PHONE   übliche Größen für Computer, Tablet (iPad quer) und Handy (iPhone),
      t.PHONE_QUER                Handy quer gehalten. Tablet und Handy mit hoher Pixeldichte wie die echten Geräte.
                                  Von Spielen mit Spielfläche die laufende Szene auf Handy hoch und quer mit t.shot
@@ -67,6 +71,9 @@ async function run(key) {
   const contexts = [], errors = [];
   let failed = 0;
   const t0 = Date.now();
+  let mod = null, ladeFehler = null;
+  try { mod = await import(pathToFileURL(path.join(DIR, `${key}.js`)).href); } catch (e) { ladeFehler = e; }
+  const zeichnen = !!opts.zeichnen && !(mod && mod.zeichnen === 'nur-fotos');
   const check = (text, ok, detail) => {
     lines.push(`  ${ok ? '✓' : '✗'} ${text}${detail !== undefined && detail !== '' ? `  (${detail})` : ''}`);
     if (!ok) failed++;
@@ -82,9 +89,9 @@ async function run(key) {
     async newPage(options, login) {
       const context = await browser.newContext({ serviceWorkers: 'block', ...(options || {}) });
       /* Echtes 3D ohne Grafikkarte (--zeichnen): die CPU rechnet jedes Bild, Laden dauert dann viel länger */
-      if (opts.zeichnen) context.setDefaultTimeout(90000);
+      if (zeichnen) context.setDefaultTimeout(90000);
       contexts.push(context);
-      if (!opts.zeichnen) await ohne3dZeichnen(context);
+      if (!zeichnen) await ohne3dZeichnen(context);
       const { scores, states } = await mockSupabase(context, { ...loginFuer(t.game), ...(login || {}) }); // Entwürfe als Admin
       const page = await context.newPage();
       page.scores = scores;
@@ -94,18 +101,19 @@ async function run(key) {
       return page;
     },
     frame: gameFrame,
-    zeit: (ms) => (opts.zeichnen ? ms * 4 : ms),
-    zeichnen: !!opts.zeichnen,
+    zeit: (ms) => (zeichnen ? ms * 4 : ms),
+    zeichnen,
     async shot(page, name) {
-      if (!opts.zeichnen) await zeichnenAn(page, true);
+      if (!zeichnen) await zeichnenAn(page, true);
       await page.screenshot({ path: path.join(OUT, `${key}-${name}.png`) });
-      if (!opts.zeichnen) await zeichnenAn(page, false);
+      if (!zeichnen) await zeichnenAn(page, false);
     },
   };
   try {
     if (!t.game) throw new Error(`Spiel "${key}" fehlt in src/games/games.json`);
-    const test = (await import(pathToFileURL(path.join(DIR, `${key}.js`)).href)).default;
-    await test(t);
+    if (ladeFehler) throw ladeFehler;
+    if (opts.zeichnen && !zeichnen) lines.push('  · 3D nur für Fotos gezeichnet (export const zeichnen = \'nur-fotos\')');
+    await mod.default(t);
   } catch (e) {
     /* Wo es hängt: Zeile im Test, Foto jeder offenen Seite (fehler-*.png) und – falls das Spiel window.SPIEL hat – sein Zustand */
     const zeile = (e.stack || '').split('\n').find((l) => l.includes('spieltests/'));
