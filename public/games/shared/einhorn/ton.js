@@ -4,7 +4,10 @@
    const ton = createTon();
    ton.setMuted(m)                 gemeinsame Ton-Einstellung des Kits
    ton.suspend() / resume()        Pause
-   ton.musik(an, { turbo })        Spieluhr-Melodie; im Turbo mit funkelnden Arpeggios
+   ton.musik(an, { turbo, art, stufe })  Musik; im Turbo mit funkelnden Arpeggios.
+                                   art: 'spieluhr' (Standard, Einhorn Regenbogen) · 'galopp' (flott und verspielt,
+                                   mit Hufschlag-Rhythmus; stufe 0 … 6 macht sie schneller und voller) ·
+                                   'denken' (langsam und ruhig, zum Überlegen)
    ton.sammeln(art, serie)         Klang je Gegenstand; serie = wie viele kurz hintereinander (Tonleiter steigt)
    ton.portal(serie), ton.schlamm(), ton.blasePlatzt(), ton.sprung(), ton.landen(), ton.spur(), ton.turbo(),
    ton.zaehlen(letzter), ton.ziel(), ton.schade(), ton.stern(i), ton.rekord(), ton.huf()
@@ -17,7 +20,7 @@ const LEITER = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96];
 
 export function createTon() {
   let ctx = null, master = null, hall = null, musikBus = null, rauschen = null;
-  let muted = false, musikAn = false, turboAn = false, musikTimer = 0, naechste = 0, schritt = 0;
+  let muted = false, musikAn = false, turboAn = false, musikTimer = 0, naechste = 0, schritt = 0, art = 'spieluhr', stufe = 0;
 
   function ensure() {
     if (ctx) return ctx;
@@ -78,10 +81,59 @@ export function createTon() {
     81, 79, 76, 74, 76, 74, 72, 69, 72, 74, 76, 74, 72, 0, 0, 0,
   ];
   const AKKORDE = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62], [60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+  /* Galopp: flotte Melodie, darunter Hufschlag „ta-ta-TAM“ und hüpfender Bass */
+  const GALOPP = [
+    79, 0, 76, 79, 81, 0, 79, 76, 74, 0, 76, 79, 76, 0, 72, 0,
+    79, 0, 81, 84, 86, 0, 84, 81, 79, 0, 76, 74, 72, 0, 0, 0,
+    76, 0, 79, 81, 84, 0, 81, 79, 81, 0, 84, 86, 88, 0, 86, 0,
+    84, 0, 81, 79, 76, 0, 79, 81, 79, 0, 76, 74, 72, 0, 0, 0,
+  ];
+  const G_AKKORDE = [[60, 64, 67], [57, 60, 64], [53, 57, 60], [55, 59, 62]];
+  function galopp(s, start, tempo) {
+    const takt = Math.floor(s / 8) % G_AKKORDE.length, ak = G_AKKORDE[takt], m = GALOPP[s % GALOPP.length];
+    if (m) glocke(NOTE(m + 12), start, 0.062, 0.32, musikBus);
+    if (s % 4 === 0) ton(NOTE(ak[0] - 12), start, tempo * 1.6, { typ: 'sine', vol: 0.09, ziel: musikBus, angriff: 0.01 });
+    if (s % 4 === 2) ton(NOTE(ak[2] - 12), start, tempo * 1.4, { typ: 'sine', vol: 0.07, ziel: musikBus, angriff: 0.01 });
+    if (s % 8 === 0) for (const n of ak) ton(NOTE(n), start, tempo * 3, { typ: 'triangle', vol: 0.024, ziel: musikBus, angriff: 0.02 });
+    /* Hufschlag */
+    const h = s % 4;
+    if (h === 0 || h === 1) rausch(start, 0.035, { freq: 2200, q: 5, vol: 0.022 });
+    if (h === 2) rausch(start, 0.05, { freq: 900, q: 3, vol: 0.04 });
+    /* ab Stufe 2: Klatscher, ab 3: Glöckchen-Arpeggio, ab 5: zweite Stimme */
+    if (stufe >= 2 && s % 8 === 4) rausch(start, 0.08, { freq: 1500, q: 0.8, vol: 0.035 });
+    if (stufe >= 3 && s % 2 === 1) glocke(NOTE(ak[(s >> 1) % 3] + 24), start, 0.026, 0.22, musikBus);
+    if (stufe >= 5 && m && s % 4 === 0) glocke(NOTE(m + 7), start, 0.03, 0.3, musikBus);
+  }
+  /* Nachdenken: langsame, weiche Akkorde und ein paar Spieluhr-Töne */
+  const D_AKKORDE = [[60, 64, 67, 71], [57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 62, 67]];
+  function denken(s, start, tempo) {
+    const ak = D_AKKORDE[Math.floor(s / 8) % D_AKKORDE.length];
+    if (s % 8 === 0) {
+      for (const n of ak) ton(NOTE(n), start, tempo * 8.5, { typ: 'triangle', vol: 0.022, ziel: musikBus, angriff: 0.6 });
+      ton(NOTE(ak[0] - 12), start, tempo * 7.5, { typ: 'sine', vol: 0.05, ziel: musikBus, angriff: 0.3 });
+    }
+    const k = s % 8;
+    if (k === 0 || k === 3 || k === 5) glocke(NOTE(ak[[3, 2, 1][[0, 3, 5].indexOf(k)]] + 12), start, 0.04, 1.4, musikBus);
+  }
+
   function planen() {
     const c = bereit();
     if (!c || !musikAn) return;
     if (naechste < c.currentTime) naechste = c.currentTime + 0.05;
+    if (art !== 'spieluhr') {
+      const tempo = art === 'denken' ? 0.42 : 0.15 / (1 + 0.035 * stufe) * (turboAn ? 0.85 : 1);
+      while (naechste < c.currentTime + 0.25) {
+        const start = naechste - c.currentTime;
+        if (art === 'denken') denken(schritt, start, tempo);
+        else {
+          galopp(schritt, start, tempo);
+          if (turboAn) glocke(NOTE(G_AKKORDE[Math.floor(schritt / 8) % 4][schritt % 3] + 36), start, 0.03, 0.2, musikBus);
+        }
+        naechste += tempo;
+        schritt++;
+      }
+      return;
+    }
     while (naechste < c.currentTime + 0.25) {
       const s = schritt % MELODIE.length, start = naechste - c.currentTime, takt = Math.floor(s / 8) % AKKORDE.length;
       const m = MELODIE[s];
@@ -100,11 +152,13 @@ export function createTon() {
   }
 
   return {
+    get musikArt() { return musikAn ? (turboAn ? `${art}+turbo` : art) : 'aus'; },
     setMuted(m) { muted = !!m; if (master) master.gain.value = muted ? 0 : 0.85; },
     suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },
     resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); },
-    musik(an, { turbo = false } = {}) {
-      turboAn = turbo;
+    musik(an, { turbo = false, art: neueArt = 'spieluhr', stufe: neueStufe = 0 } = {}) {
+      turboAn = turbo; stufe = neueStufe;
+      if (neueArt !== art) { art = neueArt; schritt = 0; }
       if (an === musikAn) return;
       musikAn = an;
       clearInterval(musikTimer);

@@ -3,10 +3,13 @@
    Mit SPIEL.ruhe = true legt das Spiel selbst nichts auf die Strecke; Tore stellt der Test mit torJetzt() auf.
 
    Aufgaben: je 200 zufällige Aufgaben pro Fach – drei verschiedene Antworten, genau eine richtige, Text und Lösung.
-   Computer (Zahlen bis 10): Start mit Fach-Wahl, Leiste und Pause, Spur und Sprung, Zauber-Tor (Frage oben, Einhorn steht,
-     dann Trab), richtig (+100, Regenbogen-Streifen, ⭐), falsch (freundlich, gleiche Frage nochmal), zweimal falsch
-     (Lösung, zählt als geübt), 6 Tore → Ziel → Ende mit Sternen und Liste, Ergebnis je Fach, Spielstand mit Lernkartei.
-   Handy (Buchstaben): Buchstaben wählen, Touch-Knöpfe, Tor mit Bildern, Antwort per Knopf. Handy quer: Szene mit Tor.
+   Computer (Zahlen bis 10): Start mit Fach-Wahl, Leiste und Pause, Spur und Sprung, Zauber-Tor (Einhorn steht, Frage oben,
+     Nachdenk-Musik, wartet ohne Zeitdruck, Hinweis „Klick auf das richtige Tor“), Antwort per Klick auf die Tafel, per
+     ← → + Leertaste und per Taste 1–3, richtig (+100, Regenbogen-Streifen, ⭐, Zauber-Stufe), danach Galopp-Musik und 7 s
+     ohne Sachen, falsch (freundlich, gleiche Frage nochmal), zweimal falsch (Lösung, zählt als geübt), 6 Tore → Finale
+     (freie Bahn, dann Turbo) → Ziel → Ende mit Sternen und Liste, Ergebnis je Fach, Spielstand mit Lernkartei.
+   Handy (Buchstaben): Buchstaben wählen, Touch-Knöpfe, Tor mit Bildern, Antwort per Fingertipp auf die Tafel.
+   Handy quer: Szene mit Tor.
    Fotos der laufenden Szene mit Tor auf allen Größen. */
 /* Vier Durchläufe mit vielen Toren: im ausführlichen Test (--zeichnen) nur die Fotos echt zeichnen. Auf der CPU
    mit Handy-Pixeldichte dauerte der Test sonst über 8 Minuten und lief ins Zeitlimit; echtes Zeichnen in allen
@@ -30,11 +33,20 @@ export default async function (t) {
       else await page.keyboard.press(ziel < spur ? 'ArrowLeft' : 'ArrowRight');
     }
   };
-  /* ein Tor bis zur Antwort durchlaufen: gewaehlt(richtig) → Spur (-1 … 1) */
-  const torSpielen = async (page, game, gewaehlt, { touch = false } = {}) => {
-    await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase !== 'kommt');
-    const r = await game.evaluate(() => SPIEL.state().tor.richtig);
-    await gehe(page, game, gewaehlt(r) - 1, touch);
+  /* ein Tor bis zur Antwort durchlaufen: gewaehlt(richtig) → Tafel 0 … 2.
+     wie: 'klick' (Maus auf die Tafel), 'tipp' (Finger auf die Tafel), 'tasten' (← → und Leertaste), 'zahl' (Taste 1–3) */
+  const torSpielen = async (page, game, gewaehlt, wie = 'klick') => {
+    await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase === 'frage');
+    const r = await game.evaluate(() => SPIEL.state().tor.richtig), ziel = gewaehlt(r);
+    if (wie === 'tasten') { await gehe(page, game, ziel - 1); await page.keyboard.press('Space'); }
+    else if (wie === 'zahl') await page.keyboard.press(`Digit${ziel + 1}`);
+    else {
+      const p = await game.evaluate((i) => SPIEL.tafelPunkt(i), ziel);
+      const pos = { x: Math.round(p.x), y: Math.round(p.y) };
+      if (wie === 'tipp') await game.locator('#gl').tap({ position: pos }); else await game.locator('#gl').click({ position: pos });
+    }
+    await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase === 'los');
+    t.check(`Tor: Antwort per ${wie} gewählt`, (await game.evaluate(() => SPIEL.state().spur)) === ziel - 1);
     const vorher = await game.evaluate(() => SPIEL.state().ergebnisse.length + (SPIEL.state().wiederholung ? 0.5 : 0));
     await warte(game, (n) => !SPIEL.state().tor || SPIEL.state().ergebnisse.length + (SPIEL.state().wiederholung ? 0.5 : 0) !== n, vorher, 20000);
     await warte(game, () => !SPIEL.state().tor);
@@ -101,30 +113,43 @@ export default async function (t) {
     t.check('computer: vor dem Tor bleibt das Einhorn stehen, die Frage steht oben', await game.locator('#frage').isVisible() && (await game.textContent('#frage-text')).length > 5, await game.textContent('#frage-text'));
     t.check('computer: Vorlesen-Knopf 🔈', await game.locator('#vorlesen').isVisible());
     t.check('computer: Tor zeigt sich als aktueller Platz', (await game.locator('#tore i.jetzt').count()) === 1);
+    t.check('computer: Nachdenk-Musik am Tor', (await game.evaluate(() => SPIEL.state().musik)) === 'denken', await game.evaluate(() => SPIEL.state().musik));
     await foto(page, game, 'tor-computer');
-    await game.evaluate(() => { SPIEL.schnell = true; });
-    await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase === 'trab');
-    await warte(game, () => SPIEL.state().v > 2.2);
-    t.check('computer: danach trabt es langsam weiter (kein Zeitdruck)', await game.evaluate(() => SPIEL.state().v < 3.5));
+    /* kein Zeitdruck: im Zeitraffer 6 s Spielzeit warten – das Einhorn steht noch, ein Hinweis erscheint */
     await game.evaluate(() => { SPIEL.loop.timeScale = 3; });   // ab hier Zeitraffer
+    await warte(game, () => !document.getElementById('frage-tipp').hidden);
+    await page.waitForTimeout(800);
+    t.check('computer: Einhorn wartet ohne Zeitdruck, Hinweis „Klick auf das richtige Tor“',
+      await game.evaluate(() => SPIEL.state().tor.phase === 'frage' && SPIEL.state().v < 0.1) && await game.locator('#frage-tipp .nur-maus').isVisible());
     const p0 = await game.evaluate(() => SPIEL.state().punkte);
-    await torSpielen(page, game, (r) => r);
+    await torSpielen(page, game, (r) => r, 'klick');
     let st = await game.evaluate(() => SPIEL.state());
-    t.check('computer: richtige Spur → +100, ⭐, Regenbogen-Streifen', st.punkte - p0 === 100 && st.gleich === 1 && st.erledigt === 1 && st.bogen === 1 && st.ergebnisse[0].ok, JSON.stringify({ p: st.punkte - p0, g: st.gleich, b: st.bogen }));
+    t.check('computer: hinter dem Tor Ruhe für etwa 7 s', st.ruhe > 5.5, st.ruhe);
+    t.check('computer: richtige Tafel → +100, ⭐, Regenbogen-Streifen, Zauber-Stufe 1', st.punkte - p0 === 100 && st.gleich === 1 && st.erledigt === 1 && st.bogen === 1 && st.ergebnisse[0].ok && st.geloest === 1, JSON.stringify({ p: st.punkte - p0, g: st.gleich, b: st.bogen }));
     t.check('computer: Lob oben', await game.evaluate(() => document.getElementById('frage').classList.contains('gut')));   // im Zeitraffer schon wieder zu
     t.check('computer: ⭐ in der Tor-Anzeige', (await game.locator('#tore i.gut').count()) === 1);
+    t.check('computer: nach dem Tor wieder Galopp-Musik', (await game.evaluate(() => SPIEL.state().musik)).startsWith('galopp'), await game.evaluate(() => SPIEL.state().musik));
+    await warte(game, () => [...document.querySelectorAll('.jubel-banner b')].some((b) => b.textContent.includes('Zauber-Stufe 1')));
+    t.check('computer: Banner „Zauber-Stufe 1“', true);
+    /* hinter dem Tor 7 s frei: das Spiel legt erst danach wieder Sachen auf die Strecke */
+    await game.evaluate(() => { SPIEL.leeren(); SPIEL.ruhe = false; });
+    await warte(game, () => SPIEL.state().ruhe < 0.4);
+    t.check('computer: während der Ruhe keine Sachen auf der Strecke', await game.evaluate(() => SPIEL.state().dinge === 0));
+    await warte(game, () => SPIEL.state().dinge > 0);
+    t.check('computer: danach kommen wieder Sachen', true);
+    await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.leeren(); });
 
     /* Tor 2: falsch, falsch */
     await game.evaluate(() => SPIEL.torJetzt(30));
     const falsch = (r) => (r + 1) % 3;
-    await torSpielen(page, game, falsch);
+    await torSpielen(page, game, falsch, 'tasten');
     st = await game.evaluate(() => SPIEL.state());
     t.check('computer: falsche Spur → freundlich „Fast!“, gleiche Frage kommt nochmal', st.wiederholung && st.erledigt === 1 && await game.evaluate(() => document.getElementById('frage').classList.contains('fast')) && (await game.textContent('#frage-text')).includes('Fast'), await game.textContent('#frage-text'));
     await game.evaluate(() => { SPIEL.ohneTore = false; });
     await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.versuch === 2);
     t.check('computer: zweiter Versuch mit derselben Frage', (await game.evaluate(() => SPIEL.state().tor.text)).length > 0);
     await game.evaluate(() => { SPIEL.ohneTore = true; });
-    await torSpielen(page, game, falsch);
+    await torSpielen(page, game, falsch, 'zahl');
     st = await game.evaluate(() => SPIEL.state());
     t.check('computer: zweimal falsch → Lösung gezeigt, zählt als geübt (💜)', st.erledigt === 2 && !st.ergebnisse[1].ok && !st.wiederholung && (await game.textContent('#frage-text')).includes('Richtig war'), await game.textContent('#frage-text'));
     t.check('computer: Lernkartei merkt sich die geübte Zahl (Fach 0)', await game.evaluate(() => Object.values(SPIEL.stand().wissen.mathe).includes(0)));
@@ -132,13 +157,23 @@ export default async function (t) {
     /* restliche 4 Tore richtig */
     for (let i = 0; i < 4; i++) {
       await game.evaluate(() => SPIEL.torJetzt(30));
-      await torSpielen(page, game, (r) => r);
+      await torSpielen(page, game, (r) => r, i % 2 ? 'zahl' : 'klick');
     }
     st = await game.evaluate(() => SPIEL.state());
-    t.check('computer: 6 Tore erledigt, 5 gleich richtig', st.erledigt === 6 && st.gleich === 5, JSON.stringify({ e: st.erledigt, g: st.gleich }));
+    t.check('computer: 6 Tore erledigt, 5 gleich richtig, Zauber-Stufe 5', st.erledigt === 6 && st.gleich === 5 && st.geloest === 5, JSON.stringify({ e: st.erledigt, g: st.gleich, z: st.geloest }));
+    /* Finale: erst freie Bahn, dann Regenbogen-Turbo und Sachen bis zum Schloss */
+    t.check('computer: nach dem letzten Tor beginnt das Finale (≈ 30 s, erst 7 s frei)', st.finale > 25 && st.ruhe > 5 && st.turboWartet && st.phase === 'lauf', JSON.stringify({ f: st.finale, r: st.ruhe }));
+    await game.evaluate(() => { SPIEL.ruhe = false; });
+    await warte(game, () => SPIEL.state().turbo > 0);
+    t.check('computer: im Finale Regenbogen-Turbo mit Musik', (await game.evaluate(() => SPIEL.state().musik)) === 'galopp+turbo');
+    await warte(game, () => SPIEL.state().dinge > 4);
+    t.check('computer: im Finale füllt sich die Strecke', true);
+    await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    await foto(page, game, 'finale-computer');
+    await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.finaleVor(100); });
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible', timeout: t.zeit(20000) });
     await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
-    t.check('computer: nach dem 6. Tor Zielbogen und Ende „Geschafft!“', (await game.textContent('#ende-titel')).includes('Geschafft'));
+    t.check('computer: nach dem Finale Zielbogen und Ende „Geschafft!“', (await game.textContent('#ende-titel')).includes('Geschafft'));
     t.check('computer: Ende mit 2 Sternen, Liste der Tore, „Nochmal spielen“, „🏠 Alle Spiele“',
       (await game.locator('#ende-sterne .stern:not(.leer)').count()) === 2 && (await game.locator('#ende-ergebnisse span').count()) === 6
       && await game.locator('[data-action="nochmal"]').isVisible() && await game.locator('[data-screen="ende"] a[href="../../#/"]').isVisible());
@@ -164,7 +199,7 @@ export default async function (t) {
     await page.goto(t.url, { waitUntil: 'load' });
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL && SPIEL.state().phase === 'menu', null, { timeout: t.zeit(30000) });
-    t.check('handy: nur der Touch-Hinweis', await game.locator('.nur-touch').isVisible() && await game.locator('.nur-maus').isHidden());
+    t.check('handy: nur der Touch-Hinweis', await game.locator('[data-screen="start"] .nur-touch').isVisible() && await game.locator('[data-screen="start"] .nur-maus').isHidden());
     await game.click('[data-fach="deutsch"]');
     t.check('handy: Buchstaben-Fach zeigt die gewählten Buchstaben', (await game.textContent('#buchstaben-liste')).includes('M'));
     await game.click('[data-action="buchstaben"]');
@@ -190,10 +225,12 @@ export default async function (t) {
     const text = await game.textContent('#frage-text');
     t.check('handy: Buchstaben-Frage (Anlaut oder „Womit fängt … an?“)', /fängt/.test(text), text);
     await foto(page, game, 'tor-handy');
-    await game.evaluate(() => { SPIEL.schnell = true; SPIEL.loop.timeScale = 3; });
-    await torSpielen(page, game, (r) => r, { touch: true });
+    await warte(game, () => !document.getElementById('frage-tipp').hidden);
+    t.check('handy: Hinweis „Tipp auf das richtige Tor!“', await game.locator('#frage-tipp .nur-touch').isVisible());
+    await foto(page, game, 'tor-tipp-handy');
+    await torSpielen(page, game, (r) => r, 'tipp');
     const st = await game.evaluate(() => SPIEL.state());
-    t.check('handy: Antwort mit den Knöpfen ◀ ▶ richtig', st.gleich === 1 && st.fach === 'deutsch');
+    t.check('handy: Antwort per Fingertipp auf die Tafel richtig', st.gleich === 1 && st.fach === 'deutsch');
   }
 
   /* ---------- Handy quer ---------- */

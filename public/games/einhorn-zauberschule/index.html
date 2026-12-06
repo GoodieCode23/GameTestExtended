@@ -31,6 +31,13 @@
 #frage canvas { width: 96px; height: 78px; flex: none; border-radius: 14px; background: #fff7fd; }
 #frage canvas.leer { display: none; }
 #frage-text { font-size: 20px; font-weight: 900; line-height: 1.2; }
+.frage-mitte { display: flex; flex-direction: column; gap: 4px; }
+#frage-tipp { font-size: 15px; font-weight: 800; color: #c03aa0; animation: tipp 1.2s ease-in-out infinite alternate; }
+#frage-tipp[hidden] { display: none; }
+#frage-tipp .nur-touch, #frage-tipp .nur-maus { display: inline; }
+@media (pointer: coarse) { #frage-tipp .nur-maus { display: none; } }
+@media not all and (pointer: coarse) { #frage-tipp .nur-touch { display: none; } }
+@keyframes tipp { to { transform: scale(1.06); } }
 #frage.gut { border-color: #ffe27a; background: linear-gradient(#fffdf0, #fff6c9); }
 #frage.fast { border-color: #d9c8ff; background: linear-gradient(#ffffff, #f3edff); }
 #vorlesen { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #ffc6ea; background: #fff; font-size: 24px; cursor: pointer;
@@ -80,7 +87,8 @@
 </div>
 <div id="frage" hidden aria-live="polite">
   <canvas id="frage-bild" width="240" height="196" aria-hidden="true"></canvas>
-  <span id="frage-text"></span>
+  <span class="frage-mitte"><span id="frage-text"></span>
+    <small id="frage-tipp" hidden><span class="nur-touch">👆 Tipp auf das richtige Tor!</span><span class="nur-maus">👆 Klick auf das richtige Tor – oder ← → und Leertaste</span></small></span>
   <button type="button" id="vorlesen" aria-label="Nochmal vorlesen">🔈</button>
 </div>
 <div id="serie" aria-live="polite"></div>
@@ -107,8 +115,8 @@
       <button type="button" class="gt-btn gt-alt gt-small" data-action="buchstaben">✏️ Buchstaben wählen</button>
     </div>
     <p class="rekord" id="rekord"></p>
-    <p class="gt-small nur-maus">⌨️ ← → Spur wechseln · ↑ oder Leertaste springen</p>
-    <p class="gt-small nur-touch">👆 ◀ ▶ oder wischen: Spur wechseln · ▲ springen</p>
+    <p class="gt-small nur-maus">⌨️ ← → Spur wechseln · ↑ oder Leertaste springen · am Tor: auf die Antwort klicken</p>
+    <p class="gt-small nur-touch">👆 ◀ ▶ oder wischen: Spur wechseln · ▲ springen · am Tor: auf die Antwort tippen</p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
     <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
   </div>

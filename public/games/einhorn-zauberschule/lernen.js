@@ -15,18 +15,19 @@
      → { id, art, sprich, text, oben, tafeln: [inhalt, inhalt, inhalt], richtig, loesung }
    maleTafel(ctx, w, h, inhalt, rahmen)   inhalt: { art: 'zahl'|'punkte'|'bild'|'buchstabe', … } */
 
-/* Wörter mit klar hörbarem Anlaut (keine Sch-, St-, Sp-, Au-, Ei-Anfänge), Bild als Emoji */
+/* Wörter mit klar hörbarem Anlaut (keine Sch-, St-, Sp-, Au-, Ei-Anfänge), Bild als Emoji – nur Bilder, die ein Kind
+   eindeutig so nennt (also nicht 👴 „Opa“/„Mann“, 🌍 „Erde“/„Welt“, 🥕 „Möhre“/„Karotte“, 🌷 „Tulpe“/„Blume“) */
 export const WOERTER = [
-  { w: 'Maus', e: '🐭', b: 'M' }, { w: 'Mond', e: '🌙', b: 'M' }, { w: 'Melone', e: '🍉', b: 'M' }, { w: 'Möhre', e: '🥕', b: 'M' },
+  { w: 'Maus', e: '🐭', b: 'M' }, { w: 'Mond', e: '🌙', b: 'M' }, { w: 'Melone', e: '🍉', b: 'M' },
   { w: 'Apfel', e: '🍎', b: 'A' }, { w: 'Affe', e: '🐒', b: 'A' }, { w: 'Ananas', e: '🍍', b: 'A' }, { w: 'Anker', e: '⚓', b: 'A' },
-  { w: 'Löwe', e: '🦁', b: 'L' }, { w: 'Lolli', e: '🍭', b: 'L' }, { w: 'Lamm', e: '🐑', b: 'L' }, { w: 'Laub', e: '🍂', b: 'L' },
-  { w: 'Igel', e: '🦔', b: 'I' }, { w: 'Insel', e: '🏝️', b: 'I' }, { w: 'Iglu', e: '🛖', b: 'I' },
-  { w: 'Ohr', e: '👂', b: 'O' }, { w: 'Orange', e: '🍊', b: 'O' }, { w: 'Opa', e: '👴', b: 'O' }, { w: 'Oktopus', e: '🐙', b: 'O' },
-  { w: 'Elefant', e: '🐘', b: 'E' }, { w: 'Ente', e: '🦆', b: 'E' }, { w: 'Erdbeere', e: '🍓', b: 'E' }, { w: 'Erde', e: '🌍', b: 'E' },
+  { w: 'Löwe', e: '🦁', b: 'L' }, { w: 'Lolli', e: '🍭', b: 'L' }, { w: 'Lamm', e: '🐑', b: 'L' },
+  { w: 'Igel', e: '🦔', b: 'I' }, { w: 'Insel', e: '🏝️', b: 'I' },
+  { w: 'Ohr', e: '👂', b: 'O' }, { w: 'Orange', e: '🍊', b: 'O' },
+  { w: 'Elefant', e: '🐘', b: 'E' }, { w: 'Ente', e: '🦆', b: 'E' }, { w: 'Erdbeere', e: '🍓', b: 'E' },
   { w: 'Sonne', e: '☀️', b: 'S' }, { w: 'Socke', e: '🧦', b: 'S' }, { w: 'Seife', e: '🧼', b: 'S' }, { w: 'Sofa', e: '🛋️', b: 'S' },
   { w: 'Rakete', e: '🚀', b: 'R' }, { w: 'Rose', e: '🌹', b: 'R' }, { w: 'Roboter', e: '🤖', b: 'R' }, { w: 'Regenbogen', e: '🌈', b: 'R' },
-  { w: 'Nase', e: '👃', b: 'N' }, { w: 'Nudeln', e: '🍝', b: 'N' }, { w: 'Nuss', e: '🌰', b: 'N' },
-  { w: 'Tomate', e: '🍅', b: 'T' }, { w: 'Tiger', e: '🐯', b: 'T' }, { w: 'Tulpe', e: '🌷', b: 'T' }, { w: 'Tasse', e: '☕', b: 'T' },
+  { w: 'Nase', e: '👃', b: 'N' }, { w: 'Nudeln', e: '🍝', b: 'N' },
+  { w: 'Tomate', e: '🍅', b: 'T' }, { w: 'Tiger', e: '🐯', b: 'T' }, { w: 'Tasse', e: '☕', b: 'T' },
   { w: 'Uhr', e: '⏰', b: 'U' }, { w: 'Ufo', e: '🛸', b: 'U' },
   { w: 'Haus', e: '🏠', b: 'H' }, { w: 'Hund', e: '🐶', b: 'H' }, { w: 'Hase', e: '🐰', b: 'H' }, { w: 'Hut', e: '🎩', b: 'H' },
   { w: 'Banane', e: '🍌', b: 'B' }, { w: 'Ball', e: '⚽', b: 'B' }, { w: 'Bär', e: '🐻', b: 'B' }, { w: 'Baum', e: '🌳', b: 'B' },

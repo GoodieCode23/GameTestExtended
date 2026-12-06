@@ -4,8 +4,8 @@ Lernspiel für die 1. Klasse (1. Halbjahr) mit Zahlen und Buchstaben. Es ist die
 In der Übersicht steht es unter „Deutsch“, weil ein Spiel genau eine Kategorie hat. Das lässt sich im Admin ändern.
 
 Das Einhorn galoppiert über die Zuckerwatte-Strecke, sammelt Süßes und Regenbogen-Portale und läuft durch **Zauber-Tore**.
-Über jeder der drei Spuren hängt eine Tafel mit einer Antwort. Das Kind wechselt in die Spur der richtigen Antwort.
-Lernen ist also die Bewegung, die das Kind sowieso macht. Es gibt kein Quiz-Fenster, das den Lauf unterbricht.
+Über jeder der drei Spuren hängt eine Tafel mit einer Antwort. Vor dem Tor hält das Einhorn an, und die Frage wird vorgelesen.
+Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch. Jede gelöste Aufgabe macht das Spiel bunter und lustiger.
 
 ## Fächer
 
@@ -22,8 +22,9 @@ Lernen ist also die Bewegung, die das Kind sowieso macht. Es gibt kein Quiz-Fens
 - **Buchstaben:**
   - Unter „✏️ Buchstaben wählen“ tippt das Kind, ein Elternteil oder die Lehrkraft die Buchstaben an, die in der Schule schon dran waren (mindestens 3).
   - Vorauswahl: M A L I O E.
-  - Zur Auswahl stehen 20 Buchstaben mit 70 Bildwörtern.
+  - Zur Auswahl stehen 20 Buchstaben mit 65 Bildwörtern.
   - Alle Wörter haben einen klar hörbaren Anlaut, also keine Sch-, St-, Sp-, Au- oder Ei-Anfänge.
+  - Es gibt nur Bilder, die ein Kind eindeutig so nennt. Nicht dabei sind zum Beispiel 👴 (Opa oder Mann?), 🌍 (Erde oder Welt?) und 🥕 (Möhre oder Karotte?).
 - **Wiederholung wie mit einer Lernkartei:**
   - Jede Zahl und jeder Buchstabe liegt in einem Fach von 0 bis 4.
   - Gleich richtig: ein Fach weiter. Falsch: zurück auf 0.
@@ -40,21 +41,42 @@ Lernen ist also die Bewegung, die das Kind sowieso macht. Es gibt kein Quiz-Fens
    - Schlammlöcher lassen das Einhorn ausrutschen (−20 Punkte).
    - Es gibt **keine Herzen und kein vorzeitiges Ende**.
 3. **Zauber-Tor (6 pro Runde):**
-   - Das Tor erscheint mit Glöckchen, und das Einhorn bleibt davor stehen.
+   - Das Tor erscheint mit Glöckchen, und das Einhorn bleibt davor stehen. Die Musik wird ruhig und nachdenklich.
    - Die Frage steht oben mit Bild und wird vorgelesen. 🔈 liest sie nochmal vor.
-   - Dann trabt das Einhorn langsam auf das Tor zu. Es gibt **keinen Zeitdruck**, und die Spur lässt sich jederzeit wechseln.
-   - Vor einem Tor liegt kein Schlamm.
+   - Das Einhorn **wartet, bis das Kind auf eine Tafel tippt**. Es gibt **keinen Zeitdruck**. Nach 5 Sekunden erscheint der Hinweis „👆 Tipp auf das richtige Tor!“.
+     - Am Computer geht es auch mit einem Klick auf die Tafel, mit ← → und Leertaste oder mit den Tasten 1, 2 und 3.
+     - Die Tafel über der Spur des Einhorns leuchtet.
+     - Getippt wird großzügig: Ein Tipp neben die Tafel oder auf die Spur davor zählt auch.
+   - Dann galoppiert das Einhorn mit fröhlicher Musik durch das gewählte Tor.
    - **Richtig:**
      - +100 Punkte, ⭐ in der Tor-Anzeige, Lob mit Vorlesen und Konfetti.
-     - Dazu ein Streifen der Regenbogen-Leiste. Sind 7 voll, startet der Regenbogen-Turbo.
+     - Dazu ein Streifen der Regenbogen-Leiste. Der Turbo startet erst nach der Ruhe-Strecke.
    - **Falsch:**
-     - Das Spiel sagt freundlich „Fast!“ und erklärt kurz, was es war, zum Beispiel „Das waren drei.“.
+     - Das Spiel sagt freundlich „Fast!“ und erklärt kurz, was es war.
      - Dieselbe Frage kommt gleich nochmal, in anderer Reihenfolge. Im zweiten Versuch gibt es +50.
    - **Zweimal falsch:**
      - Das Spiel zeigt die Lösung.
      - Die Aufgabe zählt als geübt (💜) und kommt in späteren Runden öfter.
-4. **Ziel:**
-   - Nach dem 6. Tor läuft das Einhorn durch den Zielbogen.
+   - **Hinter dem Tor** gibt es 7 Sekunden lang keine Sachen auf der Strecke, nur freien Galopp. Vor einem Tor liegt kein Schlamm.
+   - **Zauber-Stufen:** Jede gelöste Aufgabe macht das Spiel bunter, schneller und lustiger. Bei jeder Stufe erscheint ein Banner.
+
+     | Stufe | Freischaltung |
+     |---|---|
+     | 1 | Glitzer-Schweif in Regenbogen-Farben |
+     | 2 | Funken-Hufe |
+     | 3 | Regenbogen-Spur hinter dem Einhorn |
+     | 4 | Sternen-Regen, Himmel leuchtet |
+     | 5 | Zauber-Magnet: Sachen fliegen von selbst heran |
+     | 6 | alles zusammen |
+
+     - Mit jeder Stufe wird das Einhorn etwas schneller.
+     - Es gibt mehr Leckereien und Schätze.
+     - Die Galopp-Musik wird schneller und voller: ab Stufe 2 Klatscher, ab 3 Glöckchen, ab 5 eine zweite Stimme.
+4. **Finale nach dem letzten Tor (etwa 30 s):**
+   - Zuerst kommen Jubel, Feuerwerk und 7 Sekunden freie Bahn.
+   - Dann folgen der Regenbogen-Turbo und jede Menge Sachen mit allen Effekten bis zum Schloss.
+5. **Ziel:**
+   - Nach dem Finale läuft das Einhorn durch den Zielbogen.
    - Das Ende-Fenster zeigt Sterne: 6 gleich richtig ⭐⭐⭐, ab 4 ⭐⭐, sonst ⭐.
    - Dazu Punkte und die Liste der Tore (⭐ 4, 💜 7 …).
 
@@ -62,6 +84,7 @@ Lernen ist also die Bewegung, die das Kind sowieso macht. Es gibt kein Quiz-Fens
 
 - **Computer:** ← → oder A D wechseln die Spur, ↑, W oder Leertaste springen, P ist Pause, M schaltet den Ton.
 - **Tablet/Handy:** ◀ ▶ unten links, ▲ unten rechts, oder wischen. Kurz links oder rechts tippen wechselt ebenfalls die Spur.
+- **Am Zauber-Tor:** auf die richtige Tafel tippen oder klicken. Am Computer geht auch ← → und Leertaste oder 1, 2, 3.
 
 Ausrichtung: any (hoch und quer). Hochkant hebt die Kamera den Blick vor einem Tor, damit alle drei Tafeln gut im Bild sind.
 
@@ -79,11 +102,17 @@ Ausrichtung: any (hoch und quer). Hochkant hebt die Kamera den Blick vor einem T
 - die Zahl der Runden und die Glitzersteine;
 - `wissen`: die Lernkartei je Fach, zum Beispiel `{ "mathe": { "4": 2 }, "deutsch": { "M": 0 } }`.
 
+## Musik
+
+Die Musik kommt aus Web Audio (`shared/einhorn/ton.js`) und wechselt je nach Lage:
+
+- **Galopp:** flott und verspielt, mit Hufschlag-Rhythmus („ta-ta-TAM“) und hüpfendem Bass. Sie wird mit jeder Zauber-Stufe schneller und voller.
+- **Nachdenken:** Vor dem Tor spielen langsame, weiche Akkorde und ein paar Spieluhr-Töne.
+
 ## Vorlesen
 
 - Die Sprachausgabe des Geräts liest vor (`createSpeech` aus dem Kit). Sie wählt die beste deutsche Stimme.
 - Am schönsten klingt es auf iPhone und iPad mit „Anna (Premium)“: Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch.
-- Ist der Ton aus oder kann das Gerät nicht vorlesen, wartet das Spiel eine kurze Lesezeit und trabt dann weiter.
 - Solange vorgelesen wird, spielt die Musik leiser.
 
 ## Technik
