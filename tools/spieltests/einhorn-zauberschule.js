@@ -135,7 +135,7 @@ export default async function (t) {
     t.check('computer: Banner „Zauber-Stufe 1“', true);
     /* hinter dem Tor frei: die ersten Sachen liegen weit hinten und erreichen das Einhorn erst nach ≈ 7 s */
     t.check('computer: hinter dem Tor nichts in der Nähe, Sammel-Phase schon geplant', nachTor.dinge > 0 && nachTor.vorne > 60, JSON.stringify({ d: nachTor.dinge, v: Math.round(nachTor.vorne) }));
-    await warte(game, () => SPIEL.state().vorne < 1, null, 20000);
+    await warte(game, () => SPIEL.state().vorne < 4, null, 20000);   // im Zeitraffer bis 1,5 Einheiten je Bild – Fenster groß genug
     const frei = await game.evaluate((t0) => SPIEL.state().t - t0, nachTor.t);
     t.check('computer: erste Sachen erst ≈ 7 s nach dem Tor', frei > 5.5 && frei < 8.5, frei.toFixed(1));
     await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.leeren(); });
@@ -171,10 +171,25 @@ export default async function (t) {
     t.check('computer: im Finale füllt sich die Strecke', true);
     await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
     await foto(page, game, 'finale-computer');
-    await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.finaleVor(100); });
+    /* Ziel: das Märchenschloss vom Horizont – hinreiten, vor dem Tor langsamer, hinein */
+    await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.finaleVor(100); SPIEL.loop.timeScale = 3; });
+    await warte(game, () => SPIEL.state().phase === 'ziel');
+    const weit = await game.evaluate(() => SPIEL.state().tuerZ);
+    t.check('computer: nach dem Finale Ritt zum Märchenschloss (Schloss noch weit weg)', weit < -100, Math.round(weit));
+    await warte(game, () => SPIEL.state().zielDurch, null, 20000);
+    await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    await page.waitForTimeout(700);
+    await foto(page, game, 'schloss-computer');
+    t.check('computer: am Schlosstor langsamer, das Schloss bleibt stehen', await game.evaluate(() => SPIEL.state().v < 6));
+    await game.evaluate(() => { SPIEL.loop.timeScale = 3; });
+    await warte(game, () => SPIEL.state().imSchloss);
+    t.check('computer: Einhorn reitet durchs Tor ins Schloss', true);
+    await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    await page.waitForTimeout(900);
+    await foto(page, game, 'im-schloss-computer');
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible', timeout: t.zeit(20000) });
     await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
-    t.check('computer: nach dem Finale Zielbogen und Ende „Geschafft!“', (await game.textContent('#ende-titel')).includes('Geschafft'));
+    t.check('computer: danach Ende „Geschafft!“', (await game.textContent('#ende-titel')).includes('Geschafft'));
     t.check('computer: Ende mit 2 Sternen, Liste der Tore, „Nochmal spielen“, „🏠 Alle Spiele“',
       (await game.locator('#ende-sterne .stern:not(.leer)').count()) === 2 && (await game.locator('#ende-ergebnisse span').count()) === 6
       && await game.locator('[data-action="nochmal"]').isVisible() && await game.locator('[data-screen="ende"] a[href="../../#/"]').isVisible());
@@ -239,6 +254,11 @@ export default async function (t) {
     await torSpielen(page, game, (r) => r, 'tipp');
     const st = await game.evaluate(() => SPIEL.state());
     t.check('handy: Antwort per Fingertipp auf die Tafel richtig', st.gleich === 1 && st.fach === 'deutsch');
+    await game.evaluate(() => { SPIEL.loop.timeScale = 3; SPIEL.zumSchloss(); });
+    await warte(game, () => SPIEL.state().imSchloss, null, 20000);
+    await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    await page.waitForTimeout(900);
+    await foto(page, game, 'schloss-handy');
   }
 
   /* ---------- Handy quer ---------- */
