@@ -249,6 +249,17 @@ export default async function (t) {
       SPIEL.weihnachten(true);
       return { an, aus };
     });
+    /* Haptik: ohne navigator.vibrate (wie Safari) wird der unsichtbare iOS-Schalter umgelegt – ohne Fehler, ohne sichtbares Element */
+    const haptik = await game.evaluate(async () => {
+      const h = await import('./haptik.js');
+      const vib = navigator.vibrate;
+      try { Object.defineProperty(navigator, 'vibrate', { value: undefined, configurable: true }); h.tick(); h.tick(); }
+      finally { Object.defineProperty(navigator, 'vibrate', { value: vib, configurable: true }); }
+      const sw = document.querySelector('input[type="checkbox"][switch]');
+      const r = sw && sw.parentElement.getBoundingClientRect();
+      return { schalter: !!sw, aus: sw ? !sw.checked : null, unsichtbar: !!r && r.right <= 0 };
+    });
+    t.check('Haptik: iPhone-Weg legt einen unsichtbaren Schalter zweimal um', haptik.schalter && haptik.aus === true && haptik.unsichtbar, JSON.stringify(haptik));
     t.check('Weihnachten: Mützen, Schnee, Eiskristalle, Lichterkette, festliche Karten – und wieder aus', fest.an.muetzen === 2 && fest.an.flocken >= 18 && fest.an.kristalle === 4
       && fest.an.lichter > 10 && fest.an.karte && fest.aus === 0, JSON.stringify(fest));
     t.check('computer: Start mit Schaltern „Kontra & Re“ und „Bockrunden“ (an)', await game.isChecked('#opt-kontra') && await game.isChecked('#opt-bock'));

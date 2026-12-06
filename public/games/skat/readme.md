@@ -136,7 +136,9 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
   - Mit gedrücktem Daumen seitlich über das Blatt fahren: Die Karte unter dem Daumen wird groß, die Nachbarn etwas (wie ein Dock).
   - Nach oben ziehen greift die Karte, sie folgt dem Daumen und kippt leicht mit. Weit genug oder schnell nach oben loslassen wirft sie in die Mitte.
   - Eine falsche Karte wackelt und springt zurück, dazu kommt der Hinweis „Du musst … bedienen“.
-  - Auf Android vibriert es leicht beim Überstreichen und Werfen. Mit der Maus vergrößert schon das Überfahren, Ziehen nach oben wirft ebenso.
+  - Beim Überstreichen, Greifen und Werfen gibt es einen leichten Tick (`haptik.js`):
+    - Android: Vibrations-Schnittstelle.
+    - iPhone (ab iOS 18): Safari kennt keine Vibration. Ein unsichtbarer iOS-Schalter (`<input type="checkbox" switch>`) wird umgelegt, das löst einen Taptic-Tick aus. Das ist ein Umweg, keine offizielle Schnittstelle: Ändert Apple das Verhalten, fehlt nur der Tick. Mit der Maus vergrößert schon das Überfahren, Ziehen nach oben wirft ebenso.
 - **Antippen oder klicken:**
   - Karten im Fächer (unten) spielen;
   - Bedienfeld: Reizen („18 sagen“ / „Ja“ / „Passe“), Skat aufnehmen oder Hand, zwei Karten zum Drücken antippen, Spiel wählen.

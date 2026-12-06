@@ -12,6 +12,7 @@ import * as R from './regeln.js';
 import * as KI from './ki.js';
 import { karteEl, SYMBOL, setzeThema } from './karten.js';
 import * as W from './weihnachten.js';
+import * as haptik from './haptik.js';
 import { thomasSvg, gesichtSvg } from './figuren.js';
 import * as E from './effekte.js';
 
@@ -146,7 +147,8 @@ function zeichneHand() {
 /* ---------- Fächer: mit dem Daumen drüberfahren, Karte wird groß; nach oben schnippen zum Werfen ----------
    Antippen spielt die Karte wie bisher. Mit gedrücktem Finger seitlich fahren: die Karte unter dem Daumen wird groß,
    die Nachbarn etwas (wie ein Dock). Nach oben ziehen greift die Karte, loslassen nach oben (weit oder schnell) wirft sie.
-   Mit der Maus: Überfahren vergrößert, Klick spielt, Ziehen nach oben wirft ebenso. */
+   Mit der Maus: Überfahren vergrößert, Klick spielt, Ziehen nach oben wirft ebenso.
+   Haptik (haptik.js): kurzer Tick beim Kartenwechsel, Greifen und Werfen – Android per Vibration, iPhone über den Schalter-Umweg. */
 const faecher = { id: null, start: null, karte: null, tippKarte: null, bewegt: false, gegriffen: false, spur: [], maus: false };
 const fokusKarten = () => [...$('hand').children];
 /* welche Karte liegt unter x? Jede Karte liegt auf der linken: die letzte, deren linke Kante links von x ist (ohne Zoom gerechnet) */
@@ -207,7 +209,7 @@ function fingerZieht(ev) {
   /* nach oben: die Karte greifen (nur wenn du dran bist) */
   if (!faecher.gegriffen && handKlick && !auswahl && dy < -22 && -dy > Math.abs(dx) * 1.1) {
     faecher.gegriffen = true;
-    if (navigator.vibrate) navigator.vibrate(8);
+    haptik.tick(8);
   }
   const el = kartenEl(faecher.karte);
   if (faecher.gegriffen && el) {
@@ -220,7 +222,7 @@ function fingerZieht(ev) {
   if (k !== faecher.karte) {
     faecher.karte = k;
     zeigeFokus(k);
-    if (navigator.vibrate) navigator.vibrate(4);
+    haptik.tick(4);
     sound.beep(1700 + Math.random() * 300, 0.012, 'triangle', 0.025);
   }
 }
@@ -235,7 +237,7 @@ function fingerAuf(ev, abbruch = false) {
   if (!abbruch && gegriffen && handKlick && (dy < -70 || tempo < -0.55)) {
     const legal = R.erlaubt(D.hand[0], D.stich, D.spiel);
     if (legal.includes(karte)) {
-      if (navigator.vibrate) navigator.vibrate(14);
+      haptik.tick(14);
       sound.beep(520, 0.08, 'sine', 0.05);
       handKlick(karte);    // fliegt von der gezogenen Stelle in die Mitte (legen → kartenOrt)
       return;
