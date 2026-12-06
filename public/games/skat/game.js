@@ -1,0 +1,499 @@
+/* Skat – Thomas (unten) spielt gegen Lisa (links) und Max (rechts), eine Liste mit 12 Spielen nach Seeger-Fabian.
+   Regeln: regeln.js (Internationale Skatordnung, Ramsch wenn alle passen) · Computer-Spieler: ki.js · Karten: karten.js
+   Regeln für Spiele: docs/GAME_STANDARD.md · Briefing und Entscheidungen: readme.md
+
+   Ablauf eines Spiels: geben → reizen → Skat aufnehmen und drücken oder Hand → Spiel ansagen → 10 Stiche → Abrechnung.
+   Spieler 0 = Thomas, 1 = Lisa, 2 = Max; im Uhrzeigersinn 0 → 1 → 2. Der Geber wechselt jedes Spiel.
+   Bestenliste: Summe der Liste nach 12 Spielen (mehr ist besser; eine Liste im Minus zählt als 0).
+   Spielstand (saveKey skat_v1): die laufende Liste – sie lässt sich später fortsetzen. */
+import { startKit } from '../shared/kit/kit.js';
+import * as R from './regeln.js';
+import * as KI from './ki.js';
+import { karteEl, SYMBOL } from './karten.js';
+
+const $ = (id) => document.getElementById(id);
+const NAMEN = ['Du', 'Lisa', 'Max'];
+const DATIV = ['dir', 'Lisa', 'Max'];
+const SPIELE = 12;
+const TEST = () => window.SPIEL || {};
+const schnell = () => !!TEST().schnell;
+
+const kit = startKit({
+  key: 'skat', orientation: 'any', saveKey: 'skat_v1',
+  pauseButtons: [{ label: '📋 Liste ansehen', action: () => { kit.resume(); zeigeListe(); } }],
+});
+const { storage, sound } = kit;
+
+/* ---------- Spielstand: die laufende Liste ---------- */
+let liste = null;      // { nr, geber, zeilen: [{ nr, allein, spiel, wert, gewonnen, punkte }], summe: [3], start }
+{
+  const s = storage.loadProgress();
+  if (s && s.liste && Array.isArray(s.liste.zeilen) && s.liste.zeilen.length < SPIELE) liste = s.liste;
+}
+const speichern = () => storage.saveProgress({ liste });
+
+/* ---------- Warten (Pause beachten, im Test ohne Wartezeit) ---------- */
+const schlafen = (ms) => new Promise((r) => setTimeout(r, ms));
+async function warte(ms) {
+  await schlafen(schnell() ? 0 : ms);
+  while (kit.paused) await schlafen(150);
+}
+
+/* ---------- Töne ---------- */
+const ton = {
+  karte() { sound.beep(1300 + Math.random() * 200, 0.03, 'triangle', 0.06); },
+  stich() { sound.beep(440, 0.05, 'sine', 0.08); setTimeout(() => sound.beep(660, 0.06, 'sine', 0.06), 60); },
+  dran() { sound.beep(880, 0.07, 'sine', 0.06); },
+};
+
+/* ---------- Zustand eines Spiels ---------- */
+let D = null;
+function neuesSpiel() {
+  const rnd = TEST().seed != null ? R.zufallsquelle(TEST().seed + liste.zeilen.length * 7919) : Math.random;
+  const b = R.mischen(R.neuesBlatt(), rnd);
+  const geber = liste.geber;
+  D = {
+    hand: [b.slice(0, 10), b.slice(10, 20), b.slice(20, 30)], skat: b.slice(30),
+    geber, vh: (geber + 1) % 3, mh: (geber + 2) % 3, hh: geber,
+    reizwert: 0, allein: -1, spiel: null, karten12: null, druecken: null,
+    stich: [], stiche: [0, 0, 0], augen: [0, 0, 0], gespielt: new Set(), fehl: [new Set(), new Set(), new Set()],
+    amZug: -1, offen: -1, gepasst: [false, false, false],
+  };
+  const vorgabe = TEST().naechsteHand && TEST().naechsteHand();
+  if (vorgabe) {
+    D.hand = vorgabe.hand.map((h) => [...h]); D.skat = [...vorgabe.skat];
+    if (vorgabe.geber != null) Object.assign(D, { geber: vorgabe.geber, vh: (vorgabe.geber + 1) % 3, mh: (vorgabe.geber + 2) % 3, hh: vorgabe.geber });
+  }
+}
+const rolle = (p) => (p === D.vh ? 'Vorhand' : p === D.mh ? 'Mittelhand' : 'Hinterhand');
+
+/* ---------- Darstellung ---------- */
+function spielSortierung() { return D.spiel && D.spiel.art !== 'ramsch' ? D.spiel : { art: 'grand' }; }
+let handKlick = null;   // gesetzt, solange auf eine Karte gewartet wird: (karte) => …
+let auswahl = null;     // Set beim Drücken
+function zeichneHand() {
+  const el = $('hand');
+  el.innerHTML = '';
+  const sortiert = R.sortiere(D.hand[0], spielSortierung());
+  const legal = handKlick && D.spiel ? R.erlaubt(D.hand[0], D.stich, D.spiel) : null;
+  el.classList.toggle('dran', !!legal);
+  for (const k of sortiert) {
+    const c = karteEl(k);
+    if (legal) c.classList.add(legal.includes(k) ? 'spielbar' : 'gesperrt');
+    if (auswahl) { c.classList.add('spielbar'); if (auswahl.has(k)) c.classList.add('gewaehlt'); }
+    c.addEventListener('click', () => { if (handKlick) handKlick(k); });
+    el.appendChild(c);
+  }
+  /* Fächer: so viel Überlappung, dass alle Karten auf den Bildschirm passen */
+  const kw = sortiert.length ? el.firstChild.getBoundingClientRect().width : 60;
+  const platz = Math.min(innerWidth - 16, kw * 7.4);
+  const schritt = sortiert.length > 1 ? Math.min(kw * 0.92, (platz - kw) / (sortiert.length - 1)) : kw;
+  el.style.setProperty('--ueberlapp', `${(schritt - kw).toFixed(1)}px`);
+}
+function zeichneSitze() {
+  for (const p of [0, 1, 2]) {
+    const s = $(`sitz${p}`);
+    s.classList.toggle('am-zug', D.amZug === p);
+    const r = s.querySelector('.rolle');
+    r.innerHTML = `${p === D.allein ? '<span class="krone">👑</span> ' : ''}${rolle(p)}`;
+    s.querySelector('.stiche').textContent = D.spiel && D.stiche[p] ? `${D.stiche[p]} ${D.stiche[p] === 1 ? 'Stich' : 'Stiche'}` : '';
+    if (p === 0) continue;
+    const rs = s.querySelector('.rueckseiten');
+    rs.innerHTML = '';
+    rs.className = D.offen === p ? 'rueckseiten offen' : 'rueckseiten';
+    const karten = D.offen === p ? R.sortiere(D.hand[p], spielSortierung()) : D.hand[p];
+    for (const k of karten) rs.appendChild(karteEl(k, { verdeckt: D.offen !== p }));
+  }
+}
+function zeichneStand() {
+  $('hud').hidden = false;
+  $('spielnr').textContent = `🃏 ${Math.min(SPIELE, liste.zeilen.length + 1)}/${SPIELE}`;
+  $('stand').innerHTML = [0, 1, 2].map((p) => `${NAMEN[p]} <b>${liste.summe[p]}</b>`).join(' · ');
+}
+function zeigeSkat(offen = false) {
+  const el = $('skat');
+  el.innerHTML = '';
+  for (const k of D.skat) el.appendChild(karteEl(k, { verdeckt: !offen }));
+}
+const symbolText = (spiel) => (spiel.art === 'farbe' ? `<span class="sym" style="color:var(--${spiel.trumpf})">${SYMBOL[spiel.trumpf]}</span> ` : spiel.art === 'grand' ? '<span class="sym">🂠</span> ' : spiel.art === 'null' ? '<span class="sym">⭘</span> ' : '<span class="sym">🔀</span> ');
+function zeigeSpielinfo() {
+  if (!D.spiel) { $('spielinfo').innerHTML = D.reizwert ? `Gereizt: <b>${D.reizwert}</b>` : ''; return; }
+  if (D.spiel.art === 'ramsch') { $('spielinfo').innerHTML = `${symbolText(D.spiel)}Ramsch – jeder für sich`; return; }
+  $('spielinfo').innerHTML = `${symbolText(D.spiel)}${R.spielname(D.spiel)} · ${NAMEN[D.allein]} ${D.allein === 0 ? 'spielst' : 'spielt'} · ${D.reizwert}`;
+}
+const blasenTimer = {};
+function blase(p, text, ms = 1300) {
+  const s = $(`sitz${p}`);
+  s.querySelectorAll('.blase').forEach((b) => b.remove());
+  const b = document.createElement('div');
+  b.className = 'blase'; b.textContent = text;
+  (p === 0 ? s : s.querySelector('.avatar')).appendChild(b);
+  clearTimeout(blasenTimer[p]);
+  blasenTimer[p] = setTimeout(() => b.remove(), schnell() ? 50 : ms);
+}
+
+/* Bedienfeld: Titel, Text, Inhalt; gibt das Element zurück */
+function panel(html) {
+  const a = $('aktion');
+  a.innerHTML = html;
+  a.hidden = false;
+  document.body.classList.add('panel');
+  return a;
+}
+function panelZu() { $('aktion').hidden = true; document.body.classList.remove('panel'); }
+/* Frage mit Knöpfen → Promise mit dem Wert des gedrückten Knopfs */
+function frage(titel, text, knoepfe) {
+  return new Promise((fertig) => {
+    const a = panel(`<h2>${titel}</h2>${text ? `<p>${text}</p>` : ''}<div class="reihe">${knoepfe.map((k, i) => `<button type="button" class="gt-btn${k.alt ? ' gt-alt' : ''}" data-i="${i}">${k.text}</button>`).join('')}</div>`);
+    a.querySelectorAll('[data-i]').forEach((b) => b.addEventListener('click', () => { panelZu(); fertig(knoepfe[Number(b.dataset.i)].wert); }));
+    ton.dran();
+  });
+}
+
+/* ---------- Reizen ---------- */
+const kiMax = (p) => KI.bewerten(D.hand[p]).maxReiz;
+async function sagen(p, w) {
+  D.amZug = p; zeichneSitze();
+  let ja;
+  if (p === 0 && !TEST().auto) ja = await frage(`Reizen: ${w}?`, `Du bist ${rolle(0)} und sagst ${DATIV[hoererAktuell]}.`, [{ text: `${w} sagen`, wert: true }, { text: 'Passe', wert: false, alt: true }]);
+  else { await warte(650); ja = (p === 0 ? kiMax(0) : kiMax(p)) >= w; }
+  blase(p, ja ? `${w}` : 'Passe');
+  if (!ja) D.gepasst[p] = true;
+  return ja;
+}
+async function hoeren(p, w) {
+  D.amZug = p; zeichneSitze();
+  let ja;
+  if (p === 0 && !TEST().auto) ja = await frage(`${w} – hältst du?`, `${NAMEN[sagerAktuell]} sagt ${w}.`, [{ text: `Ja (${w})`, wert: true }, { text: 'Passe', wert: false, alt: true }]);
+  else { await warte(650); ja = (p === 0 ? kiMax(0) : kiMax(p)) >= w; }
+  blase(p, ja ? 'Ja' : 'Passe');
+  if (!ja) D.gepasst[p] = true;
+  return ja;
+}
+let sagerAktuell = 0, hoererAktuell = 0;
+async function reizrunde(sager, hoerer) {
+  sagerAktuell = sager; hoererAktuell = hoerer;
+  for (;;) {
+    const nx = R.naechsterReizwert(D.reizwert);
+    if (!(await sagen(sager, nx))) return hoerer;
+    if (!(await hoeren(hoerer, nx))) { D.reizwert = nx; zeigeSpielinfo(); return sager; }
+    D.reizwert = nx; zeigeSpielinfo();
+  }
+}
+async function reizen() {
+  const w1 = await reizrunde(D.mh, D.vh);
+  let allein = await reizrunde(D.hh, w1);
+  if (D.reizwert === 0) {
+    /* niemand hat gesagt: Vorhand darf 18 spielen oder passen (dann Ramsch) */
+    D.amZug = D.vh; zeichneSitze();
+    let ja;
+    if (D.vh === 0 && !TEST().auto) ja = await frage('Alle haben gepasst', 'Du bist Vorhand: Willst du 18 spielen?', [{ text: '18 spielen', wert: true }, { text: 'Passe (Ramsch)', wert: false, alt: true }]);
+    else { await warte(650); ja = kiMax(D.vh) >= 18; }
+    blase(D.vh, ja ? '18' : 'Passe');
+    if (ja) { D.reizwert = 18; allein = D.vh; } else allein = -1;
+  }
+  D.allein = allein;
+  D.amZug = -1;
+  zeichneSitze(); zeigeSpielinfo();
+}
+
+/* ---------- Skat und Spielansage ---------- */
+async function alleinspielerEntscheidet() {
+  const p = D.allein;
+  if (p !== 0 || TEST().auto) {
+    await warte(800);
+    const k12 = [...D.hand[p], ...D.skat];
+    const e = KI.nachSkat(k12, D.reizwert);
+    D.karten12 = k12; D.druecken = e.druecken;
+    D.hand[p] = k12.filter((k) => !e.druecken.includes(k));
+    D.skat = [...e.druecken];
+    D.spiel = R.ansagenErgaenzen(e.spiel);
+    if (p !== 0) { blase(p, 'Ich nehme den Skat'); zeigeSkat(false); await warte(900); }
+    return;
+  }
+  const hand = await frage('Du spielst! 👑', `Gereizt bis ${D.reizwert}. Skat aufnehmen oder Hand spielen?`, [{ text: '🂠 Skat aufnehmen', wert: false }, { text: '✋ Hand spielen', wert: true, alt: true }]);
+  D.karten12 = [...D.hand[0], ...D.skat];
+  if (!hand) {
+    /* Skat aufnehmen: 12 Karten, zwei drücken */
+    D.hand[0] = [...D.karten12];
+    $('skat').innerHTML = '';
+    auswahl = new Set();
+    await new Promise((fertig) => {
+      const zeige = () => {
+        const a = panel(`<h2>Zwei Karten drücken</h2><p>Tippe zwei Karten an – ihre Augen zählen für dich.</p><div class="reihe"><button type="button" class="gt-btn" data-ok ${auswahl.size === 2 ? '' : 'disabled'}>✓ Drücken (${auswahl.size}/2)</button></div>`);
+        a.querySelector('[data-ok]').addEventListener('click', () => { if (auswahl.size === 2) fertig(); });
+      };
+      handKlick = (k) => { if (auswahl.has(k)) auswahl.delete(k); else if (auswahl.size < 2) auswahl.add(k); zeichneHand(); zeige(); };
+      zeichneHand(); zeige();
+    });
+    handKlick = null;
+    D.druecken = [...auswahl];
+    D.skat = [...auswahl];
+    D.hand[0] = D.hand[0].filter((k) => !auswahl.has(k));
+    auswahl = null;
+    zeichneHand();
+  }
+  D.spiel = await spielWaehlen(hand);
+}
+
+/* Spielwahl mit Wertvorschau (Spitzen zählen mit dem Skat – bei Hand kennst du ihn nicht, darum „mindestens“) */
+function spielWaehlen(hand) {
+  return new Promise((fertig) => {
+    let spiel = { art: 'farbe', trumpf: 'c', hand };
+    const knopf = (art, trumpf, html) => `<button type="button" class="gt-btn ${trumpf || ''}" data-art="${art}" data-trumpf="${trumpf || ''}">${html}</button>`;
+    const zeige = () => {
+      const s = R.ansagenErgaenzen(spiel);
+      const wert = s.art === 'null' ? R.spielwert(s) : R.spielwert(s, R.spitzen(hand ? D.hand[0] : D.karten12, s).n);
+      const reicht = wert >= D.reizwert;
+      const a = panel(`<h2>Welches Spiel?</h2>
+        <div class="reihe spielarten">
+          ${knopf('farbe', 'c', `♣<small>Kreuz</small>`)}${knopf('farbe', 's', `♠<small>Pik</small>`)}${knopf('farbe', 'h', `♥<small>Herz</small>`)}${knopf('farbe', 'd', `♦<small>Karo</small>`)}
+          ${knopf('grand', '', `G<small>Grand</small>`)}${knopf('null', '', `0<small>Null</small>`)}
+        </div>
+        <div>${hand && s.art !== 'null' ? `<label><input type="checkbox" data-opt="schneiderAngesagt" ${s.schneiderAngesagt ? 'checked' : ''}>Schneider</label><label><input type="checkbox" data-opt="schwarzAngesagt" ${s.schwarzAngesagt ? 'checked' : ''}>Schwarz</label>` : ''}
+          ${s.art === 'null' || hand ? `<label><input type="checkbox" data-opt="ouvert" ${s.ouvert ? 'checked' : ''}>Ouvert</label>` : ''}</div>
+        <div class="wert ${reicht ? '' : 'warnung'}">Wert: ${hand && s.art !== 'null' ? 'mindestens ' : ''}${wert}${reicht ? ` – reicht (gereizt ${D.reizwert})` : ` – überreizt! Gereizt: ${D.reizwert}`}</div>
+        <div class="reihe"><button type="button" class="gt-btn" data-ok>▶ ${R.spielname(s)} spielen</button></div>`);
+      a.querySelectorAll('[data-art]').forEach((b) => {
+        const gleich = b.dataset.art === s.art && (s.art !== 'farbe' || b.dataset.trumpf === s.trumpf);
+        b.setAttribute('aria-pressed', String(gleich));
+        b.addEventListener('click', () => { spiel = { art: b.dataset.art, hand, ...(b.dataset.art === 'farbe' ? { trumpf: b.dataset.trumpf } : {}) }; zeige(); });
+      });
+      a.querySelectorAll('[data-opt]').forEach((c) => c.addEventListener('change', () => { spiel = { ...spiel, [c.dataset.opt]: c.checked }; if (!c.checked && c.dataset.opt === 'schneiderAngesagt') spiel.schwarzAngesagt = false; if (!c.checked && c.dataset.opt !== 'ouvert') spiel.ouvert = false; zeige(); }));
+      a.querySelector('[data-ok]').addEventListener('click', () => { panelZu(); fertig(R.ansagenErgaenzen(spiel)); });
+    };
+    zeige();
+  });
+}
+
+/* ---------- Stiche ---------- */
+function legen(p, k) {
+  D.hand[p] = D.hand[p].filter((x) => x !== k);
+  if (D.stich.length && R.bedienfarbe(k, D.spiel) !== R.bedienfarbe(D.stich[0].karte, D.spiel)) D.fehl[p].add(R.bedienfarbe(D.stich[0].karte, D.spiel));
+  D.stich.push({ spieler: p, karte: k });
+  D.gespielt.add(k);
+  const slot = document.createElement('div');
+  slot.className = `slot p${p}`;
+  const c = karteEl(k); c.classList.add('neu');
+  slot.appendChild(c);
+  $('mitte').appendChild(slot);
+  ton.karte();
+  if (p === 0) zeichneHand(); else zeichneSitze();
+}
+function karteVonThomas() {
+  if (TEST().auto) return Promise.resolve(KI.karteWaehlen(kiKontext(0)));
+  return new Promise((fertig) => {
+    handKlick = (k) => {
+      const legal = R.erlaubt(D.hand[0], D.stich, D.spiel);
+      if (!legal.includes(k)) {
+        const fb = R.bedienfarbe(D.stich[0].karte, D.spiel);
+        kit.toast(`Du musst ${fb === 'T' ? 'Trumpf' : R.FARBNAME[fb]} bedienen.`);
+        return;
+      }
+      handKlick = null;
+      fertig(k);
+    };
+    zeichneHand();
+    ton.dran();
+  });
+}
+function kiKontext(p) {
+  return { ich: p, hand: D.hand[p], stich: D.stich, spiel: D.spiel, allein: D.allein, gespielt: D.gespielt, fehl: D.fehl, skat: p === D.allein ? D.skat : [] };
+}
+async function stichEinsammeln(g) {
+  await warte(950);
+  document.querySelectorAll('#mitte .slot').forEach((s) => s.classList.add(`weg-${g}`));
+  ton.stich();
+  await warte(420);
+  document.querySelectorAll('#mitte .slot').forEach((s) => s.remove());
+}
+async function spielen() {
+  $('skat').innerHTML = '';
+  if (D.spiel.ouvert && D.allein > 0) D.offen = D.allein;
+  zeichneHand(); zeichneSitze(); zeigeSpielinfo();
+  let aus = D.vh;
+  for (let n = 0; n < 10; n++) {
+    D.stich = [];
+    for (let i = 0; i < 3; i++) {
+      const p = (aus + i) % 3;
+      D.amZug = p; zeichneSitze();
+      let k;
+      if (p === 0) k = await karteVonThomas();
+      else { await warte(600); k = KI.karteWaehlen(kiKontext(p)); }
+      legen(p, k);
+    }
+    D.amZug = -1;
+    const g = R.stichGewinner(D.stich, D.spiel).spieler;
+    D.stiche[g]++;
+    D.augen[g] += R.augen(D.stich.map((s) => s.karte));
+    TEST().stiche && TEST().stiche.push(D.stich.map((s) => s.karte));
+    await stichEinsammeln(g);
+    aus = g;
+    zeichneSitze();
+    /* Null: macht der Alleinspieler einen Stich, ist das Spiel sofort verloren */
+    if (D.spiel.art === 'null' && g === D.allein) break;
+  }
+  if (D.spiel.art === 'ramsch') D.augen[aus] += R.augen(D.skat);   // Skat an den letzten Stich
+}
+
+/* ---------- Abrechnung ---------- */
+function abrechnen() {
+  const zeile = { nr: liste.zeilen.length + 1, allein: D.allein, spiel: R.spielname(D.spiel), art: D.spiel.art };
+  let text, titel, klasse;
+  if (D.spiel.art === 'ramsch') {
+    const r = R.abrechnenRamsch({ augenJe: D.augen, sticheJe: D.stiche });
+    zeile.punkte = R.listenPunkte({ ramsch: r });
+    zeile.wert = 0; zeile.gewonnen = null;
+    const verl = r.verlierer.map((v) => NAMEN[v]).join(' und ');
+    titel = r.durchmarsch >= 0 ? `Durchmarsch von ${NAMEN[r.durchmarsch]}!` : r.verlierer.length === 1 && r.verlierer[0] === 0 ? 'Ramsch: Du hast die meisten Augen' : `Ramsch: ${verl} ${r.verlierer.length > 1 ? 'haben' : 'hat'} die meisten Augen`;
+    klasse = r.verlierer.includes(0) ? 'verloren' : 'gewonnen';
+    text = `Augen: Du ${D.augen[0]} · Lisa ${D.augen[1]} · Max ${D.augen[2]}${r.jungfrauen ? ` · ${r.jungfrauen === 1 ? 'eine Jungfrau' : 'zwei Jungfrauen'} (×${2 ** r.jungfrauen})` : ''}`;
+    zeile.erg = { titel, text };
+  } else {
+    const augenAllein = D.augen[D.allein] + (D.spiel.art === 'null' ? 0 : R.augen(D.skat));
+    const e = R.abrechnen({ spiel: D.spiel, reizwert: D.reizwert, karten12: D.karten12 || [...D.hand[D.allein]], augenAllein, sticheAllein: D.stiche[D.allein] });
+    zeile.punkte = R.listenPunkte({ alleinspieler: D.allein, ergebnis: e });
+    zeile.wert = e.wert; zeile.gewonnen = e.gewonnen;
+    const wer = D.allein === 0 ? 'Du hast' : `${NAMEN[D.allein]} hat`;
+    titel = `${wer} ${R.spielname(D.spiel)} ${e.gewonnen ? 'gewonnen' : 'verloren'}${e.ueberreizt ? ' (überreizt)' : ''}`;
+    klasse = (D.allein === 0) === e.gewonnen ? 'gewonnen' : 'verloren';
+    text = D.spiel.art === 'null'
+      ? `Null: ${D.stiche[D.allein] ? 'ein Stich – verloren' : 'kein Stich – gewonnen'} · Wert ${e.wert}`
+      : `${e.faktorText} = ${e.wert} · Augen ${augenAllein} : ${120 - augenAllein}`;
+    zeile.erg = { titel, text };
+  }
+  zeile.skat = [...D.skat];
+  liste.zeilen.push(zeile);
+  for (let p = 0; p < 3; p++) liste.summe[p] += zeile.punkte[p];
+  liste.geber = (liste.geber + 1) % 3;
+  speichern();
+  return { zeile, klasse };
+}
+function zeigeErgebnis({ zeile, klasse }) {
+  $('spielinfo').innerHTML = '';
+  $('erg-titel').textContent = zeile.erg.titel;
+  $('erg-titel').className = `ergebnis-titel ${klasse}`;
+  $('erg-spiel').textContent = zeile.erg.text;
+  $('erg-augen').textContent = '';
+  $('erg-skat').innerHTML = `Skat: <span class="mini-skat">${zeile.skat.map((k) => karteEl(k).outerHTML).join('')}</span>`;
+  $('erg-punkte').innerHTML = [0, 1, 2].map((p) => {
+    const v = zeile.punkte[p];
+    return `<span class="${v > 0 ? 'plus' : v < 0 ? 'minus' : ''}">${NAMEN[p]} ${v > 0 ? '+' : ''}${v}</span>`;
+  }).join('');
+  const letztes = liste.zeilen.length >= SPIELE;
+  $('erg-weiter').textContent = letztes ? '🏁 Liste abschließen' : '▶ Nächstes Spiel';
+  if (klasse === 'gewonnen') sound.gewonnen(); else sound.falsch();
+  kit.show('ergebnis');
+}
+function listenTabelle(el) {
+  const kopf = '<thead><tr><th>#</th><th>Spiel</th><th>Du</th><th>Lisa</th><th>Max</th></tr></thead>';
+  const zeilen = liste.zeilen.map((z) => `<tr><td>${z.nr}</td><td>${z.allein >= 0 ? `${['🙂', '👩‍🦰', '🧔'][z.allein]} ` : ''}${z.spiel}${z.wert ? ` ${z.wert}` : ''}${z.gewonnen === false ? ' ✗' : ''}</td>${z.punkte.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v || ''}</td>`).join('')}</tr>`).join('');
+  el.innerHTML = `${kopf}<tbody>${zeilen || '<tr><td colspan="5">Noch kein Spiel</td></tr>'}</tbody><tfoot><tr><td></td><td>Summe</td>${liste.summe.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v}</td>`).join('')}</tr></tfoot>`;
+}
+let listeZurueck = 'ergebnis';
+/* aus dem Pause-Fenster: Liste ansehen, „Zurück“ führt ins laufende Spiel */
+function zeigeListe() {
+  if (!liste) return;
+  listenTabelle($('liste-tabelle'));
+  listeZurueck = document.querySelector('[data-screen="ergebnis"]').hidden ? null : 'ergebnis';
+  kit.show('liste');
+}
+
+/* ---------- eine Liste ---------- */
+let laeuft = false;
+async function spieleListe() {
+  if (laeuft) return;
+  laeuft = true;
+  kit.show(null);
+  kit.setState('play');
+  zeichneStand();
+  while (liste.zeilen.length < SPIELE) {
+    neuesSpiel();
+    $('mitte').querySelectorAll('.slot').forEach((s) => s.remove());
+    zeichneHand(); zeichneSitze(); zeigeSkat(false); zeigeSpielinfo(); zeichneStand();
+    await warte(500);
+    await reizen();
+    if (D.allein < 0) {
+      D.spiel = { art: 'ramsch' };
+      kit.toast('Alle haben gepasst – Ramsch!', 2200);
+      await warte(900);
+    } else {
+      await alleinspielerEntscheidet();
+      zeigeSpielinfo();
+      blase(D.allein, R.spielname(D.spiel), 2000);
+      await warte(700);
+    }
+    zeichneHand();
+    await spielen();
+    const erg = abrechnen();
+    zeichneStand();
+    zeigeErgebnis(erg);
+    await new Promise((r) => { weiterNachErgebnis = r; });
+    if (TEST().stopNach != null && liste.zeilen.length >= TEST().stopNach) { laeuft = false; return; }
+  }
+  laeuft = false;
+  listeBeenden();
+}
+let weiterNachErgebnis = null;
+
+function listeBeenden() {
+  const summe = liste.summe[0];
+  const sekunden = Math.max(1, Math.round((Date.now() - liste.start) / 1000));
+  storage.saveScore({ points: Math.max(0, summe), seconds: sekunden });
+  const platz = 1 + liste.summe.filter((v, p) => p > 0 && v > summe).length;
+  $('ende-bild').textContent = platz === 1 ? '🏆' : platz === 2 ? '🥈' : '🃏';
+  $('ende-titel').textContent = platz === 1 ? 'Du hast die Liste gewonnen!' : `Platz ${platz}`;
+  $('ende-text').textContent = `Deine Liste: ${summe} Punkte${summe < 0 ? ' (für die Bestenliste zählt 0)' : ''}.`;
+  listenTabelle($('ende-tabelle'));
+  const rekordVorher = rekord;
+  $('ende-rekord').innerHTML = summe > rekordVorher && summe > 0 ? '<b>🎉 Neuer Rekord!</b>' : rekordVorher ? `Dein Rekord: ${rekordVorher}` : '';
+  if (summe > rekord) rekord = summe;
+  liste = null;
+  storage.saveProgress({ liste: null });
+  kit.setState('end');
+  kit.show('ende');
+  $('hud').hidden = true; $('spielinfo').innerHTML = ''; panelZu();
+}
+
+/* ---------- Start ---------- */
+let rekord = 0;
+async function zeigeStart() {
+  kit.setState('menu');
+  kit.show('start');
+  $('hud').hidden = true;
+  $('weiter-knopf').hidden = !liste;
+  if (liste) $('weiter-knopf').textContent = `▶ Liste fortsetzen (Spiel ${liste.zeilen.length + 1}/${SPIELE})`;
+  try { rekord = (await storage.getScores()).reduce((m, s) => Math.max(m, s.points || 0), 0); } catch { rekord = 0; }
+  $('rekord').textContent = rekord ? `🏆 Dein Rekord: ${rekord} Punkte` : '';
+}
+function neueListe() {
+  liste = { nr: 1, geber: 2, zeilen: [], summe: [0, 0, 0], start: Date.now() };   // Geber Max: du bist im ersten Spiel Vorhand
+  speichern();
+  spieleListe();
+}
+const knopf = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.addEventListener('click', fn));
+knopf('[data-action="neu"]', neueListe);
+knopf('[data-action="weiter"]', () => { if (liste) { liste.start = Date.now() - 1000; spieleListe(); } });
+knopf('[data-action="regeln"]', () => kit.show('regeln'));
+knopf('[data-action="zurueck"]', zeigeStart);
+knopf('[data-action="naechstes"]', () => { kit.show(null); if (weiterNachErgebnis) { const r = weiterNachErgebnis; weiterNachErgebnis = null; r(); } });
+knopf('[data-action="liste"]', () => { listenTabelle($('liste-tabelle')); listeZurueck = 'ergebnis'; kit.show('liste'); });
+knopf('[data-action="liste-zu"]', () => kit.show(listeZurueck || null));
+addEventListener('resize', () => { if (D) zeichneHand(); });
+
+/* Fächer auf dem Start-Bildschirm: die vier Buben */
+for (const k of ['cB', 'sB', 'hB', 'dB']) $('start-karten').appendChild(karteEl(k));
+
+/* ---------- Zugang für den Durchspiel-Test (tools/spieltests/skat.js) ---------- */
+window.SPIEL = {
+  schnell: false, auto: false, seed: null, stopNach: null, stiche: null, naechsteHand: null,
+  regeln: R, ki: KI,
+  state: () => ({
+    liste: liste && { spiele: liste.zeilen.length, summe: [...liste.summe], zeilen: liste.zeilen.map((z) => ({ ...z })) },
+    spiel: D && D.spiel, allein: D ? D.allein : -1, reizwert: D ? D.reizwert : 0, hand: D ? [...D.hand[0]] : [], stich: D ? D.stich.map((s) => ({ ...s })) : [],
+    stiche: D ? [...D.stiche] : [], augen: D ? [...D.augen] : [], amZug: D ? D.amZug : -1, wartetAufKarte: !!handKlick && !auswahl, drueckt: !!auswahl,
+    panel: $('aktion').hidden ? '' : $('aktion').textContent,
+  }),
+};
+
+zeigeStart();

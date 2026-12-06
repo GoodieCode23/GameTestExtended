@@ -485,5 +485,24 @@
       ]
     },
     "saveKey": "einhorn_zauberschule_v1"
+  },
+  {
+    "key": "skat",
+    "type": "html",
+    "title": "Skat",
+    "description": "Klassisches Skat gegen zwei Computer-Spieler – mit Reizen, Hand, Grand, Null, Ramsch und einer Liste nach Seeger-Fabian.",
+    "age": "Erwachsene",
+    "zielgruppe": "erwachsene",
+    "orientation": "any",
+    "status": "beta",
+    "emoji": "🃏",
+    "color": "linear-gradient(135deg, #2e9a66, #0f5236)",
+    "highscore": {
+      "better": "high",
+      "pointsLabel": "Punkte",
+      "pointsIcon": "🃏",
+      "rule": "Summe einer Liste mit 12 Spielen nach Seeger-Fabian (gewonnen: Wert + 50, verloren: −2 × Wert − 50, Gegner je +40). Mehr ist besser, eine Liste im Minus zählt als 0."
+    },
+    "saveKey": "skat_v1"
   }
 ]
