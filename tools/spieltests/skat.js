@@ -110,6 +110,17 @@ export default async function (t) {
       ok('Schneider', R.abrechnen({ spiel: pik, reizwert: 18, karten12: k12, augenAllein: 95, sticheAllein: 8 }).wert === 44);
       ok('Seeger-Fabian', R.listenPunkte({ alleinspieler: 0, ergebnis: { gewonnen: false, wert: 33 } }).join() === '-116,40,40');
       ok('Ramsch Jungfrau', R.abrechnenRamsch({ augenJe: [50, 70, 0], sticheJe: [4, 6, 0] }).punkte.join() === '0,-140,0');
+      const grund = R.abrechnen({ spiel: pik, reizwert: 18, karten12: k12, augenAllein: 70, sticheAllein: 6 });   // mit 2, Spiel 3 → 33
+      const k = R.verdoppeln(grund, { kontra: 1 }), re = R.verdoppeln(grund, { kontra: 2, bock: 1 });
+      ok('Kontra ×2', k.wert === 66 && k.gewonnen && /Kontra × 2/.test(k.faktorText));
+      ok('Kontra, Re und Bock ×8', re.wert === 264 && /Kontra, Re, Bock × 8/.test(re.faktorText));
+      ok('verloren mit Kontra: −2 × doppelter Wert − 50', R.listenPunkte({ alleinspieler: 0, ergebnis: R.verdoppeln({ ...grund, gewonnen: false }, { kontra: 1 }) })[0] === -182);
+      ok('Bock nach Kontra, 60:60, Grand Hand', R.bockAusloeser({ spiel: pik, kontra: 1, augenAllein: 70 }).join() === 'Kontra'
+        && R.bockAusloeser({ spiel: pik, augenAllein: 60 }).join() === '60:60' && R.bockAusloeser({ spiel: { art: 'grand', hand: true }, augenAllein: 80 }).join() === 'Grand Hand'
+        && R.bockAusloeser({ spiel: pik, augenAllein: 61 }).length === 0);
+      const K = SPIEL.ki;
+      ok('KI: Kontra mit 5 Trümpfen, nicht mit wenigen, nie gegen Null', K.kontraSagen(['sB', 'sA', 'sZ', 's9', 's8', 'hA', 'h7', 'd7', 'd8', 'c7'], pik)
+        && !K.kontraSagen(['h8', 'h9', 'hA', 'dA', 'cA', 'c7', 'c8', 'd7', 'd8', 's7'], pik) && !K.kontraSagen(['sB', 'sA', 'sZ', 's9', 's8', 'hA', 'h7', 'd7', 'd8', 'c7'], nul));
       return out;
     });
     t.check('Regeln: Werte, Spitzen, Stiche, Bedienen, Überreizen, Liste, Ramsch', regeln.length === 0, regeln.join(', '));
@@ -190,16 +201,18 @@ export default async function (t) {
     await game.click('[data-action="regeln"]');
     t.check('computer: Kurzregeln', (await game.textContent('[data-screen="regeln"]')).includes('Seeger-Fabian'));
     await game.click('[data-action="zurueck"]');
+    t.check('computer: Start mit Schaltern „Kontra & Re“ und „Bockrunden“ (an)', await game.isChecked('#opt-kontra') && await game.isChecked('#opt-bock'));
     t.check('computer: Start zeigt die Spielstärke (Anfänger, ★☆☆☆☆)', (await game.textContent('#start-niveau')).includes('Anfänger') && (await game.textContent('#start-niveau')).includes('★☆☆☆☆'));
     await page.waitForTimeout(450);   // Fenster blendet ein
     await t.shot(page, 'start-computer');
 
-    /* Spiel 1 von Hand: vorgegebene Karten – du hast alle vier Buben in Kreuz, Lisa spielt aus */
+    /* Spiel 1 von Hand: vorgegebene Karten – du hast alle vier Buben in Kreuz, Lisa spielt aus.
+       Lisa hat 4 Kreuz und ein Ass: als Anfängerin sagt sie Kontra, du antwortest mit Re (Bockrunde folgt). */
     await game.evaluate(() => {
       SPIEL.schnell = true;
       let einmal = true;
       SPIEL.naechsteHand = () => (einmal ? (einmal = false, {
-        hand: [['cB', 'sB', 'hB', 'dB', 'cA', 'cZ', 'cK', 'cD', 'hA', 'sA'], ['c9', 'c8', 'c7', 'hZ', 'hK', 'h9', 'sZ', 'sK', 'd7', 'd8'], ['hD', 'h8', 'h7', 'sD', 's9', 's8', 's7', 'dA', 'dZ', 'dK']],
+        hand: [['cB', 'sB', 'hB', 'dB', 'cA', 'cZ', 'cK', 'hZ', 'hK', 'sA'], ['c9', 'c8', 'c7', 'cD', 'hA', 'h9', 'sZ', 'sK', 'd7', 'd8'], ['hD', 'h8', 'h7', 'sD', 's9', 's8', 's7', 'dA', 'dZ', 'dK']],
         skat: ['d9', 'dD'], geber: 0,   // Lisa ist Vorhand und spielt aus, du bist Hinterhand und sagst
       }) : null);
       SPIEL.seed = 11;
@@ -212,6 +225,8 @@ export default async function (t) {
     let st = await game.evaluate(() => SPIEL.state());
     t.check('computer: gereizt (du sagst als Hinterhand), du spielst Kreuz nach Skat und Drücken', st.allein === 0 && st.spiel.art === 'farbe' && st.spiel.trumpf === 'c' && !st.spiel.hand, JSON.stringify(st.spiel));
     t.check('computer: falsche Karte wurde geprüft', r.falschGeprueft);
+    t.check('computer: Lisa sagt Kontra, du sagst Re → Wert × 4, Bockrunde (3 Spiele)', st.kontra === 2 && (await game.textContent('#erg-spiel')).includes('Kontra, Re × 4')
+      && st.bock === 3 && await sichtbar(game, '#erg-bock'), `${st.kontra} · ${await game.textContent('#erg-spiel')} · Bock ${st.bock}`);
     t.check('computer: Ergebnis mit Titel, Spielwert, Skat und Punkten', (await game.textContent('#erg-titel')).includes('Kreuz') && (await game.locator('#erg-skat .karte').count()) === 2 && (await game.textContent('#erg-punkte')).includes('Lisa'));
     t.check('computer: Liste stimmt (Punkte = Summe)', st.liste.spiele === 1 && st.liste.summe.join() === st.liste.zeilen[0].punkte.join(), JSON.stringify(st.liste.summe));
     t.check('computer: gewonnen → Lisa und Max werden etwas stärker (1 → 1,3)', st.niveau === 1.3, String(st.niveau));
@@ -264,7 +279,7 @@ export default async function (t) {
     const findeStand = () => [...page.states].reverse().find((s) => s.data && s.data.liste && s.data.liste.zeilen.length === 1);
     for (let i = 0; i < 50 && !findeStand(); i++) await page.waitForTimeout(100);   // Spielstände kommen verzögert an
     const stand = findeStand();
-    t.check('handy: laufende Liste und Spielstärke im Spielstand gespeichert', !!stand && stand.data.liste.zeilen.length === 1 && Number.isFinite(stand.data.niveau));
+    t.check('handy: laufende Liste, Spielstärke und Einstellungen im Spielstand gespeichert', !!stand && stand.data.liste.zeilen.length === 1 && Number.isFinite(stand.data.niveau) && stand.data.einstellungen && stand.data.einstellungen.kontra === true);
     const page2 = await t.newPage(t.PHONE, { states: { skat: stand ? stand.data : {} } });
     await page2.goto(t.url, { waitUntil: 'load' });
     const game2 = await t.frame(page2);

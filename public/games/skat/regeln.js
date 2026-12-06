@@ -154,6 +154,26 @@ export function abrechnen({ spiel, reizwert, karten12, augenAllein, sticheAllein
   return { gewonnen, wert: w, punkte: gewonnen ? w : -2 * w, ueberreizt, schneider, schwarz, spitzen: sp, faktorText: `${teile.join(', ')} → ${z} × ${grundwert(s)}` };
 }
 
+/* Kontra, Re und Bock (Stammtisch-Regeln, im Spiel abschaltbar): jede Stufe verdoppelt den Spielwert.
+   kontra: 0 = nichts, 1 = Kontra, 2 = Kontra und Re · bock: 1 = Spiel in einer Bockrunde */
+export function verdoppeln(ergebnis, { kontra = 0, bock = 0 } = {}) {
+  const f = 2 ** (kontra + bock);
+  if (f === 1) return { ...ergebnis, faktor: 1 };
+  const zusatz = [kontra >= 1 ? 'Kontra' : '', kontra >= 2 ? 'Re' : '', bock ? 'Bock' : ''].filter(Boolean).join(', ');
+  const wert = ergebnis.wert * f;
+  return { ...ergebnis, wert, punkte: ergebnis.gewonnen ? wert : -2 * wert, faktor: f, grundwertSpiel: ergebnis.wert,
+    faktorText: `${ergebnis.faktorText ? `${ergebnis.faktorText} = ${ergebnis.wert} · ` : ''}${zusatz} × ${f}` };
+}
+/* Bockrunde: die nächsten 3 Spiele zählen doppelt – ausgelöst durch Kontra/Re, 60:60 oder Grand Hand */
+export function bockAusloeser({ spiel, kontra = 0, augenAllein = -1 }) {
+  const g = [];
+  if (kontra >= 1) g.push(kontra >= 2 ? 'Re' : 'Kontra');
+  if (spiel.art !== 'null' && spiel.art !== 'ramsch' && augenAllein === 60) g.push('60:60');
+  if (spiel.art === 'grand' && spiel.hand) g.push('Grand Hand');
+  return g;
+}
+export const BOCKSPIELE = 3;
+
 /* Ramsch (alle haben gepasst): jeder für sich, nur Buben sind Trumpf, der Skat geht an den letzten Stich.
    Verlierer: die meisten Augen (bei Gleichstand alle mit den meisten), Minuspunkte = Augen; je „Jungfrau“
    (ein Spieler ohne Stich) verdoppelt. Durchmarsch (einer macht alle Stiche): +120 für ihn.

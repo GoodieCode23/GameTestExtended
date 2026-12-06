@@ -1,5 +1,5 @@
 /* Skat – gezeichnete Figuren (SVG, ohne Bilddateien).
-   thomasSvg(): Thomas von hinten (3rd person) – kräftiger Mann mit ovaler Glatze, Krone hinter das linke Ohr tätowiert, helles Langarm-Oberteil.
+   thomasSvg(): Thomas von hinten (3rd person) – kräftiger Mann mit ovaler Glatze, Krone hinter das linke Ohr tätowiert, helles Langarm-Oberteil mit „Thomas“ im Tattoo-Stil auf dem Rücken.
    gesichtSvg('lisa' | 'max'): Brustbild der Computer-Spieler für die runden Plaketten. */
 
 export function thomasSvg() {
@@ -31,7 +31,16 @@ export function thomasSvg() {
   <path d="M4,270 C4,230 28,198 98,183 C128,177 150,172 158,166 L242,166 C250,172 272,177 302,183 C372,198 396,230 396,270 Z" fill="url(#th-aermel)"/>
   <!-- Raglan-Nähte zu den Ärmeln, Falten -->
   <path d="M156,176 C128,200 104,232 96,270 M244,176 C272,200 296,232 304,270" stroke="#9e9483" stroke-width="2.4" fill="none" opacity=".7"/>
-  <path d="M40,226 C52,236 62,250 66,268 M360,226 C348,236 338,250 334,268 M170,236 C190,242 210,242 230,236" stroke="#a89e8c" stroke-width="2" fill="none" opacity=".55"/>
+  <path d="M40,226 C52,236 62,250 66,268 M360,226 C348,236 338,250 334,268" stroke="#a89e8c" stroke-width="2" fill="none" opacity=".55"/>
+  <!-- „Thomas“ auf dem Rücken, im Stil eines Tattoos -->
+  <path id="th-ruecken" d="M130,240 Q200,220 270,240" fill="none"/>
+  <g fill="#1f2c3d" stroke="#1f2c3d" opacity=".88">
+    <text font-family="'Snell Roundhand','Brush Script MT','Segoe Script','URW Chancery L',cursive" font-style="italic" font-weight="700" font-size="35"
+      text-anchor="middle" stroke-width=".6" letter-spacing="1"><textPath href="#th-ruecken" startOffset="50%">Thomas</textPath></text>
+    <path d="M150,248 C174,257 226,257 250,248" fill="none" stroke-width="2.2"/>
+    <path d="M196,255 l4,-6 l4,6 l-4,6 z M184,252 l2.5,-3.5 l2.5,3.5 l-2.5,3.5 z M211,252 l2.5,-3.5 l2.5,3.5 l-2.5,3.5 z" stroke="none"/>
+    <path d="M122,228 l2.2,5 l5.3,.4 l-4.1,3.4 l1.3,5.2 l-4.7,-2.9 l-4.7,2.9 l1.3,-5.2 l-4.1,-3.4 l5.3,-.4 z M278,228 l2.2,5 l5.3,.4 l-4.1,3.4 l1.3,5.2 l-4.7,-2.9 l-4.7,2.9 l1.3,-5.2 l-4.1,-3.4 l5.3,-.4 z" stroke="none"/>
+  </g>
   <!-- Nacken: breit -->
   <path d="M158,112 L242,112 L250,180 C232,192 168,192 150,180 Z" fill="url(#th-nacken)"/>
   <path d="M160,152 C182,161 218,161 240,152" stroke="#8d5038" stroke-width="3" fill="none" opacity=".4"/>

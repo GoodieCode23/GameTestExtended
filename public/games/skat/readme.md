@@ -5,7 +5,7 @@ Eine Runde ist eine **Liste mit 12 Spielen**, gewertet nach Seeger-Fabian. Die R
 Passen alle, wird Ramsch gespielt.
 
 Du siehst dich selbst von hinten (3rd person): Thomas, ein kräftiger Mann mit ovaler Glatze, einer Krone hinter das linke Ohr
-tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen, die Karten liegen darunter. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
+tätowiert und einem hellen Langarm-Oberteil, auf dessen Rücken „Thomas“ im Tattoo-Stil steht. Sein Kopf ist immer ganz zu sehen, die Karten liegen darunter. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
 
 ## Spielstärke (passt sich an)
 
@@ -54,6 +54,25 @@ tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen,
    - Ein überreiztes Spiel ist verloren. Sein Wert ist dann das nächste Vielfache des Grundwerts über dem Reizwert.
    - Das Ergebnis-Fenster zeigt die Zählung so, wie Skatspieler zählen („mit 2, Spiel 3, Hand 4 → 4 × 12 = 48“), dazu die Augen, den Skat und die Punkte.
 
+## Kontra, Re und Bock (Stammtisch-Regeln)
+
+Beide lassen sich im Start-Fenster abschalten („Kontra & Re“, „🐐 Bockrunden“). Die Schalter stehen im Spielstand.
+Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
+
+- **Kontra:**
+  - Nach der Ansage, vor der ersten Karte, darf jeder Gegenspieler Kontra sagen. Das verdoppelt den Spielwert.
+  - Der Alleinspieler kann mit **Re** noch einmal verdoppeln (× 4).
+  - Gegen Null und im Ramsch gibt es kein Kontra.
+- **Bockrunde 🐐:**
+  - Ausgelöst durch Kontra/Re, ein 60:60 oder einen Grand Hand.
+  - Danach zählen die nächsten 3 Spiele doppelt, auch Ramsch. Mehrere Bockrunden hängen sich hintereinander.
+  - Oben zeigt 🐐 die Zahl der verbleibenden Bockspiele.
+- **Zählung:** Spielwert × 2 je Kontra, Re und Bock, zum Beispiel „… = 33 · Kontra, Bock × 4 = 132“.
+  Die Liste rechnet damit wie gewohnt: + Wert + 50 bzw. −2 × Wert − 50, die Gegner bekommen je 40.
+- **Computer** (`ki.js`, per Simulation mit 20 000 Spielen):
+  - Kontra mit 5 Trümpfen oder mit 4 Trümpfen und 2 Assen (Anfänger: schon mit einem Ass). Das kommt in etwa 7 % der Spiele vor, knapp die Hälfte davon gewinnt die Gegenpartei. Ohne Kontra gewinnt sie nur etwa 14 %.
+  - Re sagen sie, wenn ihr Blatt deutlich stärker ist als nötig. Das ist bei etwa jedem siebten Kontra der Fall, und es stimmt in etwa 3 von 4 Fällen.
+
 ## Liste (Seeger-Fabian)
 
 - **Gewonnen:** Spielwert + 50.
@@ -73,10 +92,11 @@ tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen,
 
 ## Spielstand
 
-`saveKey` `skat_v1` enthält `{ liste, niveau }`:
+`saveKey` `skat_v1` enthält `{ liste, niveau, einstellungen }`:
 
 - `liste`: Geber, Zeilen (Spiel, Alleinspieler, Wert, Punkte je Spieler) und Summen. Nach dem 12. Spiel ist sie leer.
 - `niveau`: die Spielstärke von Lisa und Max, 1…5.
+- `einstellungen`: `{ kontra, bock }`. Dazu kommt in `liste.bock` die Zahl der verbleibenden Bockspiele.
 
 ## Computer-Spieler (`ki.js`)
 
@@ -128,9 +148,9 @@ tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen,
 
 Durchspiel-Test: `node tools/spieltest.js skat`. Er nutzt `window.SPIEL` mit `schnell`, `auto` (die KI spielt auch für dich), `seed`, `naechsteHand()` und `stopNach`. Er prüft:
 
-- die Regeln;
+- die Regeln, auch Kontra, Re und Bock;
 - 300 Spiele der Computer gegeneinander;
 - die Spielstärke: Stufe 1 macht Fehler, Stufe 5 nicht, gegen Stufe 1 gibt es mehr Punkte; nach einem gewonnenen Spiel steigt die Stufe;
-- ein Spiel von Hand: Reizen, Skat, Drücken, Ansage, falsche Karte;
+- ein Spiel von Hand: Reizen, Skat, Drücken, Ansage, Kontra von Lisa und Re von dir, Bockrunde, falsche Karte;
 - 11 Spiele automatisch bis zum Ende, das gespeicherte Ergebnis und das Fortsetzen einer Liste;
 - auf Handy hoch und quer, dass alle Karten im Bild sind.
