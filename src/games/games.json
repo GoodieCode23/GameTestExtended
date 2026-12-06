@@ -456,5 +456,34 @@
         }
       ]
     }
+  },
+  {
+    "key": "einhorn-zauberschule",
+    "type": "html",
+    "title": "Einhorn Zauberschule",
+    "description": "Lauf mit dem Einhorn durch Zauber-Tore und übe dabei Zahlen und Anlaute – für die 1. Klasse.",
+    "age": "1. Klasse",
+    "zielgruppe": "kinder",
+    "orientation": "any",
+    "status": "beta",
+    "emoji": "🦄✨",
+    "color": "linear-gradient(135deg, #ffb3e6, #9f8cff)",
+    "highscore": {
+      "better": "high",
+      "pointsLabel": "Punkte",
+      "pointsIcon": "🌈",
+      "rule": "Bestes Ergebnis je Spieler: die meisten Punkte, bei Gleichstand die schnellste Zeit. Eigene Liste für Zahlen und Buchstaben.",
+      "variants": [
+        {
+          "id": "mathe",
+          "label": "🔢 Zahlen"
+        },
+        {
+          "id": "deutsch",
+          "label": "🔤 Buchstaben"
+        }
+      ]
+    },
+    "saveKey": "einhorn_zauberschule_v1"
   }
 ]

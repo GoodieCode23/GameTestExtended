@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – das Einhorn: weißer Perlmutt-Körper, Regenbogen-Mähne und -Schweif, goldenes Horn,
+/* Einhorn-Spiele – das Einhorn: weißer Perlmutt-Körper, Regenbogen-Mähne und -Schweif, goldenes Horn,
    große Augen, rosa Bäckchen. Läuft in -z (vom Betrachter weg), Hufe bei y = 0.
 
    const e = baueEinhorn({ blase });

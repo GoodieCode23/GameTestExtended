@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – alles, was auf der Strecke liegt: Herzen, Sterne, Cupcakes, Lollis, Glitzersteine, Kronen,
+/* Einhorn-Spiele – alles, was auf der Strecke liegt: Herzen, Sterne, Cupcakes, Lollis, Glitzersteine, Kronen,
    Glitzer-Magnet, Seifenblase, Regenbogen-Portale und Schlammlöcher. Jede Art ist ein InstancedMesh (Sorte).
 
    const dinge = baueDinge(scene, { blase });

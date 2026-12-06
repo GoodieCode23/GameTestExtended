@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – alle Texturen werden beim Start auf <canvas> gemalt (keine Bilddateien, schnell geladen). */
+/* Einhorn-Spiele – alle Texturen werden beim Start auf <canvas> gemalt (keine Bilddateien, schnell geladen). */
 import { REGENBOGEN } from './bau.js';
 
 const THREE = window.THREE;

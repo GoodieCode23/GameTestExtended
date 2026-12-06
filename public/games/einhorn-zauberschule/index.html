@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<link rel="stylesheet" href="../shared/einhorn/einhorn.css">
+<title>Einhorn Zauberschule</title>
+<style>
+/* Einhorn Zauberschule: Design der Einhorn-Spiele (shared/einhorn/einhorn.css), dazu Fragen-Leiste, Fach-Wahl,
+   Buchstaben-Auswahl und die Tor-Anzeige */
+
+/* Zauber-Tore oben: ein Stern je Tor */
+#tore { gap: 3px !important; padding: 6px 10px !important; }
+#tore i { width: 18px; height: 18px; border-radius: 50%; background: #f1e4f2; box-shadow: inset 0 -2px 0 rgba(0,0,0,.08);
+  display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; line-height: 1; transition: transform .2s; }
+#tore i.jetzt { background: #fff; box-shadow: 0 0 0 2px #ff7ad1, 0 0 10px rgba(255,120,210,.8); }
+#tore i.gut, #tore i.geuebt { background: none; box-shadow: none; font-size: 17px; transform: scale(1.1); }
+#tore i.geuebt { filter: saturate(.6); }
+
+/* Frage: oben in der Mitte, groß und freundlich – mit Bild, Text und Vorlesen-Knopf */
+#frage { position: fixed; z-index: 46; left: 50%; top: calc(var(--gt-top) + 92px); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 24px - var(--gt-left) - var(--gt-right));
+  padding: 8px 10px 8px 8px; border-radius: 22px; background: linear-gradient(#ffffff, #fff1fb); border: 3px solid #ffd3ee;
+  box-shadow: 0 8px 26px rgba(120,30,110,.32), inset 0 0 0 2px #fff; color: var(--gt-ink); }
+#frage[hidden] { display: none; }
+#frage.neu { animation: frage .5s cubic-bezier(.3,1.5,.5,1); }
+@keyframes frage { from { transform: translateX(-50%) scale(.5); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
+#frage canvas { width: 96px; height: 78px; flex: none; border-radius: 14px; background: #fff7fd; }
+#frage canvas.leer { display: none; }
+#frage-text { font-size: 20px; font-weight: 900; line-height: 1.2; }
+#frage.gut { border-color: #ffe27a; background: linear-gradient(#fffdf0, #fff6c9); }
+#frage.fast { border-color: #d9c8ff; background: linear-gradient(#ffffff, #f3edff); }
+#vorlesen { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 2px solid #ffc6ea; background: #fff; font-size: 24px; cursor: pointer;
+  box-shadow: 0 3px 8px rgba(150,40,130,.2); }
+#vorlesen:active { transform: scale(.94); }
+#vorlesen[hidden] { display: none; }
+/* breit genug: Frage in die erste Zeile zwischen Anzeigen und Leiste */
+@media (min-width: 900px) { #frage { top: calc(var(--gt-top) + 6px); max-width: min(560px, calc(100% - 600px)); } }
+@media (max-height: 480px) and (min-width: 600px) { #frage { top: calc(var(--gt-top) + 4px); max-width: calc(100% - 520px); min-width: 250px; padding: 5px 8px 5px 5px; }
+  #frage canvas { width: 70px; height: 56px; } #frage-text { font-size: 16px; } #vorlesen { width: 44px; height: 44px; font-size: 20px; } }
+@media (max-width: 380px) { #frage-text { font-size: 17px; } #frage canvas { width: 80px; height: 64px; } }
+
+/* Fach-Wahl */
+.faecher { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 6px; }
+.faecher .gt-option { margin: 0; padding: 10px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 104px; }
+.faecher .ico { font-size: 36px; line-height: 1.1; }
+.faecher b { font-size: 19px; }
+.faecher small { font-size: 13px; color: var(--gt-ink-soft); font-weight: 700; line-height: 1.2; }
+.faecher [aria-pressed="true"], .chips [aria-pressed="true"] { border-color: #e04fb0; background: linear-gradient(#fff, #ffe1f4); box-shadow: 0 0 0 3px rgba(255,120,210,.35); }
+.optionen { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 4px 0; font-weight: 800; color: var(--gt-ink-soft); }
+.optionen[hidden] { display: none; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.optionen .chips { flex-wrap: nowrap; }
+.chips .gt-option { width: auto; flex: none; margin: 0; min-width: 56px; min-height: 48px; padding: 6px 12px; font-size: 20px; font-weight: 900; }
+.buchstaben-liste { font-size: 20px; font-weight: 900; color: #c03aa0; letter-spacing: 3px; }
+#buchstaben-wahl .chips .gt-option { min-width: 58px; min-height: 58px; font-size: 24px; }
+.ergebnisse { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 6px 0; }
+.ergebnisse span { background: #fff1fa; border: 2px solid #ffd3ee; border-radius: 99px; padding: 3px 10px; font-weight: 900; font-size: 16px; }
+.ergebnisse span.ueben { background: #f3edff; border-color: #dccbff; }
+@media (prefers-reduced-motion: reduce) { #frage.neu { animation: none; } }
+</style>
+</head>
+<body>
+<div class="gt-stage"><canvas id="gl" aria-label="Zuckerwatte-Strecke mit Einhorn und Zauber-Toren"></canvas></div>
+<div class="gt-loading" id="laden">🦄 Das Einhorn packt seine Schultasche …</div>
+<div id="turbo-rand"></div>
+
+<div class="gt-hud" id="hud" hidden>
+  <div class="zeile">
+    <span class="gt-pill" id="punkte-pill" aria-label="Punkte">🌈 <span id="punkte">0</span></span>
+    <span class="gt-pill" id="bogen" aria-label="Regenbogen-Leiste"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+  </div>
+  <div class="zeile">
+    <span class="gt-pill" id="tore" aria-label="Zauber-Tore"></span>
+    <span class="gt-pill" id="kraefte"></span>
+  </div>
+</div>
+<div id="frage" hidden aria-live="polite">
+  <canvas id="frage-bild" width="240" height="196" aria-hidden="true"></canvas>
+  <span id="frage-text"></span>
+  <button type="button" id="vorlesen" aria-label="Nochmal vorlesen">🔈</button>
+</div>
+<div id="serie" aria-live="polite"></div>
+<div id="zaehler" aria-live="assertive"></div>
+
+<div class="gt-controls gt-left gt-touch-only" id="steuerung-links" hidden></div>
+<div class="gt-controls gt-right gt-touch-only" id="steuerung-rechts" hidden></div>
+
+<section class="gt-screen" data-screen="start" hidden>
+  <div class="gt-card">
+    <div class="start-bild" aria-hidden="true">🦄✨</div>
+    <h1 class="titel">Einhorn Zauberschule</h1>
+    <p>Lauf durch die Zauber-Tore! Über jedem Tor steht eine Antwort. Lauf durch die richtige.</p>
+    <div class="faecher" role="group" aria-label="Was möchtest du üben?">
+      <button type="button" class="gt-option" data-fach="mathe" aria-pressed="false"><span class="ico">🔢</span><b>Zahlen</b><small>Mengen und Ziffern</small></button>
+      <button type="button" class="gt-option" data-fach="deutsch" aria-pressed="false"><span class="ico">🔤</span><b>Buchstaben</b><small>Anlaute hören</small></button>
+    </div>
+    <div class="optionen" id="mathe-optionen" role="group" aria-label="Zahlenraum">
+      <span>Zahlen bis</span>
+      <div class="chips"><button type="button" class="gt-option" data-raum="5" aria-pressed="false">5</button><button type="button" class="gt-option" data-raum="10" aria-pressed="false">10</button></div>
+    </div>
+    <div class="optionen" id="deutsch-optionen" hidden>
+      <span class="buchstaben-liste" id="buchstaben-liste"></span>
+      <button type="button" class="gt-btn gt-alt gt-small" data-action="buchstaben">✏️ Buchstaben wählen</button>
+    </div>
+    <p class="rekord" id="rekord"></p>
+    <p class="gt-small nur-maus">⌨️ ← → Spur wechseln · ↑ oder Leertaste springen</p>
+    <p class="gt-small nur-touch">👆 ◀ ▶ oder wischen: Spur wechseln · ▲ springen</p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="start">▶ Los geht's!</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="buchstaben" hidden>
+  <div class="gt-card" id="buchstaben-wahl">
+    <div class="gt-emoji" aria-hidden="true">🔤</div>
+    <h1>Welche Buchstaben kennst du schon?</h1>
+    <p>Tipp alle an, die ihr in der Schule schon hattet. Mindestens 3.</p>
+    <div class="chips" id="buchstaben-chips" role="group" aria-label="Buchstaben"></div>
+    <p class="rekord" id="buchstaben-hinweis"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="buchstaben-fertig">✓ Fertig</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" id="ende-bild" aria-hidden="true">🏆</div>
+    <h1 id="ende-titel">Geschafft!</h1>
+    <div class="sterne" id="ende-sterne" aria-label="Sterne"></div>
+    <div class="ende-punkte" id="ende-punkte">0</div>
+    <p id="ende-text"></p>
+    <div class="ergebnisse" id="ende-ergebnisse" aria-label="Deine Zauber-Tore"></div>
+    <div class="beute" id="ende-beute"></div>
+    <p id="ende-rekord"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="nochmal">🔄 Nochmal spielen</button></div>
+    <div class="gt-row">
+      <button type="button" class="gt-btn gt-alt" data-action="fach">📚 Anderes Fach</button>
+      <a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a>
+    </div>
+  </div>
+</section>
+
+<script src="../shared/vendor/three-r128.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

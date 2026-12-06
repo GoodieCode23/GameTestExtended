@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – kleine Bausteine für die 3D-Modelle.
+/* Einhorn-Spiele – kleine Bausteine für die 3D-Modelle.
 
    teil(geo, farbe, { p, r, s })   Geometrie einfärben (Vertex-Farben) und an ihren Platz setzen
    verbinde([geo, …])               mehrere eingefärbte Teile zu EINER Geometrie (ein Zeichenaufruf)
