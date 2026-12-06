@@ -75,7 +75,7 @@ body { background: #0d4a30; }
 @keyframes karteRein { from { transform: translateY(30%) scale(.8); opacity: 0; } }
 
 /* ---------- Thomas' Hand ---------- */
-#hand { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--fb)); transform: translateX(-50%); display: flex; z-index: 20;
+#hand { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--fb) + var(--hebung, 0px)); transform: translateX(-50%); display: flex; z-index: 20;
   padding-top: calc(var(--kh) * .25); }
 #hand .karte + .karte { margin-left: var(--ueberlapp, calc(var(--kw) * -.42)); }
 /* Fächer: leicht gebogen wie in der Hand gehalten */

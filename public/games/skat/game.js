@@ -131,6 +131,13 @@ function zeichneHand() {
     c.style.setProperty('--r', `${(off * winkel).toFixed(2)}deg`);
     c.style.setProperty('--y', `${(off * off * kw * 0.012).toFixed(1)}px`);
   });
+  /* durch Bogen und Drehung ragen die äußeren Karten nach unten: so weit anheben, dass alle ganz im Bild sind */
+  if (n) {
+    const alt = parseFloat(el.style.getPropertyValue('--hebung')) || 0;
+    const unten = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
+    const frei = innerHeight - 4;
+    el.style.setProperty('--hebung', `${Math.max(0, alt + unten - frei).toFixed(1)}px`);
+  }
   zeigeFokus(faecher.id != null || faecher.maus ? faecher.karte : null);
   void el.offsetWidth;
   el.classList.remove('ruhig');
