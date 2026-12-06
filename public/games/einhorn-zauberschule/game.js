@@ -498,7 +498,8 @@ function schlammTreffer() {
 /* Ziel ist das Märchenschloss vom Horizont: nach dem Finale galoppiert das Einhorn darauf zu (die letzten Sachen
    kommen noch), vor dem Tor wird es langsamer, das Tor leuchtet, es trabt hinein – Feuerwerk über dem Schloss */
 const tuerZ = () => welt.schloss.position.z + welt.TUER_Z;
-const SCHLOSS_HALT = -16;   // hier bleibt das Schloss stehen, die letzten Meter läuft das Einhorn selbst (Kamera bleibt)
+const SCHLOSS_HALT = -16;
+const SCHLOSS_START = -400, SCHLOSS_VOR = -170, SCHLOSS_ENDE = -125;   // Schloss: am Anfang, nach dem 6. Tor, am Ende des Finales   // hier bleibt das Schloss stehen, die letzten Meter läuft das Einhorn selbst (Kamera bleibt)
 function zielErreicht() {
   S.phase = 'ziel'; S.ausgang = 'ziel'; S.zielZeit = 0; S.zielDurch = false; S.imSchloss = false; S.tuer = 0; S.einhornZ = 0;
   if (S.turbo > 0) turboEnde();
@@ -674,10 +675,17 @@ function update(dt) {
 
   /* Welt, Dinge, Tor */
   welt.update(dt, weg, t);
-  /* Märchenschloss: kommt mit jedem Tor näher, im Finale noch etwas, nach dem Finale reitet das Einhorn hin */
-  if (S.phase === 'ziel' || (S.phase === 'ende' && S.ausgang === 'ziel')) { if (S.phase === 'ziel') welt.schloss.position.z += weg; }
-  else if (S.finale > 0) welt.schloss.position.z = -165 + 25 * (1 - S.finale / FINALE);
-  else welt.fortschritt(S.erledigt / TORE);
+  /* Märchenschloss: kommt während des ganzen Spiels stetig näher – mit einem Teil des Tempos (weit weg = langsam, wie
+     echte Ferne), nie weiter als bis zur Marke für das nächste Tor; am Tor steht es still. Nach dem Finale reitet das
+     Einhorn mit vollem Tempo hin. Insgesamt wächst es so auf etwa das Dreifache. */
+  const sz = welt.schloss.position;
+  if (S.phase === 'ziel') sz.z += weg + Math.max(0, SCHLOSS_ENDE - sz.z) * Math.min(1, dt * 0.8);   // war es noch weit weg, holt es auf
+  else if (S.phase === 'lauf' || S.phase === 'zaehlen') {
+    const marke = S.finale > 0 ? SCHLOSS_ENDE : SCHLOSS_START + (SCHLOSS_VOR - SCHLOSS_START) * Math.min(TORE, S.erledigt + 1) / TORE;
+    sz.z = Math.min(marke, sz.z + weg * (S.finale > 0 ? 0.3 : 0.22));
+  }
+  /* weit weg größer, damit die Türme über die Hügel ragen – auf dem Bildschirm wächst es trotzdem stetig (bis ≈ doppelt) */
+  welt.schloss.scale.setScalar(sz.z < SCHLOSS_ENDE ? 1.5 + Math.min(1, (SCHLOSS_ENDE - sz.z) / (SCHLOSS_ENDE - SCHLOSS_START)) * 1.6 : 1.5);
   welt.turbo(Math.max(Math.min(1, Math.max(0, S.turbo) * 2), zst >= 4 ? 0.25 + (zst - 4) * 0.1 : 0) * (S.phase === 'lauf' ? 1 : 0));
   dinge.update(dt, weg, t);
   if (S.suessRegen) suessRegen(dt);
@@ -853,7 +861,7 @@ function zeigeStart() {
   $('turbo-rand').classList.remove('an');
   ton.musik(false);
   dinge.leeren(); tor.verstecke();
-  welt.ziel.visible = false; welt.tuer(0); welt.fortschritt(0); S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false; S.ausgang = null;
+  welt.ziel.visible = false; welt.tuer(0); welt.schloss.position.z = SCHLOSS_START; S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false; S.ausgang = null;
   E.spur = 0; E.y = 0; E.vy = 0; S.turbo = 0; S.schild = false; S.magnet = 0; S.tor = null;
   /* im Menü steht das Einhorn und bewegt sich nur sanft – wenige Bilder/s schonen den Akku */
   loop.setMaxFps(12);
@@ -895,7 +903,7 @@ function starten() {
   });
   Object.assign(E, { spur: 0, y: 0, vy: 0, flug: 0, puffer: 0 });
   dinge.leeren(); funken.leeren(); matsch.leeren(); tor.verstecke();
-  welt.ziel.visible = false; welt.tuer(0); welt.fortschritt(0);
+  welt.ziel.visible = false; welt.tuer(0); welt.schloss.position.z = SCHLOSS_START;
   S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false;
   for (const k in alt) delete alt[k];
   zeichneTore();
@@ -983,6 +991,7 @@ window.SPIEL = {
   leeren() { dinge.leeren(); },
   /* gleich zum Schloss reiten (Fotos auf anderen Größen) */
   zumSchloss() { S.erledigt = TORE; S.tor = null; welt.schloss.position.z = -75; zielErreicht(); },
+  schlossZ: () => welt.schloss.position.z,
   finaleVor(s) { if (S.finale > 0) S.finale = Math.max(0.05, S.finale - s); },
   /* Zauber-Tor sofort aufstellen, abstand Einheiten vor dem Einhorn */
   torJetzt(abstand = 40) { S.bisTor = 0; neuesTor(abstand); },

@@ -208,6 +208,7 @@ export default async function (t) {
     await warte(game, () => SPIEL.state().phase === 'lauf' && SPIEL.state().erledigt === 0);
     t.check('computer: „Nochmal spielen“ startet eine neue Runde', true);
     /* echter Ablauf ohne Hilfe des Tests: dichte Sammel-Phase, dann Tor – rund ums Tor liegt nichts */
+    const schloss0 = await game.evaluate(() => SPIEL.schlossZ());
     await game.evaluate(() => { SPIEL.ruhe = false; SPIEL.ohneTore = false; SPIEL.loop.timeScale = 3; });
     await warte(game, () => SPIEL.state().dinge >= 12, null, 20000);
     t.check('computer: Sammel-Phase: viele Sachen auf der Strecke', true, await game.evaluate(() => SPIEL.state().dinge));
@@ -217,6 +218,10 @@ export default async function (t) {
     await foto(page, game, 'sammeln-computer');
     await game.evaluate(() => { SPIEL.loop.timeScale = 3; });
     await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase === 'frage', null, 30000);
+    const schloss1 = await game.evaluate(() => SPIEL.schlossZ());
+    t.check('computer: das Märchenschloss kommt beim Laufen stetig näher', schloss0 <= -390 && schloss1 > schloss0 + 15, `${Math.round(schloss0)} → ${Math.round(schloss1)}`);
+    await page.waitForTimeout(400);
+    t.check('computer: am Tor steht das Schloss still', (await game.evaluate(() => SPIEL.schlossZ())) === schloss1);
     t.check('computer: Zauber-Tor kommt von selbst, rund ums Tor keine Sachen', await game.evaluate(() => SPIEL.state().umTor === 0), await game.evaluate(() => SPIEL.state().umTor));
   }
 

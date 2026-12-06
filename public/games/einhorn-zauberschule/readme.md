@@ -84,7 +84,10 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
      - doppelt so dicht wie die Sammel-Phase, mit Portalen, Schätzen, Doppel-Schlamm und Schlamm-Slalom;
      - alle Effekte an, bis zum Schloss.
 5. **Ziel ist das Märchenschloss vom Horizont:**
-   - Das Schloss kommt mit jedem Tor ein Stück näher, im Finale noch etwas mehr.
+   - Das Schloss am Horizont kommt **während des ganzen Spiels stetig näher**:
+     - Es bewegt sich mit einem Teil des Tempos. Weit weg wirkt es dadurch langsam, wie echte Ferne.
+     - Am Tor steht es still, und es kommt nie weiter als bis zur Marke für das nächste Tor.
+     - Am Anfang ist es größer gebaut, damit die Türme über die Hügel ragen. Auf dem Bildschirm wächst es trotzdem stetig, bis zum Ende des Finales etwa auf das Doppelte.
    - Nach dem Finale galoppiert das Einhorn etwa 10 s darauf zu und sammelt die letzten Sachen ein. Das Schloss wird immer größer.
    - Vor dem Schloss wird das Einhorn langsamer. Das Schloss bleibt stehen, das Tor leuchtet golden, und die Kamera fährt zurück, damit das ganze Schloss im Bild ist.
    - Das Einhorn trabt selbst durch das Tor hinein. Es gibt einen Glitzerregen und Feuerwerk über den Türmen.
