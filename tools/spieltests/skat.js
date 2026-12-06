@@ -336,6 +336,46 @@ export default async function (t) {
     await game2.waitForSelector('[data-screen="start"]', { state: 'visible', timeout: t.zeit(20000) });
     t.check('handy: nach dem Neuladen „Liste fortsetzen (Spiel 2/12)“', await sichtbar(game2, '[data-action="weiter"]') && (await game2.textContent('[data-action="weiter"]')).includes('2/12'));
     await t.shot(page2, 'start-handy');
+
+    /* Spielerauswahl: Figur von hinten und Oberteil (ohne Namenseingabe) */
+    t.check('spieler: Account-Name im Tattoo-Stil auf dem Rücken (testkind → Testkind)', (await game2.textContent('#thomas textPath')) === 'Testkind');
+    await game2.click('[data-action="spieler"]');
+    await game2.waitForSelector('[data-screen="spieler"]', { state: 'visible' });
+    t.check('spieler: 4 Figuren und 6 Farben zur Wahl, keine Namenseingabe', (await game2.locator('[data-figur-wahl]').count()) === 4 && (await game2.locator('[data-farbe-wahl]').count()) === 6 && (await game2.locator('[data-screen="spieler"] input').count()) === 0);
+    await game2.click('[data-figur-wahl="opa"]');
+    await game2.click('[data-farbe-wahl="rot"]');
+    t.check('spieler: Vorschau zeigt die gewählte Figur', (await game2.getAttribute('[data-figur-wahl="opa"]', 'aria-pressed')) === 'true' && (await game2.textContent('#spieler-vorschau textPath')) === 'Testkind');
+    const karte = await game2.locator('[data-screen="spieler"] .gt-card').boundingBox();
+    t.check('spieler: Fenster passt aufs Handy', karte && karte.y >= 0 && karte.y + karte.height <= 844 && karte.x >= 0 && karte.x + karte.width <= 390, JSON.stringify(karte));
+    await page2.waitForTimeout(300);
+    for (const f of ['glatze', 'opa', 'frau', 'kind']) { await game2.click(`[data-figur-wahl="${f}"]`); await t.shot(page2, `spieler-${f}-handy`); }
+    await game2.click('[data-figur-wahl="frau"]');
+    t.check('spieler: Name auch bei der jungen Frau, nicht vom Zopf verdeckt', await game2.evaluate(() => {
+      const text = document.querySelector('#spieler-vorschau text'), zopf = [...document.querySelectorAll('#spieler-vorschau path')].find((x) => x.getAttribute('d').startsWith('M188,140'));
+      if (!text || !zopf) return false;
+      const a = text.getBoundingClientRect(), b = zopf.getBoundingClientRect();
+      return b.bottom <= a.top + 2;
+    }));
+    await game2.click('[data-figur-wahl="glatze"]');
+    await game2.click('[data-farbe-wahl="xmas"]');
+    t.check('spieler: Weihnachtspulli mit Strickmuster', (await game2.locator('#spieler-vorschau [id$="-rumpf"]').count()) === 1);
+    await t.shot(page2, 'spieler-xmas-handy');
+    await game2.click('[data-farbe-wahl="rot"]');
+    await game2.click('[data-figur-wahl="opa"]');
+    await t.shot(page2, 'spieler-handy');
+    await game2.click('#spieler-fertig');
+    await game2.waitForSelector('[data-screen="start"]', { state: 'visible' });
+    t.check('spieler: neue Figur am Tisch, Name bleibt', (await game2.textContent('#thomas textPath')) === 'Testkind' && (await game2.locator('#thomas [data-ruecken="opa"]').count()) === 1);
+    const sp = await game2.evaluate(() => SPIEL.state().spieler);
+    t.check('spieler: Auswahl im Spielstand', sp.figur === 'opa' && sp.farbe === 'rot' && !('name' in sp), JSON.stringify(sp));
+    for (let i = 0; i < 50 && ((page2.states.at(-1) || {}).data || {}).spieler?.figur !== 'opa'; i++) await page2.waitForTimeout(100);
+    t.check('spieler: Auswahl gespeichert (game_states)', ((page2.states.at(-1) || {}).data || {}).spieler?.farbe === 'rot');
+    await game2.evaluate(() => { SPIEL.schnell = true; SPIEL.seed = 3; });
+    await game2.click('[data-action="neu"]');
+    await warte(game2, () => SPIEL.state().panel || SPIEL.state().wartetAufKarte);
+    await game2.evaluate(() => { SPIEL.schnell = false; });
+    await page2.waitForTimeout(400);
+    await t.shot(page2, 'spieler-im-spiel-handy');
   }
 
   /* ---------- Handy quer ---------- */

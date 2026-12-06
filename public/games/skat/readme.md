@@ -4,8 +4,8 @@ Klassisches Skat für Erwachsene (Freizeit), gespielt gegen zwei Computer-Spiele
 Eine Runde ist eine **Liste mit 12 Spielen**, gewertet nach Seeger-Fabian. Die Regeln folgen der Internationalen Skatordnung (ISkO).
 Passen alle, wird Ramsch gespielt.
 
-Du siehst dich selbst von hinten (3rd person): Thomas, ein kräftiger Mann mit ovaler Glatze, einer Krone hinter das linke Ohr
-tätowiert und einem hellen Langarm-Oberteil, auf dessen Rücken „Thomas“ im Tattoo-Stil steht. Sein Kopf ist immer ganz zu sehen, die Karten liegen darunter. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
+Du siehst dich selbst von hinten (3rd person). Ohne eigene Wahl ist das Thomas (andere Figuren: siehe „Dein Spieler“): ein kräftiger Mann mit ovaler Glatze,
+einer Krone hinter das linke Ohr tätowiert und einem hellen Langarm-Oberteil, auf dessen Rücken dein Account-Name im Tattoo-Stil steht. Sein Kopf ist immer ganz zu sehen, die Karten liegen darunter. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
 
 ## Spielstärke (passt sich an)
 
@@ -28,6 +28,18 @@ tätowiert und einem hellen Langarm-Oberteil, auf dessen Rücken „Thomas“ im
   | 1 | ≈ 350 | ≈ 130 |
   | 3 | ≈ 300 | ≈ 170 |
   | 5 | ≈ 240 | ≈ 245 |
+
+## Dein Spieler
+
+Im Start-Fenster öffnet „👤 Dein Spieler“ eine große Vorschau von hinten:
+
+- **Figur**: Glatze mit Krone (Thomas), Opa (Glatze nur oben, sonst kurze graue Haare, Brillenbügel, runde Schultern und leicht gebeugter Rücken, Hemd mit Kragen statt Pulli), junge Asiatin (weiblicher
+  Körperbau mit schmalen Schultern, schwarzer Zopf, Spange) oder Junge (kleiner, mit rotem Cappy).
+- **Oberteil**: hell, blau, grün, Weihnachtspulli (rot mit gestrickten Borten und Schneeflocken), rot oder schwarz.
+- **Name auf dem Rücken**: der Account-Name (Benutzername) im Tattoo-Stil, erster Buchstabe groß. Das Spiel fragt ihn über
+  `kit.storage.getPlayer()` bei der App ab; allein geöffnet (ohne App) bleibt der Rücken frei. Eine eigene Namenseingabe gibt es nicht.
+
+Die Auswahl wird im Spielstand gespeichert (`spieler: { figur, farbe }`).
 
 ## Spielablauf
 
@@ -92,11 +104,12 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
 
 ## Spielstand
 
-`saveKey` `skat_v1` enthält `{ liste, niveau, einstellungen }`:
+`saveKey` `skat_v1` enthält `{ liste, niveau, einstellungen, spieler }`:
 
 - `liste`: Geber, Zeilen (Spiel, Alleinspieler, Wert, Punkte je Spieler) und Summen. Nach dem 12. Spiel ist sie leer.
 - `niveau`: die Spielstärke von Lisa und Max, 1…5.
 - `einstellungen`: `{ kontra, bock }`. Dazu kommt in `liste.bock` die Zahl der verbleibenden Bockspiele.
+- `spieler`: `{ figur, farbe }` – siehe „Dein Spieler“.
 
 ## Computer-Spieler (`ki.js`)
 
@@ -160,7 +173,7 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
     - Spielbare Karten pulsieren golden, das Lampenlicht schimmert, Staub schwebt im Licht.
     - Die Sterne blitzen bei einer neuen Stufe.
   - Im Test-Schnellmodus und bei „Bewegung reduzieren“ sind sie aus.
-- `figuren.js`: Thomas von hinten, Lisa und Max als Brustbild (SVG, ohne Bilddateien).
+- `figuren.js`: eigener Spieler von hinten (`rueckenSvg`, 4 Figuren, 5 Oberteile), Lisa und Max als Brustbild (SVG, ohne Bilddateien).
 - `karten.js`: Kartenbild als SVG, ohne Bilddateien.
   - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange. Die Farbsymbole sind Vektorformen mit Farbverlauf.
   - Große Ecken mit Wert und Symbol, damit sie im Fächer lesbar sind. Auf 7 bis 10 Augenbilder mit gedrehter unterer Hälfte, beim Ass ein großes Symbol im goldenen Kranz.

@@ -6,6 +6,7 @@
    const store = createStorage('mein-spiel', { saveKey: 'mein_spiel_v1' });
    store.saveScore({ points, maxPoints?, seconds?, variant? })   Ergebnis für die Bestenliste (am Spielende)
    await store.getScores({ variant? })                           eigene Ergebnisse [{ points, maxPoints, seconds, variant }]
+   await store.getPlayer()                                       Benutzername des Spielers ('' ohne App)
    store.saveProgress(daten) / store.loadProgress()             Spielstand (Objekt). Damit er pro Spieler in der
                                                                 Datenbank landet: "saveKey" in games.json eintragen.
    store.setting(name, standard) / store.setSetting(name, wert)  kleine Einstellungen nur auf diesem Gerät
@@ -46,6 +47,11 @@ export function createStorage(gameKey, { saveKey = `${gameKey}:stand` } = {}) {
       if (embedded() && GT().getScores) list = await GT().getScores();
       else list = read(localScores) || [];
       return list.filter((s) => variant === undefined || (s.variant || '') === variant);
+    },
+
+    async getPlayer() {
+      if (!embedded() || !GT().getPlayer) return '';
+      try { return (await GT().getPlayer()).name || ''; } catch { return ''; }
     },
 
     saveProgress(data) {
