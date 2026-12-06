@@ -133,7 +133,7 @@ export function baueDinge(scene, { blase }) {
     liste, sorten,
     neu(art, x, z, y) {
       const a = ARTEN[art];
-      const o = { art, x, z, y: y == null ? a.h : y, h: y == null ? a.h : y, ry: Math.random() * 6.28, s: 1, phase: Math.random() * 6.28, sammeln: art !== 'portal' && art !== 'schlamm' };
+      const o = { art, x, z, y: y == null ? a.h : y, h: y == null ? a.h : y, ry: Math.random() * 6.28, s: 1, phase: Math.random() * 6.28, sammeln: art !== 'portal' && art !== 'schlamm', alter: 0 };
       if (!sorten[art].neu(o)) return null;
       if (o.sammeln) o.schatten = schatten.neu({ x, y: 0.02, z, s: 1 });
       if (art === 'schlamm') {
@@ -163,7 +163,9 @@ export function baueDinge(scene, { blase }) {
           if (!o.gezogen) o.y = o.h + Math.sin(t * 3 + o.phase) * 0.12;
           o.ry += dt * (o.art === 'cupcake' ? 1.2 : 2.4);
           if (o.schatten) { o.schatten.x = o.x; o.schatten.z = o.z; o.schatten.s = Math.max(0.3, 1.1 - o.y * 0.25); }
-          o.s = o.z < -95 ? Math.max(0.01, 1 - (-95 - o.z) / 20) : 1;
+          /* weit hinten klein, und immer sanft einblenden (falls etwas näher entsteht) */
+          o.alter += dt;
+          o.s = Math.min(o.z < -95 ? Math.max(0.01, 1 - (-95 - o.z) / 20) : 1, Math.max(0.01, o.alter / 0.6));
         } else if (o.art === 'portal') {
           o.rz = Math.sin(t * 2 + o.phase) * 0.05;
           o.s = 1 + Math.sin(t * 4 + o.phase) * 0.04;

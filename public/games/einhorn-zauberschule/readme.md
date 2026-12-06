@@ -57,7 +57,11 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
    - **Zweimal falsch:**
      - Das Spiel zeigt die Lösung.
      - Die Aufgabe zählt als geübt (💜) und kommt in späteren Runden öfter.
-   - **Hinter dem Tor** gibt es 7 Sekunden lang keine Sachen auf der Strecke, nur freien Galopp. Vor einem Tor liegt kein Schlamm.
+   - **Abschnitte zwischen zwei Toren:**
+     - Hinter dem Tor gibt es etwa 7 s freien Galopp ohne Sachen.
+     - Dann kommt eine **Sammel-Phase** von etwa 13 s. Dort ist viel los: Herzen, Sterne, Cupcakes, Lollis, Portale, Magnete, Seifenblasen und mehr Schlammlöcher. Ab Zauber-Stufe 2 gibt es auch Doppel-Schlamm.
+     - Die letzten etwa 3 s vor dem nächsten Tor sind frei, damit **rund ums Tor nichts liegt**.
+     - Geplant wird nach Strecke, nicht nach Zeit. Neue Sachen entstehen weit hinten und werden sanft eingeblendet. Die ersten entstehen schon, wenn das Einhorn zum Tor losläuft, gut 70 Einheiten hinter dem Tor.
    - **Zauber-Stufen:** Jede gelöste Aufgabe macht das Spiel bunter, schneller und lustiger. Bei jeder Stufe erscheint ein Banner.
 
      | Stufe | Freischaltung |
@@ -72,9 +76,13 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
      - Mit jeder Stufe wird das Einhorn etwas schneller.
      - Es gibt mehr Leckereien und Schätze.
      - Die Galopp-Musik wird schneller und voller: ab Stufe 2 Klatscher, ab 3 Glöckchen, ab 5 eine zweite Stimme.
-4. **Finale nach dem letzten Tor (etwa 30 s):**
-   - Zuerst kommen Jubel, Feuerwerk und 7 Sekunden freie Bahn.
-   - Dann folgen der Regenbogen-Turbo und jede Menge Sachen mit allen Effekten bis zum Schloss.
+4. **Finale nach dem letzten Tor (etwa 36 s):**
+   - Zuerst kommen Jubel, Feuerwerk und etwa 7 s freie Bahn.
+   - Dann folgt das **intensivste Stück** der Runde:
+     - Regenbogen-Turbo;
+     - etwa 12 % schneller;
+     - doppelt so dicht wie die Sammel-Phase, mit Portalen, Schätzen, Doppel-Schlamm und Schlamm-Slalom;
+     - alle Effekte an, bis zum Schloss.
 5. **Ziel:**
    - Nach dem Finale läuft das Einhorn durch den Zielbogen.
    - Das Ende-Fenster zeigt Sterne: 6 gleich richtig ⭐⭐⭐, ab 4 ⭐⭐, sonst ⭐.

@@ -34,10 +34,20 @@ import { ALLE_BUCHSTABEN, START_BUCHSTABEN, neueAufgabe, maleInhalt } from './le
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
 const TORE = 6, SPAWN_Z = -120, TURBO_DAUER = 6, MAGNET_DAUER = 7;
-const TOR_START = -95, TOR_HALT = -14, RUHE_NACH_TOR = 7, FINALE = 30, FINALE_RUHE = 7;
-/* gemütliches Tempo (wie „Einfach“ bei Einhorn Regenbogen), wird über die Runde etwas schneller */
-const LAUF = { v0: 9.5, v1: 11.5, luecke: [10, 15], portalAbstand: 110,
-  muster: { reihe: 3, bogen: 2, schlamm: 1.6, sprung: 0.5, leckerei: 2, schatz: 0.6, kraft: 0.5 } };
+const TOR_START = -95, TOR_HALT = -14, RUHE_NACH_TOR = 7, FINALE = 36, FINALE_RUHE = 7;
+/* Abschnitte zwischen zwei Toren (räumlich geplant – neue Sachen entstehen weit hinten und brauchen ≈ 10 s bis zum Einhorn):
+   - sobald das Einhorn zum Tor losläuft, entstehen die ersten Sachen FREI_HINTER_TOR Einheiten hinter dem Tor
+     → nach dem Durchlaufen ≈ 7 s freier Galopp, dann kommen sie an
+   - Sammel-Phase: SAMMELN Einheiten lang neue Sachen (≈ 13 s Sachen am Einhorn)
+   - die letzten FREI_VOR_TOR Einheiten vor dem nächsten Tor kommt nichts mehr → rund ums Tor alles frei */
+const SAMMELN = [115, 135], FREI_VOR_TOR = 58, FREI_HINTER_TOR = 70;
+/* gemütliches Tempo (wie „Einfach“ bei Einhorn Regenbogen), wird über die Runde etwas schneller.
+   In der Sammel-Phase dicht: viele Sachen, Schlamm, Portale, Magnete, Seifenblasen, Cupcakes */
+const LAUF = { v0: 9.5, v1: 11.5, luecke: [5, 9], portalAbstand: 65,
+  muster: { reihe: 2.4, bogen: 1.8, schlamm: 2.6, sprung: 1, leckerei: 2.6, schatz: 0.9, kraft: 1.4, doppel: 0, slalom: 0 } };
+/* Finale nach dem letzten Tor: noch dichter und schneller */
+const FIN = { luecke: [3, 6], portalAbstand: 40, tempo: 1.12,
+  muster: { reihe: 2, bogen: 2, schlamm: 2.4, sprung: 1.4, leckerei: 2.6, schatz: 1.4, kraft: 1.4, doppel: 1.2, slalom: 1 } };
 const FAECHER = { mathe: 'Zahlen', deutsch: 'Buchstaben' };
 /* Zauber-Stufen: jede gelöste Aufgabe schaltet etwas frei */
 const STUFEN = [null,
@@ -90,7 +100,7 @@ const S = {
   gesammelt: {}, zaehler: 0, zielZeit: 0, kam: 0, rekord: 0, glitzer: 0, huf: 0, horn: 0, versatz: 0,
   /* Zauber-Tore */
   tor: null, bisTor: 0, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, zuletzt: null, frageZu: -1,
-  ruhe: 0, finale: -1, turboWartet: false,
+  ruhe: 0, finale: -1, turboWartet: false, spawnVersatz: 0,
 };
 const E = { spur: 0, x: 0, y: 0, vy: 0, kipp: 0, flug: 0, puffer: 0 };
 
@@ -142,7 +152,7 @@ function groesse() {
 const zufall = (a, b) => a + Math.random() * (b - a);
 const spurZufall = () => Math.floor(Math.random() * 3) - 1;
 function setze(art, spur, dz = 0, y) {
-  const o = dinge.neu(art, spur * SPUR, SPAWN_Z - dz, y);
+  const o = dinge.neu(art, spur * SPUR, SPAWN_Z + S.spawnVersatz - dz, y);
   if (o && ARTEN[art].punkte > 0) S.maxMoeglich += ARTEN[art].punkte;
   return o;
 }
@@ -157,14 +167,20 @@ const MUSTER = {
   schatz() { const s = spurZufall(); if (Math.random() < 0.25) { for (let i = 0; i < 4; i++) setze('herz', s, i * 2.6); setze('krone', s, 4 * 2.6); return 12; } setze('diamant', s, 0); return 3; },
   kraft() { if (S.magnet > 0 || S.schild || S.turbo > 0) return MUSTER.leckerei(); setze(Math.random() < 0.5 ? 'magnet' : 'blase', spurZufall(), 0); return 3; },
   regen() { for (let i = 0; i < 4; i++) for (const s of [-1, 0, 1]) setze(i % 2 ? 'stern' : 'herz', s, i * 2.4, 2.3); return 10; },
+  /* zwei Schlammlöcher, eine Spur frei – mit Leckerei als Belohnung */
+  doppel() { const frei = spurZufall(); for (const s of andere(frei)) setze('schlamm', s, 0); setze(Math.random() < 0.5 ? 'cupcake' : 'lolli', frei, 0); return 4; },
+  /* Schlamm im Zickzack, Herzen in der freien Spur */
+  slalom() { let s = spurZufall(); for (let i = 0; i < 3; i++) { setze('schlamm', s, i * 9); const f = andere(s)[Math.floor(Math.random() * 2)]; setze('herz', f, i * 9); s = f === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0; } return 22; },
 };
 function muster() {
   if (S.turbo > 1) return MUSTER.regen();
   if (S.t < 3) return MUSTER.reihe();
-  if (S.seitPortal > LAUF.portalAbstand * (S.finale > 0 ? 0.5 : 1)) return MUSTER.portal();
-  /* je höher die Zauber-Stufe, desto mehr Leckereien, Schätze und Sternen-Regen; im Finale das Beste */
+  const L = S.finale > 0 ? FIN : LAUF;
+  if (S.seitPortal > L.portalAbstand) return MUSTER.portal();
+  /* je höher die Zauber-Stufe, desto mehr Leckereien, Schätze, Sternen-Regen und ab Stufe 2 auch Doppel-Schlamm */
   const st = S.finale > 0 ? 6 : S.geloest;
-  const w = { ...LAUF.muster, leckerei: LAUF.muster.leckerei + st * 0.3, schatz: LAUF.muster.schatz + st * 0.25, regen: st >= 4 ? 0.4 + (st - 4) * 0.4 : 0, schlamm: S.finale > 0 ? 0.8 : LAUF.muster.schlamm };
+  const w = { ...L.muster, leckerei: L.muster.leckerei + st * 0.3, schatz: L.muster.schatz + st * 0.25, regen: st >= 4 ? 0.4 + (st - 4) * 0.4 : 0 };
+  if (S.finale <= 0 && st >= 2) w.doppel = 0.5 + (st - 2) * 0.2;
   let summe = 0;
   for (const k in w) summe += w[k];
   let r = Math.random() * summe;
@@ -271,9 +287,11 @@ function neuesTor(abstand) {
   const a = S.wiederholung || neueAufgabe(fach, { raum: stand.raum, buchstaben: stand.buchstaben, wissen: stand.wissen[fach], zuletzt: S.zuletzt });
   S.tor = { a, versuch: S.wiederholung ? 2 : 1, phase: 'kommt', zeit: 0 };
   S.wiederholung = null;
-  /* vor dem Tor kein Schlamm – das Kind soll sich auf die Antwort konzentrieren */
-  for (const o of [...dinge.liste]) if (o.art === 'schlamm' && o.z < -6) dinge.weg(o);
-  tor.zeige(a.tafeln, abstand != null ? -abstand : TOR_START);
+  /* rund ums Tor alles frei – normal liegt dort schon nichts, weil die letzten FREI_VOR_TOR Einheiten nichts mehr kommt;
+     was davor liegt, ist am Einhorn vorbei, bevor es am Tor anhält */
+  const z = abstand != null ? -abstand : TOR_START;
+  for (const o of [...dinge.liste]) if (o.z < z + 25) dinge.weg(o);
+  tor.zeige(a.tafeln, z);
   zeichneTore();
   ton.tor();
 }
@@ -293,6 +311,10 @@ function waehle(i) {
   if (!amTor() || i < 0 || i > 2) return;
   E.spur = i - 1;
   S.tor.phase = 'los';
+  /* die nächste Sammel-Phase beginnt jetzt: erste Sachen FREI_HINTER_TOR hinter dem Tor */
+  S.bisTor = zufall(SAMMELN[0], SAMMELN[1]) + FREI_VOR_TOR;
+  S.spawnVersatz = Math.max(0, tor.z - FREI_HINTER_TOR - SPAWN_Z);
+  S.abstand = 0;
   tor.markiere(i);
   $('frage-tipp').hidden = true;
   ton.spur(); ton.sprung();
@@ -362,9 +384,9 @@ function auswerten() {
   speichern();
   S.tor = null;
   S.frageZu = TEST_SCHNELL() ? 0.05 : 2.6;
-  /* hinter dem Tor erst mal frei galoppieren: 7 s ohne Sachen */
+  /* hinter dem Tor erst mal frei galoppieren (die ersten Sachen liegen weit hinten, siehe waehle); der Turbo wartet so lange */
   S.ruhe = RUHE_NACH_TOR;
-  S.bisTor = S.wiederholung ? 34 : zufall(95, 120);
+  if (S.wiederholung) S.bisTor = FREI_VOR_TOR;   // zweiter Versuch gleich – ohne Sachen dazwischen
   ton.musik(true, { art: 'galopp', stufe: S.geloest });
   if (S.erledigt >= TORE) startFinale();
   zeichneTore();
@@ -383,7 +405,7 @@ function zauberStufe(n) {
 /* Finale nach dem letzten Tor: erst Jubel und freie Bahn, dann Regenbogen-Turbo und jede Menge Sachen bis zum Schloss */
 function startFinale() {
   S.finale = FINALE;
-  S.ruhe = FINALE_RUHE;
+  S.ruhe = FINALE_RUHE;   // der Turbo startet, wenn die ersten Sachen da sind
   S.turboWartet = true;
   S.bogen = 7;
   setTimeout(() => { if (S.phase === 'lauf') banner('🏰 Finale!', 'Sammle alles bis zum Schloss!'); }, TEST_SCHNELL() ? 0 : 2600);
@@ -530,7 +552,7 @@ function update(dt) {
   const fortschritt = S.finale > 0 ? Math.min(1, (S.erledigt + 1 - S.finale / FINALE) / (TORE + 1)) : Math.min(1, S.erledigt / (TORE + 1));
   let vZiel = 3;
   if (S.phase === 'lauf') {
-    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt + S.geloest * 0.35) * (S.turbo > 0 ? 1.3 : 1) * S.bremse;
+    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt + S.geloest * 0.35) * (S.turbo > 0 ? 1.3 : 1) * (S.finale > 0 ? FIN.tempo : 1) * S.bremse;
     if (S.tor && S.tor.phase === 'frage') vZiel = 0;
     else if (S.tor && S.tor.phase === 'kommt' && tor.z > TOR_HALT - 14) vZiel = Math.min(vZiel, 5);
   } else if (S.phase === 'zaehlen') vZiel = S.zaehler < 0.9 ? LAUF.v0 * 0.7 : 0;
@@ -540,13 +562,18 @@ function update(dt) {
   S.bremse = Math.min(1, S.bremse + dt * 0.3);
   const weg = S.v * dt;
 
-  /* neue Muster – nicht, solange ein Tor unterwegs ist */
-  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && !S.tor && S.ruhe <= 0 && (S.finale > 0 || S.erledigt < TORE)) {
+  /* neue Muster: nur in der Sammel-Phase – nicht in der Ruhe nach dem Tor, nicht kurz vor dem nächsten Tor */
+  const ohneTore = !!(window.SPIEL && window.SPIEL.ohneTore);
+  const sammeln = S.finale > 0 || (S.erledigt < TORE && (S.bisTor > FREI_VOR_TOR || ohneTore));
+  const torFrei = !S.tor || S.tor.phase === 'los';
+  if (S.spawnVersatz > 0) S.spawnVersatz = Math.max(0, S.spawnVersatz - weg);   // neue Sachen wieder ganz hinten
+  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && torFrei && sammeln) {
     S.abstand -= weg; S.seitPortal += weg;
-    if (S.abstand <= 0) S.abstand = muster() + zufall(LAUF.luecke[0], LAUF.luecke[1]);
+    const L = S.finale > 0 ? FIN : LAUF;
+    if (S.abstand <= 0) S.abstand = muster() + zufall(L.luecke[0], L.luecke[1]);
   }
-  /* nächstes Tor */
-  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !S.turboWartet && !(window.SPIEL && window.SPIEL.ohneTore)) {
+  /* nächstes Tor: der Abstand zählt erst nach der Ruhe und nicht im Turbo */
+  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !S.turboWartet && !ohneTore) {
     S.bisTor -= weg;
     if (S.bisTor <= 0) neuesTor();
   }
@@ -794,11 +821,11 @@ function starten() {
   if (!['menu', 'ende'].includes(S.phase)) return;
   Object.assign(S, {
     phase: 'zaehlen', ausgang: null, t: 0, punkte: 0, anzeige: 0, maxMoeglich: 0,
-    bremse: 1, abstand: 22, seitPortal: LAUF.portalAbstand * 0.55, turbo: 0, magnet: 0, schild: false, bogen: 0, serie: 0, portale: 0,
+    bremse: 1, abstand: 0, seitPortal: LAUF.portalAbstand * 0.55, turbo: 0, magnet: 0, schild: false, bogen: 0, serie: 0, portale: 0,
     schlammTreffer: 0, sammelSerie: 0, unverwundbar: 0, rutsch: 0, dreck: 0, gesammelt: {}, zaehler: TEST_SCHNELL() ? 0.001 : 3.4,
     zielZeit: 0, zielDurch: false,
-    tor: null, bisTor: 48, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, frageZu: -1,
-    ruhe: 0, finale: -1, turboWartet: false,
+    tor: null, bisTor: zufall(SAMMELN[0], SAMMELN[1]) * 0.8 + FREI_VOR_TOR, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, frageZu: -1,
+    ruhe: 0, finale: -1, turboWartet: false, spawnVersatz: 25,   // die ersten Sachen etwas näher, damit es gleich losgeht
   });
   Object.assign(E, { spur: 0, y: 0, vy: 0, flug: 0, puffer: 0 });
   dinge.leeren(); funken.leeren(); matsch.leeren(); tor.verstecke();
@@ -878,7 +905,10 @@ window.SPIEL = {
     dinge: dinge ? dinge.liste.length : 0, ausgang: S.ausgang,
     tor: S.tor ? { phase: S.tor.phase, versuch: S.tor.versuch, richtig: S.tor.a.richtig, art: S.tor.a.art, text: S.tor.a.text, z: tor.z } : null,
     erledigt: S.erledigt, gleich: S.gleich, geloest: S.geloest, ergebnisse: S.ergebnisse.map((e) => ({ ...e })), wiederholung: !!S.wiederholung,
-    ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt,
+    ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt, bisTor: S.bisTor,
+    umTor: S.tor && dinge ? dinge.liste.filter((o) => Math.abs(o.z - tor.z) < 25).length : 0,
+    vorne: dinge ? dinge.liste.reduce((m, o) => (o.z < 0 ? Math.min(m, -o.z) : m), 999) : 999,
+    nah: dinge ? dinge.liste.filter((o) => o.z < 0 && o.z > -55).length : 0,
   }),
   /* Bildschirmpunkt der Tafel i (0 … 2) – zum Antippen im Test */
   tafelPunkt(i) { return bildschirm(...tor.tafelWelt(i, new THREE.Vector3()).toArray()); },

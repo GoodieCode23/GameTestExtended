@@ -122,7 +122,9 @@ export default async function (t) {
     t.check('computer: Einhorn wartet ohne Zeitdruck, Hinweis „Klick auf das richtige Tor“',
       await game.evaluate(() => SPIEL.state().tor.phase === 'frage' && SPIEL.state().v < 0.1) && await game.locator('#frage-tipp .nur-maus').isVisible());
     const p0 = await game.evaluate(() => SPIEL.state().punkte);
+    await game.evaluate(() => { SPIEL.ruhe = false; });   // ab dem Losgaloppieren plant das Spiel die Sammel-Phase selbst
     await torSpielen(page, game, (r) => r, 'klick');
+    const nachTor = await game.evaluate(() => SPIEL.state());
     let st = await game.evaluate(() => SPIEL.state());
     t.check('computer: hinter dem Tor Ruhe für etwa 7 s', st.ruhe > 5.5, st.ruhe);
     t.check('computer: richtige Tafel → +100, ⭐, Regenbogen-Streifen, Zauber-Stufe 1', st.punkte - p0 === 100 && st.gleich === 1 && st.erledigt === 1 && st.bogen === 1 && st.ergebnisse[0].ok && st.geloest === 1, JSON.stringify({ p: st.punkte - p0, g: st.gleich, b: st.bogen }));
@@ -131,12 +133,11 @@ export default async function (t) {
     t.check('computer: nach dem Tor wieder Galopp-Musik', (await game.evaluate(() => SPIEL.state().musik)).startsWith('galopp'), await game.evaluate(() => SPIEL.state().musik));
     await warte(game, () => [...document.querySelectorAll('.jubel-banner b')].some((b) => b.textContent.includes('Zauber-Stufe 1')));
     t.check('computer: Banner „Zauber-Stufe 1“', true);
-    /* hinter dem Tor 7 s frei: das Spiel legt erst danach wieder Sachen auf die Strecke */
-    await game.evaluate(() => { SPIEL.leeren(); SPIEL.ruhe = false; });
-    await warte(game, () => SPIEL.state().ruhe < 0.4);
-    t.check('computer: während der Ruhe keine Sachen auf der Strecke', await game.evaluate(() => SPIEL.state().dinge === 0));
-    await warte(game, () => SPIEL.state().dinge > 0);
-    t.check('computer: danach kommen wieder Sachen', true);
+    /* hinter dem Tor frei: die ersten Sachen liegen weit hinten und erreichen das Einhorn erst nach ≈ 7 s */
+    t.check('computer: hinter dem Tor nichts in der Nähe, Sammel-Phase schon geplant', nachTor.dinge > 0 && nachTor.vorne > 60, JSON.stringify({ d: nachTor.dinge, v: Math.round(nachTor.vorne) }));
+    await warte(game, () => SPIEL.state().vorne < 1, null, 20000);
+    const frei = await game.evaluate((t0) => SPIEL.state().t - t0, nachTor.t);
+    t.check('computer: erste Sachen erst ≈ 7 s nach dem Tor', frei > 5.5 && frei < 8.5, frei.toFixed(1));
     await game.evaluate(() => { SPIEL.ruhe = true; SPIEL.leeren(); });
 
     /* Tor 2: falsch, falsch */
@@ -187,10 +188,17 @@ export default async function (t) {
     await game.click('[data-action="nochmal"]');
     await warte(game, () => SPIEL.state().phase === 'lauf' && SPIEL.state().erledigt === 0);
     t.check('computer: „Nochmal spielen“ startet eine neue Runde', true);
-    await game.evaluate(() => { SPIEL.ruhe = false; SPIEL.ohneTore = false; });
-    await warte(game, () => SPIEL.state().dinge > 0);
-    await warte(game, () => !!SPIEL.state().tor, null, 20000);
-    t.check('computer: Strecke füllt sich, Zauber-Tor kommt von selbst', true);
+    /* echter Ablauf ohne Hilfe des Tests: dichte Sammel-Phase, dann Tor – rund ums Tor liegt nichts */
+    await game.evaluate(() => { SPIEL.ruhe = false; SPIEL.ohneTore = false; SPIEL.loop.timeScale = 3; });
+    await warte(game, () => SPIEL.state().dinge >= 12, null, 20000);
+    t.check('computer: Sammel-Phase: viele Sachen auf der Strecke', true, await game.evaluate(() => SPIEL.state().dinge));
+    await warte(game, () => SPIEL.state().nah >= 8, null, 20000);
+    t.check('computer: Sammel-Phase: mindestens 8 Sachen in Sichtweite', true);
+    await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    await foto(page, game, 'sammeln-computer');
+    await game.evaluate(() => { SPIEL.loop.timeScale = 3; });
+    await warte(game, () => SPIEL.state().tor && SPIEL.state().tor.phase === 'frage', null, 30000);
+    t.check('computer: Zauber-Tor kommt von selbst, rund ums Tor keine Sachen', await game.evaluate(() => SPIEL.state().umTor === 0), await game.evaluate(() => SPIEL.state().umTor));
   }
 
   /* ---------- Handy: Buchstaben ---------- */
