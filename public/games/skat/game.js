@@ -178,8 +178,11 @@ function fingerAb(ev) {
 }
 function fingerZieht(ev) {
   if (faecher.id !== ev.pointerId) {
-    if (ev.pointerType === 'mouse' && !ev.buttons) {   // Maus ohne Taste: nur vergrößern
-      const k = karteUnter(ev.clientX);
+    if (ev.pointerType === 'mouse' && !ev.buttons) {   // Maus ohne Taste: die Karte unter dem Zeiger vergrößern (ein Klick trifft genau sie)
+      const unter = document.elementFromPoint(ev.clientX, ev.clientY);
+      const c = unter && unter.closest('#hand .karte');
+      if (!c) return;
+      const k = c.dataset.k;
       faecher.maus = true;
       if (k !== faecher.karte) { faecher.karte = k; zeigeFokus(k); }
     }
