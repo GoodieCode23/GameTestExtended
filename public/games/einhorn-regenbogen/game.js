@@ -2,9 +2,9 @@
    sammelt Regenbogen-Portale und Süßes und weicht Schlammlöchern aus (oder springt drüber).
    Regeln: docs/GAME_STANDARD.md · Briefing und Entscheidungen: readme.md
 
-   Dateien: welt.js (Himmel, Straße, Kulissen, Schloss) · einhorn.js (Modell und Galopp) · dinge.js (Sachen auf der Strecke)
-            funken.js (Glitzer, Schlammspritzer, Regenbogen-Band) · ton.js (Klänge, Spieluhr) · jubel.js (Effekte im DOM)
-            bau.js, texturen.js (Bausteine)
+   Bausteine in ../shared/einhorn/ (auch für Einhorn Zauberschule): welt.js (Himmel, Straße, Kulissen, Schloss) ·
+            einhorn.js (Modell und Galopp) · dinge.js (Sachen auf der Strecke) · funken.js (Glitzer, Schlammspritzer,
+            Regenbogen-Band) · ton.js (Klänge, Spieluhr) · jubel.js (Effekte im DOM) · bau.js, texturen.js · einhorn.css
 
    Ablauf: Start (Stufe wählen) → 3-2-1-Los → 90 s laufen → Zielbogen → Ende mit Sternen und Punkten.
      Jedes Portal füllt einen Streifen der Regenbogen-Leiste; 7 Streifen = Regenbogen-Turbo (fliegen, doppelte Punkte).
@@ -12,14 +12,14 @@
    Bestenliste: Punkte (mehr ist besser), je Stufe eine eigene Liste. Spielstand (saveKey einhorn_regenbogen_v1):
      gewählte Stufe, Runden, gesammelte Glitzersteine (für einen späteren Einhorn-Stall). */
 import { startKit, createLoop, createQuality } from '../shared/kit/kit.js';
-import { baueWelt, SPUR } from './welt.js';
-import { baueEinhorn } from './einhorn.js';
-import { ARTEN, baueDinge } from './dinge.js';
-import { baueBand, baueFunken } from './funken.js';
-import { REGENBOGEN, blasenMaterial } from './bau.js';
-import { weich } from './texturen.js';
-import { createTon } from './ton.js';
-import { banner, flieg, huepfen, konfetti, platsch, plus } from './jubel.js';
+import { baueWelt, SPUR } from '../shared/einhorn/welt.js';
+import { baueEinhorn } from '../shared/einhorn/einhorn.js';
+import { ARTEN, baueDinge } from '../shared/einhorn/dinge.js';
+import { baueBand, baueFunken } from '../shared/einhorn/funken.js';
+import { REGENBOGEN, blasenMaterial } from '../shared/einhorn/bau.js';
+import { weich } from '../shared/einhorn/texturen.js';
+import { createTon } from '../shared/einhorn/ton.js';
+import { banner, flieg, huepfen, konfetti, platsch, plus } from '../shared/einhorn/jubel.js';
 
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);

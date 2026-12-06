@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – Glitzer und Spritzer als Punkt-Wolken (ein Zeichenaufruf je System), dazu das
+/* Einhorn-Spiele – Glitzer und Spritzer als Punkt-Wolken (ein Zeichenaufruf je System), dazu das
    Regenbogen-Band, das das Einhorn im Turbo hinter sich herzieht.
 
    const f = baueFunken(scene, { max: 700, additiv: true, stern: 1 });

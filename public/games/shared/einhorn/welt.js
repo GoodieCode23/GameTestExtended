@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – die Welt: Himmel, Zuckerguss-Straße mit drei Spuren, Süßigkeiten am Rand, Hügel,
+/* Einhorn-Spiele – die Welt: Himmel, Zuckerguss-Straße mit drei Spuren, Süßigkeiten am Rand, Hügel,
    Schloss am Horizont (kommt im Lauf der Runde näher), Regenbogen, Wolken und Glitzer in der Luft.
 
    Das Einhorn bleibt bei z = 0 – die Welt läuft ihm entgegen (z wächst). Alles Wiederkehrende ist

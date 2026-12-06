@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – Freude-Effekte über der Szene (nur DOM/CSS, belastet die 3D-Szene nicht).
+/* Einhorn-Spiele – Freude-Effekte über der Szene (nur DOM/CSS, belastet die 3D-Szene nicht).
 
    plus(text, x, y, art)        „+10“ steigt am Einhorn auf (art: '' | 'gross' | 'minus')
    flieg(text, x, y, ziel)      Symbol fliegt in eine Anzeige (z. B. 🌈 in die Regenbogen-Leiste)

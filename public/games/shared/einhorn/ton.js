@@ -1,4 +1,4 @@
-/* Einhorn Regenbogen – Klänge und Spieluhr-Musik, alles mit Web Audio erzeugt (keine Tondateien).
+/* Einhorn-Spiele – Klänge und Spieluhr-Musik, alles mit Web Audio erzeugt (keine Tondateien).
    Hell, weich und freundlich: Glöckchen beim Sammeln, Harfe im Portal, ein lustiges „Platsch“ im Schlamm.
 
    const ton = createTon();
@@ -7,7 +7,9 @@
    ton.musik(an, { turbo })        Spieluhr-Melodie; im Turbo mit funkelnden Arpeggios
    ton.sammeln(art, serie)         Klang je Gegenstand; serie = wie viele kurz hintereinander (Tonleiter steigt)
    ton.portal(serie), ton.schlamm(), ton.blasePlatzt(), ton.sprung(), ton.landen(), ton.spur(), ton.turbo(),
-   ton.zaehlen(letzter), ton.ziel(), ton.schade(), ton.stern(i), ton.rekord(), ton.huf() */
+   ton.zaehlen(letzter), ton.ziel(), ton.schade(), ton.stern(i), ton.rekord(), ton.huf()
+   Zauberschule: ton.tor() (Zauber-Tor erscheint), ton.richtig(), ton.fast() (falsch, aber freundlich),
+   ton.leise(an) – Musik leiser, solange vorgelesen wird */
 
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 /* Pentatonik (C-Dur), damit alles zusammen klingt */
@@ -151,5 +153,12 @@ export function createTon() {
     schade() { [[67, 0], [66, 0.22], [65, 0.44], [64, 0.66]].forEach(([n, t], i) => ton(NOTE(n), t, i === 3 ? 0.7 : 0.24, { typ: 'triangle', vol: 0.1, gleiten: i === 3 ? 0.97 : 0 })); },
     stern(i) { glocke(NOTE([84, 88, 91][i] || 91), 0, 0.12, 0.7); },
     rekord() { [79, 84, 88, 91, 96].forEach((n, i) => glocke(NOTE(n), i * 0.07, 0.1, 0.8)); },
+    tor() { [84, 88, 91, 96, 100].forEach((n, i) => glocke(NOTE(n), i * 0.09, 0.07, 0.9)); rausch(0, 0.8, { freq: 3000, bis: 9000, q: 1, vol: 0.03 }); },
+    richtig() {
+      [72, 76, 79, 84].forEach((n, i) => ton(NOTE(n), i * 0.09, 0.35, { typ: 'triangle', vol: 0.12, echo: 0.5 }));
+      [91, 96, 100].forEach((n, i) => glocke(NOTE(n), 0.36 + i * 0.06, 0.08, 0.8));
+    },
+    fast() { ton(NOTE(76), 0, 0.22, { typ: 'triangle', vol: 0.1 }); ton(NOTE(72), 0.2, 0.4, { typ: 'triangle', vol: 0.1, gleiten: 1.03 }); },
+    leise(an) { if (musikBus && ctx) musikBus.gain.setTargetAtTime(an ? 0.08 : 0.26, ctx.currentTime, 0.15); },
   };
 }

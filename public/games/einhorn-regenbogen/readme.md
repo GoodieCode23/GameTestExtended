@@ -89,8 +89,8 @@ Ausrichtung: any (hoch und quer). Die Kamera passt den Blickwinkel an, damit hoc
 ## Technik und Leistung
 
 - Three.js r128 aus `../shared/vendor/`. Alles wird im Code gebaut, es gibt keine Bilder und keine Tondateien:
-  - Texturen werden beim Start auf `<canvas>` gemalt (`texturen.js`).
-  - Klänge und die Spieluhr-Musik kommen aus Web Audio (`ton.js`).
+  - Texturen werden beim Start auf `<canvas>` gemalt (`shared/einhorn/texturen.js`).
+  - Klänge und die Spieluhr-Musik kommen aus Web Audio (`shared/einhorn/ton.js`).
 - **Leistung:**
   - Das Einhorn bleibt bei z = 0, die Welt läuft ihm entgegen.
   - Gleiche Dinge sind ein `InstancedMesh` (`Sorte` in `bau.js`): Kulissen, Sachen auf der Strecke, Schatten.
@@ -105,10 +105,12 @@ Ausrichtung: any (hoch und quer). Die Kamera passt den Blickwinkel an, damit hoc
   - Bei „Bewegung reduzieren“ entfallen Konfetti, Wackeln und die meisten Funken.
 - **Dateien:**
   - `game.js`: Ablauf, Muster, Treffer, Kamera, Anzeigen
-  - `welt.js`: Welt
-  - `einhorn.js`: Modell und Galopp
-  - `dinge.js`: Sachen auf der Strecke
-  - `funken.js`: Glitzer und Regenbogen-Band
-  - `ton.js`, `jubel.js`, `bau.js`, `texturen.js`
+  - gemeinsam mit „Einhorn Zauberschule“ in `../shared/einhorn/`:
+    - `welt.js`: Welt
+    - `einhorn.js`: Modell und Galopp
+    - `dinge.js`: Sachen auf der Strecke
+    - `funken.js`: Glitzer und Regenbogen-Band
+    - `ton.js`, `jubel.js`, `bau.js`, `texturen.js`, `einhorn.css` (Design, Anzeigen, Start/Ende)
+  - Änderungen dort betreffen beide Spiele (der Workflow spielt dann beide durch).
 
 Durchspiel-Test: `node tools/spieltest.js einhorn-regenbogen`. Er nutzt `window.SPIEL`; mit `SPIEL.ruhe = true` legt das Spiel selbst nichts auf die Strecke.

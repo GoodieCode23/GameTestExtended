@@ -27,6 +27,7 @@ src/games/<key>/index.tsx     React-Spiel – derzeit keins; nur für Spiele mit
 public/games/<key>/           pro Spiel: index.html, game.js, assets/, readme.md, thumbnail.jpg + thumbnail.webp (900×600)
 public/games/shared/flug/     Flug-Engine der Flugspiele (flug.js, karte.js, flug.css) – Spiel liefert nur Daten und Karte
 public/games/shared/getreide/ die 10 Getreide-Stationen + Aufgabenfenster (aufgaben.js, aufgaben.css) für beide Getreide-Spiele
+public/games/shared/einhorn/  Einhorn-Welt (Welt, Einhorn, Dinge, Glitzer, Ton, Jubel, einhorn.css) für Einhorn Regenbogen und Zauberschule
 public/games/shared/kit/      gemeinsame Bausteine: theme.css (Design), kit.js (startKit: Leiste, Pause, Ton,
                               Vollbild, Auto-Pause, Drehen-Hinweis), viewport, loop, input, sound, speech, storage, quality
 public/games/shared/          zoom-schutz.js, game-test.js (Verbindung HTML-Spiel ↔ App)
