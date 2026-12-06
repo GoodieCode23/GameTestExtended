@@ -106,6 +106,7 @@ let handKlick = null;   // gesetzt, solange auf eine Karte gewartet wird: (karte
 let auswahl = null;     // Set beim Drücken
 function zeichneHand() {
   const el = $('hand');
+  el.classList.add('ruhig');   // neu gezeichnet: Bogen und Zoom ohne Übergang setzen (sonst federt der Fächer bei jedem Zeichnen)
   el.innerHTML = '';
   const sortiert = R.sortiere(D.hand[0], spielSortierung());
   const legal = handKlick && D.spiel ? R.erlaubt(D.hand[0], D.stich, D.spiel) : null;
@@ -131,6 +132,8 @@ function zeichneHand() {
     c.style.setProperty('--y', `${(off * off * kw * 0.012).toFixed(1)}px`);
   });
   zeigeFokus(faecher.id != null || faecher.maus ? faecher.karte : null);
+  void el.offsetWidth;
+  el.classList.remove('ruhig');
 }
 
 /* ---------- Fächer: mit dem Daumen drüberfahren, Karte wird groß; nach oben schnippen zum Werfen ----------
