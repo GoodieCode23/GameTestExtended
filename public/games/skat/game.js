@@ -5,11 +5,13 @@
    Ablauf eines Spiels: geben → reizen → Skat aufnehmen und drücken oder Hand → Spiel ansagen → 10 Stiche → Abrechnung.
    Spieler 0 = Thomas, 1 = Lisa, 2 = Max; im Uhrzeigersinn 0 → 1 → 2. Der Geber wechselt jedes Spiel.
    Bestenliste: Summe der Liste nach 12 Spielen (mehr ist besser; eine Liste im Minus zählt als 0).
-   Spielstand (saveKey skat_v1): die laufende Liste – sie lässt sich später fortsetzen. */
+   Spielstand (saveKey skat_v1): die laufende Liste – sie lässt sich später fortsetzen – und die Spielstärke der Computer.
+   Spielstärke (niveau 1…5, Start 1): passt sich nach jedem Spiel an – gewinnst du, werden Lisa und Max stärker. */
 import { startKit } from '../shared/kit/kit.js';
 import * as R from './regeln.js';
 import * as KI from './ki.js';
 import { karteEl, SYMBOL } from './karten.js';
+import { thomasSvg, gesichtSvg } from './figuren.js';
 
 const $ = (id) => document.getElementById(id);
 const NAMEN = ['Du', 'Lisa', 'Max'];
@@ -26,11 +28,32 @@ const { storage, sound } = kit;
 
 /* ---------- Spielstand: die laufende Liste ---------- */
 let liste = null;      // { nr, geber, zeilen: [{ nr, allein, spiel, wert, gewonnen, punkte }], summe: [3], start }
+let niveau = 1;        // Spielstärke von Lisa und Max, 1 (Anfänger) … 5 (volle Stärke)
 {
   const s = storage.loadProgress();
   if (s && s.liste && Array.isArray(s.liste.zeilen) && s.liste.zeilen.length < SPIELE) liste = s.liste;
+  if (s && Number.isFinite(s.niveau)) niveau = Math.min(5, Math.max(1, s.niveau));
 }
-const speichern = () => storage.saveProgress({ liste });
+const speichern = () => storage.saveProgress({ liste, niveau });
+
+/* ---------- Spielstärke anpassen ---------- */
+const NIVEAU_NAME = ['', 'Anfänger', 'Gelegenheitsspieler', 'Stammtisch', 'Vereinsspieler', 'Meister'];
+const stufe = (n = niveau) => Math.min(5, Math.max(1, Math.round(n)));
+const sterne = (n = niveau) => '★'.repeat(stufe(n)) + '☆'.repeat(5 - stufe(n));
+/* nach jedem Spiel: gut gespielt → stärker, schlecht gespielt → schwächer; gibt die Meldung für das Ergebnis zurück */
+function niveauAnpassen(delta) {
+  const vorher = stufe();
+  niveau = Math.round(Math.min(5, Math.max(1, niveau + delta)) * 100) / 100;
+  const nachher = stufe();
+  if (nachher > vorher) return `⬆️ Lisa und Max spielen jetzt stärker: ${sterne()} ${NIVEAU_NAME[nachher]}`;
+  if (nachher < vorher) return `⬇️ Lisa und Max spielen jetzt etwas leichter: ${sterne()} ${NIVEAU_NAME[nachher]}`;
+  return '';
+}
+function niveauNachSpiel(zeile) {
+  if (zeile.allein === 0) return niveauAnpassen(zeile.gewonnen ? 0.3 : -0.3);
+  if (zeile.allein > 0) return niveauAnpassen(zeile.gewonnen ? -0.15 : 0.2);   // du hast gut verteidigt
+  return niveauAnpassen(zeile.punkte[0] < 0 ? -0.1 : 0.1);                    // Ramsch
+}
 
 /* ---------- Warten (Pause beachten, im Test ohne Wartezeit) ---------- */
 const schlafen = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,6 +74,7 @@ let D = null;
 function neuesSpiel() {
   const rnd = TEST().seed != null ? R.zufallsquelle(TEST().seed + liste.zeilen.length * 7919) : Math.random;
   const b = R.mischen(R.neuesBlatt(), rnd);
+  const kiRnd = TEST().seed != null ? R.zufallsquelle(TEST().seed * 31 + liste.zeilen.length) : Math.random;
   const geber = liste.geber;
   D = {
     hand: [b.slice(0, 10), b.slice(10, 20), b.slice(20, 30)], skat: b.slice(30),
@@ -58,6 +82,7 @@ function neuesSpiel() {
     reizwert: 0, allein: -1, spiel: null, karten12: null, druecken: null,
     stich: [], stiche: [0, 0, 0], augen: [0, 0, 0], gespielt: new Set(), fehl: [new Set(), new Set(), new Set()],
     amZug: -1, offen: -1, gepasst: [false, false, false],
+    kiRnd, salz: Math.floor(kiRnd() * 1e6),
   };
   const vorgabe = TEST().naechsteHand && TEST().naechsteHand();
   if (vorgabe) {
@@ -85,12 +110,20 @@ function zeichneHand() {
     el.appendChild(c);
   }
   /* Fächer: so viel Überlappung, dass alle Karten auf den Bildschirm passen */
-  const kw = sortiert.length ? el.firstChild.getBoundingClientRect().width : 60;
-  const platz = Math.min(innerWidth - 16, kw * 7.4);
+  const kw = sortiert.length ? el.firstChild.offsetWidth : 60;
+  const platz = Math.min(innerWidth - 20 - kw * 0.8, kw * 7.4);   // Rand für die Drehung außen
   const schritt = sortiert.length > 1 ? Math.min(kw * 0.92, (platz - kw) / (sortiert.length - 1)) : kw;
   el.style.setProperty('--ueberlapp', `${(schritt - kw).toFixed(1)}px`);
+  /* leicht gebogen: außen etwas gedreht und tiefer */
+  const n = sortiert.length, winkel = n > 1 ? Math.min(3.2, 26 / (n - 1)) : 0;
+  [...el.children].forEach((c, i) => {
+    const off = i - (n - 1) / 2;
+    c.style.setProperty('--r', `${(off * winkel).toFixed(2)}deg`);
+    c.style.setProperty('--y', `${(off * off * kw * 0.012).toFixed(1)}px`);
+  });
 }
 function zeichneSitze() {
+  $('thomas').classList.toggle('am-zug', D.amZug === 0);
   for (const p of [0, 1, 2]) {
     const s = $(`sitz${p}`);
     s.classList.toggle('am-zug', D.amZug === p);
@@ -109,6 +142,8 @@ function zeichneStand() {
   $('hud').hidden = false;
   $('spielnr').textContent = `🃏 ${Math.min(SPIELE, liste.zeilen.length + 1)}/${SPIELE}`;
   $('stand').innerHTML = [0, 1, 2].map((p) => `${NAMEN[p]} <b>${liste.summe[p]}</b>`).join(' · ');
+  $('niveau').textContent = sterne();
+  $('niveau').title = `Spielstärke von Lisa und Max: ${NIVEAU_NAME[stufe()]}`;
 }
 function zeigeSkat(offen = false) {
   const el = $('skat');
@@ -151,7 +186,9 @@ function frage(titel, text, knoepfe) {
 }
 
 /* ---------- Reizen ---------- */
-const kiMax = (p) => KI.bewerten(D.hand[p]).maxReiz;
+/* Thomas spielt im Test (auto) mit voller Stärke, Lisa und Max mit der aktuellen Spielstärke */
+const kiNiveau = (p) => (p === 0 ? 5 : niveau);
+const kiMax = (p) => KI.bewerten(D.hand[p], kiNiveau(p)).maxReiz;
 async function sagen(p, w) {
   D.amZug = p; zeichneSitze();
   let ja;
@@ -298,7 +335,8 @@ function karteVonThomas() {
   });
 }
 function kiKontext(p) {
-  return { ich: p, hand: D.hand[p], stich: D.stich, spiel: D.spiel, allein: D.allein, gespielt: D.gespielt, fehl: D.fehl, skat: p === D.allein ? D.skat : [] };
+  return { ich: p, hand: D.hand[p], stich: D.stich, spiel: D.spiel, allein: D.allein, gespielt: D.gespielt, fehl: D.fehl, skat: p === D.allein ? D.skat : [],
+    niveau: kiNiveau(p), rnd: D.kiRnd, salz: D.salz };
 }
 async function stichEinsammeln(g) {
   await warte(950);
@@ -366,15 +404,17 @@ function abrechnen() {
   liste.zeilen.push(zeile);
   for (let p = 0; p < 3; p++) liste.summe[p] += zeile.punkte[p];
   liste.geber = (liste.geber + 1) % 3;
+  const meldung = niveauNachSpiel(zeile);
   speichern();
-  return { zeile, klasse };
+  return { zeile, klasse, meldung };
 }
-function zeigeErgebnis({ zeile, klasse }) {
+function zeigeErgebnis({ zeile, klasse, meldung }) {
   $('spielinfo').innerHTML = '';
   $('erg-titel').textContent = zeile.erg.titel;
   $('erg-titel').className = `ergebnis-titel ${klasse}`;
   $('erg-spiel').textContent = zeile.erg.text;
-  $('erg-augen').textContent = '';
+  $('erg-augen').textContent = meldung || `Lisa und Max: ${sterne()} ${NIVEAU_NAME[stufe()]}`;
+  $('erg-augen').className = `ergebnis-zeile niveau${meldung ? ' neu' : ''}`;
   $('erg-skat').innerHTML = `Skat: <span class="mini-skat">${zeile.skat.map((k) => karteEl(k).outerHTML).join('')}</span>`;
   $('erg-punkte').innerHTML = [0, 1, 2].map((p) => {
     const v = zeile.punkte[p];
@@ -448,8 +488,11 @@ function listeBeenden() {
   const rekordVorher = rekord;
   $('ende-rekord').innerHTML = summe > rekordVorher && summe > 0 ? '<b>🎉 Neuer Rekord!</b>' : rekordVorher ? `Dein Rekord: ${rekordVorher}` : '';
   if (summe > rekord) rekord = summe;
+  /* ganze Liste: Platz 1 → stärker, Platz 3 → leichter */
+  const meldung = niveauAnpassen(platz === 1 ? 0.4 : platz === 3 ? -0.4 : 0);
+  $('ende-niveau').textContent = meldung || `Lisa und Max: ${sterne()} ${NIVEAU_NAME[stufe()]}`;
   liste = null;
-  storage.saveProgress({ liste: null });
+  speichern();
   kit.setState('end');
   kit.show('ende');
   $('hud').hidden = true; $('spielinfo').innerHTML = ''; panelZu();
@@ -465,6 +508,7 @@ async function zeigeStart() {
   if (liste) $('weiter-knopf').textContent = `▶ Liste fortsetzen (Spiel ${liste.zeilen.length + 1}/${SPIELE})`;
   try { rekord = (await storage.getScores()).reduce((m, s) => Math.max(m, s.points || 0), 0); } catch { rekord = 0; }
   $('rekord').textContent = rekord ? `🏆 Dein Rekord: ${rekord} Punkte` : '';
+  $('start-niveau').innerHTML = `Lisa und Max: <b class="sterne">${sterne()}</b> ${NIVEAU_NAME[stufe()]}<br><span class="gt-small">Sie passen sich deinem Spiel an.</span>`;
 }
 function neueListe() {
   liste = { nr: 1, geber: 2, zeilen: [], summe: [0, 0, 0], start: Date.now() };   // Geber Max: du bist im ersten Spiel Vorhand
@@ -481,6 +525,10 @@ knopf('[data-action="liste"]', () => { listenTabelle($('liste-tabelle')); listeZ
 knopf('[data-action="liste-zu"]', () => kit.show(listeZurueck || null));
 addEventListener('resize', () => { if (D) zeichneHand(); });
 
+/* Figuren: Thomas von hinten, Lisa und Max als Brustbild */
+$('thomas').innerHTML = thomasSvg();
+document.querySelectorAll('[data-figur]').forEach((a) => { a.innerHTML = gesichtSvg(a.dataset.figur); });
+
 /* Fächer auf dem Start-Bildschirm: die vier Buben */
 for (const k of ['cB', 'sB', 'hB', 'dB']) $('start-karten').appendChild(karteEl(k));
 
@@ -493,6 +541,7 @@ window.SPIEL = {
     spiel: D && D.spiel, allein: D ? D.allein : -1, reizwert: D ? D.reizwert : 0, hand: D ? [...D.hand[0]] : [], stich: D ? D.stich.map((s) => ({ ...s })) : [],
     stiche: D ? [...D.stiche] : [], augen: D ? [...D.augen] : [], amZug: D ? D.amZug : -1, wartetAufKarte: !!handKlick && !auswahl, drueckt: !!auswahl,
     panel: $('aktion').hidden ? '' : $('aktion').textContent,
+    niveau,
   }),
 };
 

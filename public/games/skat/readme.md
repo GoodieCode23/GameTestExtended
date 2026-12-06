@@ -4,6 +4,31 @@ Klassisches Skat für Erwachsene (Freizeit), gespielt gegen zwei Computer-Spiele
 Eine Runde ist eine **Liste mit 12 Spielen**, gewertet nach Seeger-Fabian. Die Regeln folgen der Internationalen Skatordnung (ISkO).
 Passen alle, wird Ramsch gespielt.
 
+Du siehst dich selbst von hinten (3rd person): Thomas, ein kräftiger Mann mit Glatze und „Thomas“ auf den Hinterkopf tätowiert.
+Er hält die Karten vor sich. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
+
+## Spielstärke (passt sich an)
+
+- Lisa und Max beginnen als **Anfänger** (Stufe 1 von 5, ★☆☆☆☆) und passen sich nach jedem Spiel an dich an:
+  - Du gewinnst dein Spiel: +0,3. Du verlierst es: −0,3.
+  - Lisa oder Max verlieren ihr Spiel gegen dich: +0,2. Sie gewinnen es: −0,15.
+  - Ramsch ohne Minuspunkte für dich: +0,1, sonst −0,1.
+  - Am Ende der Liste: Platz 1 +0,4, Platz 3 −0,4.
+- Die Stufe (gerundet: Anfänger, Gelegenheitsspieler, Stammtisch, Vereinsspieler, Meister) steht im Start-Fenster,
+  oben als Sterne und im Ergebnis-Fenster. Ändert sie sich, meldet das Ergebnis-Fenster: „Lisa und Max spielen jetzt stärker“.
+- Die Stufe steht im Spielstand und gilt auch für die nächste Liste.
+- Was eine niedrige Stufe ausmacht (`ki.js`, Kommazahl 1…5):
+  - Sie legen öfter eine zufällige erlaubte Karte (Stufe 1: 50 %, Stufe 5: nie).
+  - Sie vergessen gespielte Karten (Stufe 1 merkt sich nur 30 %) und wer welche Farbe nicht mehr hat.
+  - Sie reizen mutiger und verlieren knappe Spiele öfter.
+- Simulation mit 3000 Spielen, ein Spieler mit voller Stärke gegen Lisa und Max:
+
+  | Stufe von Lisa und Max | Punkte nach 12 Spielen: Spieler | Lisa / Max |
+  |---|---|---|
+  | 1 | ≈ 350 | ≈ 130 |
+  | 3 | ≈ 300 | ≈ 170 |
+  | 5 | ≈ 240 | ≈ 245 |
+
 ## Spielablauf
 
 1. **Geben:**
@@ -48,7 +73,10 @@ Passen alle, wird Ramsch gespielt.
 
 ## Spielstand
 
-`saveKey` `skat_v1` enthält `{ liste }` mit dem Geber, den Zeilen (Spiel, Alleinspieler, Wert, Punkte je Spieler) und den Summen. Nach dem 12. Spiel ist die Liste leer.
+`saveKey` `skat_v1` enthält `{ liste, niveau }`:
+
+- `liste`: Geber, Zeilen (Spiel, Alleinspieler, Wert, Punkte je Spieler) und Summen. Nach dem 12. Spiel ist sie leer.
+- `niveau`: die Spielstärke von Lisa und Max, 1…5.
 
 ## Computer-Spieler (`ki.js`)
 
@@ -64,6 +92,7 @@ Passen alle, wird Ramsch gespielt.
   - Sie merken sich gespielte Karten und Fehlfarben.
 - **Abgestimmt per Simulation** (2000 Spiele): etwa 6 % Ramsch, Alleinspieler gewinnen etwa 80 %, die Spielarten verteilen sich auf etwa 78 % Farbe, 17 % Grand und 4 % Null.
 - Sie spielen nie Hand und schauen nicht in fremde Karten.
+- Die Tabelle oben beschreibt die volle Stärke (Stufe 5). Die niedrigeren Stufen stehen unter „Spielstärke“.
 
 ## Bedienung
 
@@ -71,12 +100,16 @@ Passen alle, wird Ramsch gespielt.
   - Karten im Fächer (unten) spielen;
   - Bedienfeld: Reizen („18 sagen“ / „Ja“ / „Passe“), Skat aufnehmen oder Hand, zwei Karten zum Drücken antippen, Spiel wählen.
 - **Tastatur:** Tab und Enter (Karten sind Knöpfe), P für Pause, M für den Ton.
-- **Ausrichtung:** any. Hoch und quer passt sich der Tisch an. Die Hand überlappt so, dass alle Karten mit ihrer Ecke sichtbar bleiben.
+- **Ausrichtung:** any. Hoch und quer passt sich der Tisch an.
+  - Die Hand ist ein leicht gebogener Fächer. Sie überlappt so, dass alle Karten mit ihrer Ecke sichtbar bleiben.
+  - Hochkant und am Computer sitzt Thomas unten in der Mitte, der Fächer liegt über seinem Scheitel, und das Tattoo bleibt frei.
+  - Quer sitzt Thomas links unten.
 
 ## Technik
 
 - `regeln.js`: Skatordnung ohne Darstellung.
 - `ki.js`: Computer-Spieler.
+- `figuren.js`: Thomas von hinten, Lisa und Max als Brustbild (SVG, ohne Bilddateien).
 - `karten.js`: Kartenbild als HTML, ohne Bilddateien.
   - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange.
   - Ecken mit Wert und Symbol; Augenbilder bei 7–10, großes Symbol beim Ass, gerahmte Bildkarten bei B, D und K.
@@ -87,6 +120,7 @@ Durchspiel-Test: `node tools/spieltest.js skat`. Er nutzt `window.SPIEL` mit `sc
 
 - die Regeln;
 - 300 Spiele der Computer gegeneinander;
+- die Spielstärke: Stufe 1 macht Fehler, Stufe 5 nicht, gegen Stufe 1 gibt es mehr Punkte; nach einem gewonnenen Spiel steigt die Stufe;
 - ein Spiel von Hand: Reizen, Skat, Drücken, Ansage, falsche Karte;
 - 11 Spiele automatisch bis zum Ende, das gespeicherte Ergebnis und das Fortsetzen einer Liste;
 - auf Handy hoch und quer, dass alle Karten im Bild sind.

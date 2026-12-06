@@ -10,6 +10,24 @@
 export default async function (t) {
   const warte = (game, fn, arg, ms = 10000) => game.waitForFunction(fn, arg, { timeout: t.zeit(ms) });
   const sichtbar = (game, sel) => game.locator(sel).isVisible();
+  /* Karte im (gebogenen, überlappenden) Fächer anklicken: an einer Stelle, an der wirklich diese Karte oben liegt */
+  async function klickKarte(game, k) {
+    const loc = game.locator(`#hand .karte[data-k="${k}"]`);
+    const pos = await loc.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      for (let y = 0.12; y < 0.9; y += 0.08) for (let x = 0.04; x < 0.96; x += 0.04) {
+        const px = r.left + r.width * x, py = r.top + r.height * y;
+        const hit = document.elementFromPoint(px, py);
+        if (hit && hit.closest('.karte') === el) return { x: px - r.left, y: py - r.top };
+      }
+      return null;
+    });
+    if (!pos) return loc.click();
+    /* echter Mausklick an diesem Punkt (position von locator.click passt nicht zu gedrehten Karten) */
+    const rahmen = await (await game.frameElement()).boundingBox();
+    const r = await loc.evaluate((el) => { const b = el.getBoundingClientRect(); return { x: b.left, y: b.top }; });
+    await game.page().mouse.click(rahmen.x + r.x + pos.x, rahmen.y + r.y + pos.y);
+  }
 
   /* Ein Spiel von Hand: auf jede Frage im Bedienfeld antworten, Karten anklicken, bis das Ergebnis kommt */
   async function spielVonHand(page, game, { name, foto, falscheKartePruefen = false } = {}) {
@@ -29,7 +47,7 @@ export default async function (t) {
             const augen = { A: 11, Z: 10, K: 4, D: 3 };
             const kandidat = hand.filter((k) => k[1] !== 'B' && k[0] !== 'c').sort((a, b) => (augen[a[1]] || 0) - (augen[b[1]] || 0));   // die wertlosesten
             const k = kandidat[sel] || hand.find((x) => x[1] !== 'B');
-            await game.locator(`#hand .karte[data-k="${k}"]`).click({ position: { x: 8, y: 30 } });   // sichtbarer Rand (Fächer)
+            await klickKarte(game, k);
           } else await game.locator('#aktion [data-ok]').click();
           continue;
         }
@@ -51,13 +69,13 @@ export default async function (t) {
         if (!falschGeprueft && st.stich.length) {
           const falsch = st.hand.find((k) => !legal.includes(k));
           if (falsch) {
-            await game.locator(`#hand .karte[data-k="${falsch}"]`).click({ position: { x: 8, y: 30 } });
+            await klickKarte(game, falsch);
             t.check(`${name}: falsche Karte → Hinweis „bedienen“, Karte bleibt auf der Hand`, (await game.textContent('.gt-toast')).includes('bedienen') && (await game.evaluate((k) => SPIEL.state().hand.includes(k), falsch)));
             falschGeprueft = true;
           }
         }
         if (foto && !fotos.has('spiel') && st.stich.length) { fotos.add('spiel'); await t.shot(page, `spiel-${name}`); }
-        await game.locator(`#hand .karte[data-k="${legal[0]}"]`).click({ position: { x: 8, y: 30 } });
+        await klickKarte(game, legal[0]);
         continue;
       }
       await page.waitForTimeout(30);
@@ -128,12 +146,52 @@ export default async function (t) {
     t.check('KI: 300 Spiele ohne regelwidrige Karte, immer 120 Augen', sim.illegal === 0 && sim.augen === 0, JSON.stringify(sim));
     t.check('KI: Alleinspieler gewinnen meistens (60–95 %)', sim.gewonnen / sim.spiele > 0.6 && sim.gewonnen / sim.spiele < 0.95, `${Math.round(sim.gewonnen / sim.spiele * 100)} %`);
 
+    /* Spielstärke: Stufe 1 macht Fehler, Stufe 5 nie; gegen Stufe 1 holt ein starker Spieler mehr Punkte als gegen Stufe 5 */
+    const stufen = await game.evaluate(() => {
+      const R = SPIEL.regeln, K = SPIEL.ki;
+      const liste = (gegner) => {
+        const rnd = R.zufallsquelle(99), niv = [5, gegner, gegner];
+        let punkte = 0, illegal = 0;
+        for (let n = 0; n < 240; n++) {
+          const b = R.mischen(R.neuesBlatt(), rnd);
+          const hand = [b.slice(0, 10), b.slice(10, 20), b.slice(20, 30)], skat = b.slice(30);
+          const max = hand.map((h, p) => K.bewerten(h, niv[p]).maxReiz);
+          const allein = Math.max(...max) >= 18 ? max.indexOf(Math.max(...max)) : -1;
+          if (allein < 0) continue;
+          const reiz = Math.max(18, Math.min(...max.filter((m, p) => p !== allein).map((m) => R.REIZWERTE.filter((w) => w <= m).pop() || 0)));
+          const k12 = [...hand[allein], ...skat]; const e = K.nachSkat(k12, reiz); const spiel = R.ansagenErgaenzen(e.spiel);
+          hand[allein] = k12.filter((k) => !e.druecken.includes(k));
+          const gespielt = new Set(), fehl = [new Set(), new Set(), new Set()], aug = [0, 0, 0], sti = [0, 0, 0];
+          let aus = n % 3;
+          for (let s = 0; s < 10; s++) {
+            const stich = [];
+            for (let i = 0; i < 3; i++) {
+              const q = (aus + i) % 3;
+              const k = K.karteWaehlen({ ich: q, hand: hand[q], stich, spiel, allein, gespielt, fehl, skat: q === allein ? e.druecken : [], niveau: niv[q], rnd, salz: n });
+              if (!R.erlaubt(hand[q], stich, spiel).includes(k)) illegal++;
+              hand[q] = hand[q].filter((x) => x !== k); stich.push({ spieler: q, karte: k }); gespielt.add(k);
+            }
+            const g = R.stichGewinner(stich, spiel).spieler; aug[g] += R.augen(stich.map((x) => x.karte)); sti[g]++; aus = g;
+            if (spiel.art === 'null' && g === allein) break;
+          }
+          const erg = R.abrechnen({ spiel, reizwert: reiz, karten12: k12, augenAllein: aug[allein] + (spiel.art === 'null' ? 0 : R.augen(e.druecken)), sticheAllein: sti[allein] });
+          punkte += R.listenPunkte({ alleinspieler: allein, ergebnis: erg })[0];
+        }
+        return { punkte, illegal };
+      };
+      return { leicht: liste(1), stark: liste(5), quote1: K.fehlerQuote(1), quote5: K.fehlerQuote(5) };
+    });
+    t.check('Spielstärke: Stufe 1 legt manchmal zufällige Karten, Stufe 5 nie; nie regelwidrig', stufen.quote1 > 0.3 && stufen.quote5 === 0 && stufen.leicht.illegal === 0 && stufen.stark.illegal === 0, JSON.stringify(stufen));
+    t.check('Spielstärke: gegen Stufe 1 mehr Punkte als gegen Stufe 5', stufen.leicht.punkte > stufen.stark.punkte, `${stufen.leicht.punkte} > ${stufen.stark.punkte}`);
+
     /* Start und Kurzregeln */
     await game.waitForSelector('[data-screen="start"]', { state: 'visible' });
     t.check('computer: Start-Bildschirm mit „🏠 Alle Spiele“', await sichtbar(game, '[data-screen="start"] a[href="../../#/"][target="_top"]'));
     await game.click('[data-action="regeln"]');
     t.check('computer: Kurzregeln', (await game.textContent('[data-screen="regeln"]')).includes('Seeger-Fabian'));
     await game.click('[data-action="zurueck"]');
+    t.check('computer: Start zeigt die Spielstärke (Anfänger, ★☆☆☆☆)', (await game.textContent('#start-niveau')).includes('Anfänger') && (await game.textContent('#start-niveau')).includes('★☆☆☆☆'));
+    await page.waitForTimeout(450);   // Fenster blendet ein
     await t.shot(page, 'start-computer');
 
     /* Spiel 1 von Hand: vorgegebene Karten – du hast alle vier Buben in Kreuz, Lisa spielt aus */
@@ -156,6 +214,7 @@ export default async function (t) {
     t.check('computer: falsche Karte wurde geprüft', r.falschGeprueft);
     t.check('computer: Ergebnis mit Titel, Spielwert, Skat und Punkten', (await game.textContent('#erg-titel')).includes('Kreuz') && (await game.locator('#erg-skat .karte').count()) === 2 && (await game.textContent('#erg-punkte')).includes('Lisa'));
     t.check('computer: Liste stimmt (Punkte = Summe)', st.liste.spiele === 1 && st.liste.summe.join() === st.liste.zeilen[0].punkte.join(), JSON.stringify(st.liste.summe));
+    t.check('computer: gewonnen → Lisa und Max werden etwas stärker (1 → 1,3)', st.niveau === 1.3, String(st.niveau));
     await page.waitForTimeout(450);   // Fenster blendet ein
     await t.shot(page, 'ergebnis-computer');
     await game.click('[data-screen="ergebnis"] [data-action="liste"]');
@@ -205,7 +264,7 @@ export default async function (t) {
     const findeStand = () => [...page.states].reverse().find((s) => s.data && s.data.liste && s.data.liste.zeilen.length === 1);
     for (let i = 0; i < 50 && !findeStand(); i++) await page.waitForTimeout(100);   // Spielstände kommen verzögert an
     const stand = findeStand();
-    t.check('handy: laufende Liste im Spielstand gespeichert', !!stand && stand.data.liste.zeilen.length === 1);
+    t.check('handy: laufende Liste und Spielstärke im Spielstand gespeichert', !!stand && stand.data.liste.zeilen.length === 1 && Number.isFinite(stand.data.niveau));
     const page2 = await t.newPage(t.PHONE, { states: { skat: stand ? stand.data : {} } });
     await page2.goto(t.url, { waitUntil: 'load' });
     const game2 = await t.frame(page2);

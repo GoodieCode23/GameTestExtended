@@ -19,16 +19,40 @@
   --kh: calc(var(--kw) * 1.45);
   --c: #1c1c1c; --s: #12803a; --h: #d42330; --d: #ee8400;   /* Turnierblatt */
   --unten: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+  --tw: min(40vh, 72vw, 420px);                    /* Thomas von hinten: Breite */
+  --th: calc(var(--tw) * .675);                    /* … und Höhe */
+  --fb: calc(var(--th) * .64);                     /* Unterkante des Fächers: Thomas hält die Karten vor sich, das Tattoo bleibt frei */
 }
 @media (hover: hover) and (pointer: fine) { :root { --unten: max(14px, var(--gt-bottom)); } }
 body { background: #0d4a30; }
-.tisch { position: absolute; inset: 0; overflow: hidden;
+/* Raum: warmes Lampenlicht über dem Tisch, dunkle Holzwand */
+.tisch { position: absolute; inset: 0; overflow: hidden; overflow: clip;   /* clip: auch per Skript nicht scrollbar */
   background:
-    radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.10), transparent 60%),
-    repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px),
-    repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 6px),
-    radial-gradient(ellipse at 50% 40%, #23885a, #136140 55%, #0a3d27); }
-.tisch::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(0,0,0,.55); }
+    radial-gradient(ellipse 70% 55% at 50% 38%, rgba(255,214,140,.22), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.10) 0 2px, transparent 2px 64px),
+    linear-gradient(180deg, #3b2418, #24150e 60%, #170d08); }
+/* Tischplatte: ovaler Holzrand, darin grüner Filz */
+.platte { position: absolute; left: -6%; right: -6%; top: calc(var(--gt-top) + 8%); bottom: -24%; border-radius: 50% / 46%;
+  background: linear-gradient(180deg, #9a5b2c, #6b3a18 40%, #4a260f);
+  box-shadow: 0 30px 80px rgba(0,0,0,.65), inset 0 3px 0 rgba(255,220,170,.35), inset 0 -6px 14px rgba(0,0,0,.4); }
+.platte::before { content: ''; position: absolute; inset: 0; border-radius: inherit; opacity: .35;
+  background: repeating-linear-gradient(100deg, rgba(255,255,255,.08) 0 3px, transparent 3px 11px, rgba(0,0,0,.08) 11px 13px, transparent 13px 22px); }
+.filz { position: absolute; inset: clamp(10px, 2.2vmin, 22px); border-radius: 50% / 46%;
+  background:
+    radial-gradient(ellipse 60% 50% at 50% 30%, rgba(255,240,190,.20), transparent 75%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.02) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.035) 0 2px, transparent 2px 6px),
+    radial-gradient(ellipse at 50% 30%, #2a9a66, #17714a 50%, #0c4a2f);
+  box-shadow: inset 0 0 0 2px rgba(0,0,0,.35), inset 0 10px 30px rgba(0,0,0,.45), inset 0 0 90px rgba(0,0,0,.35); }
+.filz::after { content: '♣ ♠ ♥ ♦'; position: absolute; left: 50%; top: 34%; transform: translate(-50%, -50%); font-size: clamp(40px, 12vmin, 110px);
+  letter-spacing: .2em; color: rgba(255,255,255,.05); white-space: nowrap; font-family: Georgia, serif; }
+
+/* ---------- Thomas von hinten (3rd person) ---------- */
+#thomas { position: absolute; left: 50%; bottom: 0; width: var(--tw); height: var(--th); transform: translateX(-50%); z-index: 18; pointer-events: none;
+  filter: drop-shadow(0 -6px 18px rgba(0,0,0,.35)); }
+#thomas svg { display: block; width: 100%; height: 100%; }
+#thomas.am-zug svg { animation: nicken 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes nicken { 50% { transform: translateY(-1.5%) rotate(.6deg); } }
 
 /* ---------- Karten ---------- */
 .karte { position: relative; width: var(--kw); height: calc(var(--kw) * 1.45); padding: 0; border: 0; border-radius: calc(var(--kw) * .1);
@@ -65,19 +89,25 @@ body { background: #0d4a30; }
 @keyframes karteRein { from { transform: translateY(30%) scale(.8); opacity: 0; } }
 
 /* ---------- Thomas' Hand ---------- */
-#hand { position: absolute; left: 50%; bottom: var(--unten); transform: translateX(-50%); display: flex; z-index: 20;
+#hand { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--fb)); transform: translateX(-50%); display: flex; z-index: 20;
   padding-top: calc(var(--kh) * .25); }
 #hand .karte + .karte { margin-left: var(--ueberlapp, calc(var(--kw) * -.42)); }
+/* Fächer: leicht gebogen wie in der Hand gehalten */
+#hand .karte { transform-origin: 50% 140%; transform: translateY(var(--y, 0px)) rotate(var(--r, 0deg)); }
+@media (hover: hover) { #hand .karte.spielbar:hover { transform: translateY(calc(var(--y, 0px) - var(--kw) * .2)) rotate(var(--r, 0deg)); } }
+#hand .karte.gewaehlt { transform: translateY(calc(var(--y, 0px) - var(--kw) * .32)) rotate(var(--r, 0deg)); }
 #hand.dran .karte.spielbar { box-shadow: 0 0 0 2px rgba(247,201,72,.95), 0 4px 10px rgba(0,0,0,.4); }
 
 /* ---------- Sitze ---------- */
 .sitz { position: absolute; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .sitz.s1 { left: max(10px, var(--gt-left)); top: calc(var(--gt-top) + 64px); }
 .sitz.s2 { right: max(10px, var(--gt-right)); top: calc(var(--gt-top) + 64px); }
-.sitz.s0 { left: 50%; transform: translateX(-50%); bottom: calc(var(--unten) + var(--kh) * 1.28); flex-direction: row; }
-.avatar { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px;
-  background: radial-gradient(circle at 35% 30%, #fff, #e8e2d2); box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 4px 10px rgba(0,0,0,.4); position: relative; }
-.sitz.am-zug .avatar { box-shadow: 0 0 0 3px #f7c948, 0 0 18px rgba(247,201,72,.8); }
+.sitz.s0 { left: 50%; transform: translateX(-50%); bottom: var(--unten); flex-direction: row; z-index: 19; }
+.sitz.s0 .stiche { color: #fff; text-shadow: 0 1px 3px #000; }
+.avatar { width: 64px; height: 64px; border-radius: 50%; position: relative;
+  background: #e8e2d2; box-shadow: 0 0 0 3px #c9a24a, 0 0 0 5px rgba(60,30,10,.6), 0 6px 14px rgba(0,0,0,.5); }
+.avatar svg { display: block; width: 100%; height: 100%; border-radius: 50%; }
+.sitz.am-zug .avatar { box-shadow: 0 0 0 3px #f7c948, 0 0 0 5px rgba(60,30,10,.6), 0 0 22px 4px rgba(247,201,72,.75); }
 .namenszeile { display: flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 14px; white-space: nowrap; }
 .namenszeile .rolle { font-weight: 700; font-size: 11px; opacity: .85; }
 .namenszeile .krone { color: #f7c948; }
@@ -94,7 +124,7 @@ body { background: #0d4a30; }
 @keyframes blase { from { transform: translate(-50%, -80%) scale(.6); opacity: 0; } }
 
 /* ---------- Mitte: Stich und Skat ---------- */
-#mitte { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: calc(var(--kw) * 3.3); height: calc(var(--kh) * 1.8); z-index: 10; }
+#mitte { position: absolute; left: 50%; top: 41%; transform: translate(-50%, -50%); width: calc(var(--kw) * 3.3); height: calc(var(--kh) * 1.8); z-index: 10; }
 #mitte .slot { position: absolute; transition: transform .45s cubic-bezier(.4,.1,.3,1), opacity .45s; }
 #mitte .slot.p0 { left: 50%; bottom: 0; transform: translateX(-50%) rotate(2deg); }
 #mitte .slot.p1 { left: 0; top: 4%; transform: rotate(-9deg); }
@@ -109,13 +139,15 @@ body { background: #0d4a30; }
 #hud { flex-wrap: wrap; gap: 6px; max-width: calc(100% - var(--gt-bar-space) - 20px); }
 #hud .gt-pill { background: rgba(0,0,0,.4); color: #fff; border-color: rgba(255,255,255,.25); font-size: 14px; padding: 5px 11px; }
 #stand b { color: #f7c948; }
+#hud #niveau { color: #f7c948; letter-spacing: .05em; }
+.sterne { color: #e0a31a; letter-spacing: .08em; }
 #spielinfo { position: absolute; left: 50%; top: calc(var(--gt-top) + 52px); transform: translateX(-50%); z-index: 16; background: rgba(0,0,0,.45);
   color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 99px; font-size: 15px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
 #spielinfo:empty { display: none; }
 #spielinfo .sym { font-size: 18px; }
 
 /* ---------- Bedienfeld ---------- */
-#aktion { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--kh) * 1.32); transform: translateX(-50%); z-index: 30;
+#aktion { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--fb) + var(--kh) * 1.32); transform: translateX(-50%); z-index: 30;
   background: rgba(255,255,255,.96); color: #173; border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
   width: max-content; max-width: min(560px, calc(100% - 16px)); text-align: center; }
 #aktion[hidden] { display: none; }
@@ -133,7 +165,7 @@ body { background: #0d4a30; }
 #aktion .wert.warnung { color: #c62828; }
 
 /* sobald das Bedienfeld offen ist, die Stichfläche etwas höher */
-body.panel #mitte { top: 38%; }
+body.panel #mitte { top: 34%; }
 
 /* ---------- Fenster ---------- */
 .gt-card { color: #173; }
@@ -151,6 +183,8 @@ body.panel #mitte { top: 38%; }
 .ergebnis-titel { font-size: 26px; margin: 0; }
 .ergebnis-titel.gewonnen { color: #1b7f3b; } .ergebnis-titel.verloren { color: #c62828; }
 .ergebnis-zeile { margin: 4px 0; font-size: 15px; }
+.ergebnis-zeile.niveau { color: #7a6a3a; font-size: 14px; }
+.ergebnis-zeile.niveau.neu { color: #8a5a00; font-weight: 800; background: #fff4c9; border-radius: 10px; padding: 4px 8px; }
 .mini-skat { display: inline-flex; gap: 4px; vertical-align: middle; --kw: 34px; }
 .mini-skat .karte .mitte { display: none; }
 .punkte-reihe { display: flex; justify-content: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
@@ -165,8 +199,14 @@ body.panel #mitte { top: 38%; }
   :root { --kw: min(10.5vw, 17vh, 70px); }
   .sitz.s1 { top: calc(var(--gt-top) + 44px); }
   .sitz.s2 { top: calc(var(--gt-top) + 62px); }   /* unter der Leiste oben rechts */
-  .sitz.s0 { left: max(12px, var(--gt-left)); transform: none; bottom: var(--unten); flex-direction: column; align-items: flex-start; }
-  .avatar { width: 40px; height: 40px; font-size: 23px; }
+  /* Thomas sitzt links unten, der Fächer bleibt unten in der Mitte */
+  :root { --tw: min(30vw, 46vh, 240px); --fb: 18px; }
+  #thomas { left: max(0px, var(--gt-left)); transform: none; }
+  .sitz.s0 { left: max(8px, var(--gt-left)); transform: none; bottom: var(--unten); flex-direction: column; align-items: flex-start; }
+  .avatar { width: 46px; height: 46px; }
+  .platte { top: calc(var(--gt-top) + 4%); bottom: -40%; left: -3%; right: -3%; }
+  #hud #niveau { display: none; }   /* Platz für die Spiel-Info; die Sterne stehen im Start- und Ergebnis-Fenster */
+  #spielinfo { font-size: 14px; padding: 5px 12px; }
   #spielinfo { top: calc(var(--gt-top) + 6px); }
   #mitte { top: 40%; }
   body.panel #mitte { top: 34%; }
@@ -184,8 +224,10 @@ body.panel #mitte { top: 38%; }
 </head>
 <body>
 <div class="gt-stage tisch" id="tisch">
-  <div class="sitz s1" id="sitz1"><div class="avatar">👩‍🦰</div><div class="namenszeile"><span class="name">Lisa</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
-  <div class="sitz s2" id="sitz2"><div class="avatar">🧔</div><div class="namenszeile"><span class="name">Max</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
+  <div class="platte" aria-hidden="true"><div class="filz"></div></div>
+  <div id="thomas" aria-hidden="true"></div>
+  <div class="sitz s1" id="sitz1"><div class="avatar" data-figur="lisa"></div><div class="namenszeile"><span class="name">Lisa</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
+  <div class="sitz s2" id="sitz2"><div class="avatar" data-figur="max"></div><div class="namenszeile"><span class="name">Max</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
   <div class="sitz s0" id="sitz0"><div class="namenszeile"><span class="name">Du</span><span class="rolle"></span></div><div class="stiche"></div></div>
   <div id="mitte" aria-live="polite"><div id="skat"></div></div>
   <div id="hand" aria-label="Deine Karten"></div>
@@ -193,6 +235,7 @@ body.panel #mitte { top: 38%; }
 
 <div class="gt-hud" id="hud" hidden>
   <span class="gt-pill" id="spielnr">🃏 1/12</span>
+  <span class="gt-pill" id="niveau" aria-label="Spielstärke von Lisa und Max"></span>
   <span class="gt-pill" id="stand"></span>
 </div>
 <div id="spielinfo"></div>
@@ -203,6 +246,7 @@ body.panel #mitte { top: 38%; }
     <div class="start-karten" id="start-karten" aria-hidden="true"></div>
     <h1 class="titel">Skat</h1>
     <p>Du spielst gegen Lisa und Max – eine Liste mit 12 Spielen, gewertet nach Seeger-Fabian.</p>
+    <p id="start-niveau"></p>
     <p class="gt-small" id="rekord"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="weiter" id="weiter-knopf" hidden>▶ Liste fortsetzen</button></div>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🃏 Neue Liste</button></div>
@@ -258,6 +302,7 @@ body.panel #mitte { top: 38%; }
     <p id="ende-text"></p>
     <div class="liste-wrap"><table class="liste" id="ende-tabelle"></table></div>
     <p id="ende-rekord"></p>
+    <p id="ende-niveau"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🔄 Neue Liste</button></div>
     <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
   </div>
