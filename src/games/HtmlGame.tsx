@@ -9,7 +9,8 @@ import { loadState, parseState, saveState, type GameState } from "./states";
 // hier wird es geprüft und für den eingeloggten Spieler gespeichert.
 // Den Weg zurück zur Übersicht bietet das Spiel selbst (Link mit target="_top").
 // Fragt das Spiel seine eigenen Ergebnisse ab (GameTest.getScores / kit/storage.js), antwortet die App
-// mit den Ergebnissen des eingeloggten Spielers.
+// mit den Ergebnissen des eingeloggten Spielers. Fragt es den Spieler ab (GameTest.getPlayer), antwortet sie mit
+// dem Benutzernamen (z. B. für einen Namen in der Spielszene) – sonst nichts über den Spieler.
 //
 // Spielstand (nur Spiele mit saveKey in games.json): Vor dem Start wird der Stand des
 // Spielers aus game_states geladen und unter saveKey in localStorage geschrieben – das
@@ -25,7 +26,7 @@ function storage(fn: () => void) {
 }
 
 export default function HtmlGame({ game }: { game: GameInfo }) {
-  const { session } = useAuth();
+  const { session, profile } = useAuth();
   const userId = session?.user.id ?? null;
   const frame = useRef<HTMLIFrameElement>(null);
   const [toast, setToast] = useState<{ text: string; error?: boolean } | null>(null);
@@ -108,6 +109,12 @@ export default function HtmlGame({ game }: { game: GameInfo }) {
         return;
       }
 
+      if (data.type === "getPlayer") {
+        frame.current?.contentWindow?.postMessage(
+          { source: "game-test-app", type: "player", id: data.id, name: profile?.username ?? "" }, window.location.origin);
+        return;
+      }
+
       if (data.type === "state") {
         if (!game.saveKey || !sync.current) return;
         const state = parseState(data.data);
@@ -127,7 +134,7 @@ export default function HtmlGame({ game }: { game: GameInfo }) {
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [game, flush, userId]);
+  }, [game, flush, userId, profile]);
 
   useEffect(() => {
     if (!toast || toast.text.endsWith("…")) return;

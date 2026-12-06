@@ -14,6 +14,8 @@
      localStorage ab – das Spiel liest ihn also wie gewohnt beim Start von dort.
    Eigene Ergebnisse (z. B. für „Dein Rekord“):  GameTest.getScores().then(function (liste) { … })
      liste: [{ points, maxPoints, seconds, variant }] des eingeloggten Spielers; außerhalb der App [].
+   Name des Spielers (Benutzername, z. B. für die Spielszene):  GameTest.getPlayer().then(function (p) { p.name … })
+     außerhalb der App oder ohne Antwort { name: '' }.
    Spiele ohne Highscore rufen reportScore einfach nicht auf (die App ignoriert es ohnehin).
    Neue Spiele nutzen statt dieser Datei die Speicher-Schicht kit/storage.js (sie ruft GameTest auf).
    Außerhalb der App geöffnet (ohne iframe) passiert nichts – das Spiel läuft normal. */
@@ -26,6 +28,7 @@
     var d = e.data;
     if (e.source !== window.parent || e.origin !== window.location.origin || !d || d.source !== 'game-test-app') return;
     if (d.type === 'scores' && waiting[d.id]) { waiting[d.id](Array.isArray(d.scores) ? d.scores : []); delete waiting[d.id]; }
+    if (d.type === 'player' && waiting[d.id]) { waiting[d.id]({ name: typeof d.name === 'string' ? d.name : '' }); delete waiting[d.id]; }
   });
   window.GameTest = {
     embedded: embedded,
@@ -48,6 +51,16 @@
         /* Antwortet die App nicht (ältere Version, offline), geht es ohne Ergebnisse weiter */
         setTimeout(function () { if (waiting[id]) { waiting[id]([]); delete waiting[id]; } }, 4000);
         window.parent.postMessage({ source: 'game-test', type: 'getScores', id: id }, window.location.origin);
+      });
+    },
+    getPlayer: function () {
+      if (typeof Promise === 'undefined') return null;
+      if (!embedded) return Promise.resolve({ name: '' });
+      return new Promise(function (resolve) {
+        var id = nextId++;
+        waiting[id] = resolve;
+        setTimeout(function () { if (waiting[id]) { waiting[id]({ name: '' }); delete waiting[id]; } }, 4000);
+        window.parent.postMessage({ source: 'game-test', type: 'getPlayer', id: id }, window.location.origin);
       });
     },
     saveState: function (data) {

@@ -12,7 +12,7 @@ import * as R from './regeln.js';
 import * as KI from './ki.js';
 import { karteEl, SYMBOL, setzeThema } from './karten.js';
 import * as W from './weihnachten.js';
-import { thomasSvg, gesichtSvg } from './figuren.js';
+import { rueckenSvg, gesichtSvg, FIGUREN, OBERTEIL } from './figuren.js';
 import * as E from './effekte.js';
 
 const $ = (id) => document.getElementById(id);
@@ -33,14 +33,18 @@ const { storage, sound } = kit;
 let liste = null;      // { nr, geber, zeilen: [{ nr, allein, spiel, wert, gewonnen, punkte }], summe: [3], start }
 let niveau = 1;        // Spielstärke von Lisa und Max, 1 (Anfänger) … 5 (volle Stärke)
 const einstellungen = { kontra: true, bock: true };   // Stammtisch-Regeln, im Start-Fenster abschaltbar
+const spieler = { figur: 'glatze', farbe: 'hell' };   // eigene Figur von hinten, im Fenster „Dein Spieler“ wählbar
 {
   const s = storage.loadProgress();
   if (s && s.liste && Array.isArray(s.liste.zeilen) && s.liste.zeilen.length < SPIELE) liste = s.liste;
   if (s && Number.isFinite(s.niveau)) niveau = Math.min(5, Math.max(1, s.niveau));
   if (s && s.einstellungen) for (const k of Object.keys(einstellungen)) if (typeof s.einstellungen[k] === 'boolean') einstellungen[k] = s.einstellungen[k];
   if (liste) liste.bock = liste.bock || 0;
+  const sp = s && s.spieler;
+  if (sp && FIGUREN.some((f) => f.id === sp.figur)) spieler.figur = sp.figur;
+  if (sp && OBERTEIL[sp.farbe]) spieler.farbe = sp.farbe;
 }
-const speichern = () => storage.saveProgress({ liste, niveau, einstellungen });
+const speichern = () => storage.saveProgress({ liste, niveau, einstellungen, spieler });
 
 /* ---------- Spielstärke anpassen ---------- */
 const NIVEAU_NAME = ['', 'Anfänger', 'Gelegenheitsspieler', 'Stammtisch', 'Vereinsspieler', 'Meister'];
@@ -577,7 +581,7 @@ function abrechnen() {
     zeile.punkte = R.listenPunkte({ ramsch: r });
     zeile.wert = 0; zeile.gewonnen = null;
     const verl = r.verlierer.map((v) => NAMEN[v]).join(' und ');
-    titel = r.durchmarsch >= 0 ? `Durchmarsch von ${NAMEN[r.durchmarsch]}!` : r.verlierer.length === 1 && r.verlierer[0] === 0 ? 'Ramsch: Du hast die meisten Augen' : `Ramsch: ${verl} ${r.verlierer.length > 1 ? 'haben' : 'hat'} die meisten Augen`;
+    titel = r.durchmarsch >= 0 ? `Durchmarsch von ${DATIV[r.durchmarsch]}!` : r.verlierer.length === 1 && r.verlierer[0] === 0 ? 'Ramsch: Du hast die meisten Augen' : `Ramsch: ${verl} ${r.verlierer.length > 1 ? 'haben' : 'hat'} die meisten Augen`;
     klasse = r.verlierer.includes(0) ? 'verloren' : 'gewonnen';
     text = `Augen: Du ${D.augen[0]} · Lisa ${D.augen[1]} · Max ${D.augen[2]}${r.jungfrauen ? ` · ${r.jungfrauen === 1 ? 'eine Jungfrau' : 'zwei Jungfrauen'} (×${2 ** r.jungfrauen})` : ''}${D.bock ? ' · Bock × 2' : ''}`;
     zeile.erg = { titel, text };
@@ -633,7 +637,7 @@ function zeigeErgebnis({ zeile, klasse, meldung }) {
   kit.show('ergebnis');
 }
 function listenTabelle(el) {
-  const kopf = '<thead><tr><th>#</th><th>Spiel</th><th>Du</th><th>Lisa</th><th>Max</th></tr></thead>';
+  const kopf = `<thead><tr><th>#</th><th>Spiel</th><th>Du</th><th>Lisa</th><th>Max</th></tr></thead>`;
   const zeilen = liste.zeilen.map((z) => `<tr><td>${z.nr}</td><td>${z.allein >= 0 ? `${['🙂', '👩‍🦰', '🧔'][z.allein]} ` : ''}${z.bock ? '🐐 ' : ''}${z.spiel}${z.kontra ? ` <b class="kontra-mark">${z.kontra === 2 ? 'Re' : 'K'}</b>` : ''}${z.wert ? ` ${z.wert}` : ''}${z.gewonnen === false ? ' ✗' : ''}</td>${z.punkte.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v || ''}</td>`).join('')}</tr>`).join('');
   el.innerHTML = `${kopf}<tbody>${zeilen || '<tr><td colspan="5">Noch kein Spiel</td></tr>'}</tbody><tfoot><tr><td></td><td>Summe</td>${liste.summe.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v}</td>`).join('')}</tr></tfoot>`;
 }
@@ -732,6 +736,7 @@ const knopf = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.addEv
 knopf('[data-action="neu"]', neueListe);
 knopf('[data-action="weiter"]', () => { if (liste) { liste.start = Date.now() - 1000; spieleListe(); } });
 knopf('[data-action="regeln"]', () => kit.show('regeln'));
+knopf('[data-action="spieler"]', spielerFenster);
 for (const k of ['kontra', 'bock']) $(`opt-${k}`).addEventListener('change', (ev) => { einstellungen[k] = ev.target.checked; speichern(); });
 knopf('[data-action="zurueck"]', zeigeStart);
 knopf('[data-action="naechstes"]', () => { kit.show(null); if (weiterNachErgebnis) { const r = weiterNachErgebnis; weiterNachErgebnis = null; r(); } });
@@ -754,8 +759,32 @@ function austeilen() {
 /* Staub im Lampenlicht */
 E.staub($('tisch'));
 
-/* Figuren: Thomas von hinten, Lisa und Max als Brustbild */
-$('thomas').innerHTML = thomasSvg();
+/* Figuren: der eigene Spieler von hinten, Lisa und Max als Brustbild */
+/* Der Account-Name (Benutzername aus der App) steht im Tattoo-Stil auf dem Rücken, erster Buchstabe groß */
+let kontoName = '';
+const figurMitName = (sp) => ({ ...sp, name: kontoName });
+function zeigeSpieler() { $('thomas').innerHTML = rueckenSvg(figurMitName(spieler)); }
+storage.getPlayer().then((n) => {
+  kontoName = String(n || '').trim().replace(/^./, (c) => c.toLocaleUpperCase('de'));
+  zeigeSpieler();
+  if (!$('spieler-vorschau').closest('[hidden]')) zeichneAuswahl();
+});
+zeigeSpieler();
+
+/* Fenster „Dein Spieler“: Figur und Farbe des Oberteils, große Vorschau von hinten */
+function spielerFenster() {
+  zeichneAuswahl();
+  kit.show('spieler');
+}
+function zeichneAuswahl() {
+  $('spieler-vorschau').innerHTML = rueckenSvg(figurMitName(spieler), 'vg');
+  $('figuren').innerHTML = FIGUREN.map((f, i) => `<button type="button" class="wahl figur${f.id === spieler.figur ? ' an' : ''}" data-figur-wahl="${f.id}" aria-pressed="${f.id === spieler.figur}" aria-label="${f.name}">${rueckenSvg({ ...spieler, figur: f.id, name: '' }, `v${i}`)}</button>`).join('');
+  $('farben').innerHTML = Object.entries(OBERTEIL).map(([id, o]) => `<button type="button" class="wahl farbe${id === spieler.farbe ? ' an' : ''}" data-farbe-wahl="${id}" aria-pressed="${id === spieler.farbe}" aria-label="Oberteil ${o.name}" style="--f1:${o.farben[0]};--f2:${o.farben[1]}"></button>`).join('');
+}
+$('figuren').addEventListener('click', (ev) => { const b = ev.target.closest('[data-figur-wahl]'); if (b) { spieler.figur = b.dataset.figurWahl; zeichneAuswahl(); sound.beep(660, 0.05); } });
+$('farben').addEventListener('click', (ev) => { const b = ev.target.closest('[data-farbe-wahl]'); if (b) { spieler.farbe = b.dataset.farbeWahl; zeichneAuswahl(); sound.beep(720, 0.05); } });
+$('spieler-form').addEventListener('submit', (ev) => { ev.preventDefault(); spielerFertig(); });
+function spielerFertig() { speichern(); zeigeSpieler(); zeigeStart(); }
 document.querySelectorAll('[data-figur]').forEach((a) => { a.innerHTML = gesichtSvg(a.dataset.figur); });
 
 /* Weihnachten: nur im Dezember (Mützen, Eiskristalle, Schnee, Lichterkette, festliche Karten) */
@@ -780,7 +809,7 @@ window.SPIEL = {
     spiel: D && D.spiel, allein: D ? D.allein : -1, reizwert: D ? D.reizwert : 0, hand: D ? [...D.hand[0]] : [], stich: D ? D.stich.map((s) => ({ ...s })) : [],
     stiche: D ? [...D.stiche] : [], augen: D ? [...D.augen] : [], amZug: D ? D.amZug : -1, wartetAufKarte: !!handKlick && !auswahl, drueckt: !!auswahl,
     panel: $('aktion').hidden ? '' : $('aktion').textContent,
-    niveau, kontra: D ? D.kontra : 0, bock: liste ? liste.bock : 0, einstellungen: { ...einstellungen },
+    niveau, kontra: D ? D.kontra : 0, bock: liste ? liste.bock : 0, einstellungen: { ...einstellungen }, spieler: { ...spieler },
   }),
 };
 

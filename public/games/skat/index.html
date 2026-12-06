@@ -140,6 +140,23 @@ body { background: #0d4a30; }
 #hud #bock { background: rgba(120,60,10,.75); border-color: #f7c948; }
 .kontra-mark { color: #ff7a5c; }
 .liste .kontra-mark { color: #c62828; font-size: 12px; }
+/* Fenster „Dein Spieler“ */
+.spieler-karte { max-width: 460px; }
+.spieler-vorschau { width: min(260px, 70vw); aspect-ratio: 400 / 270; margin: 0 auto 6px; border-radius: 16px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 120%, #2f7a57 0%, #1b4d37 60%, #12372a 100%); box-shadow: inset 0 -10px 24px rgba(0,0,0,.35); }
+.spieler-vorschau svg { display: block; width: 100%; height: 100%; }
+.wahl-titel { margin: 8px 0 4px; font-weight: 700; font-size: 14px; opacity: .8; }
+.wahl-reihe { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.wahl { border: 3px solid transparent; border-radius: 14px; padding: 0; cursor: pointer; background: #e8efe9; transition: transform .15s, border-color .15s; }
+.wahl:active { transform: scale(.94); }
+.wahl.an { border-color: #2a6b50; box-shadow: 0 0 0 3px rgba(42,107,80,.2); }
+.wahl.figur { width: 76px; height: 56px; overflow: hidden; background: linear-gradient(#e8efe9, #cfdcd3); }
+.wahl.figur svg { display: block; width: 100%; height: 100%; }
+.wahl.farbe { width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(160deg, var(--f1), var(--f2)); box-shadow: inset 0 -4px 8px rgba(0,0,0,.25); }
+.wahl.farbe[data-farbe-wahl="xmas"] { background:
+  radial-gradient(circle at 30% 30%, #fff6df 0 2px, transparent 2.5px) 0 0 / 12px 12px,
+  linear-gradient(#c8343b 0 34%, #1f6b3a 34% 50%, #c8343b 50% 66%, #1f6b3a 66% 76%, #8a1d22 76%); }
+.wahl.farbe.an { box-shadow: 0 0 0 3px rgba(42,107,80,.25), inset 0 -4px 8px rgba(0,0,0,.25); }
 .optionen { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 8px; font-weight: 700; font-size: 15px; }
 .optionen label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .optionen input { width: 22px; height: 22px; accent-color: #2a6b50; }
@@ -360,9 +377,22 @@ body.weihnachten .tisch::before { background: radial-gradient(ellipse 45% 38% at
     <p class="gt-small" id="rekord"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="weiter" id="weiter-knopf" hidden>▶ Liste fortsetzen</button></div>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🃏 Neue Liste</button></div>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="spieler" id="spieler-knopf">👤 Dein Spieler</button></div>
     <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="regeln">📖 Kurzregeln</button></div>
     <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
   </div>
+</section>
+
+<section class="gt-screen" data-screen="spieler" hidden>
+  <form class="gt-card spieler-karte" id="spieler-form">
+    <h1>👤 Dein Spieler</h1>
+    <div class="spieler-vorschau" id="spieler-vorschau" aria-hidden="true"></div>
+    <p class="wahl-titel">Figur</p>
+    <div class="wahl-reihe" id="figuren" role="group" aria-label="Figur"></div>
+    <p class="wahl-titel">Oberteil</p>
+    <div class="wahl-reihe" id="farben" role="group" aria-label="Farbe des Oberteils"></div>
+    <div class="gt-row"><button type="submit" class="gt-btn" id="spieler-fertig">✓ Fertig</button></div>
+  </form>
 </section>
 
 <section class="gt-screen" data-screen="regeln" hidden>
