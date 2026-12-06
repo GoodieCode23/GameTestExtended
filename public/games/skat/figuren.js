@@ -76,8 +76,10 @@ export function gesichtSvg(wer) {
   <rect x="43" y="62" width="14" height="16" rx="6" fill="#e3a283"/>
   <ellipse cx="50" cy="48" rx="18" ry="21" fill="url(#li-haut)"/>
   <path d="M31,46 C30,26 44,20 52,22 C64,22 72,32 69,48 C64,36 56,32 46,34 C40,35 34,40 31,46 Z" fill="url(#li-haar)"/>
+<g class="augen">
   <ellipse cx="43" cy="49" rx="2.3" ry="2.8" fill="#2a3b4c"/><ellipse cx="57" cy="49" rx="2.3" ry="2.8" fill="#2a3b4c"/>
   <circle cx="43.8" cy="48" r=".8" fill="#fff"/><circle cx="57.8" cy="48" r=".8" fill="#fff"/>
+  </g>
   <path d="M39,44 q4,-2.5 8,0 M53,44 q4,-2.5 8,0" stroke="#8a3a1c" stroke-width="1.3" fill="none" stroke-linecap="round"/>
   <ellipse cx="38" cy="56" rx="4" ry="2.4" fill="#f29a8a" opacity=".5"/><ellipse cx="62" cy="56" rx="4" ry="2.4" fill="#f29a8a" opacity=".5"/>
   <path d="M44,58 q6,5 12,0" stroke="#b5413a" stroke-width="2" fill="none" stroke-linecap="round"/>
@@ -99,8 +101,10 @@ export function gesichtSvg(wer) {
   <path d="M31,52 C32,72 44,76 50,76 C56,76 68,72 69,52 C66,60 60,62 50,62 C40,62 34,60 31,52 Z" fill="url(#mx-haar)"/>
   <path d="M42,62 q8,-4 16,0" stroke="#9a6f22" stroke-width="2.4" fill="none" stroke-linecap="round"/>
   <path d="M30,44 C28,26 40,20 50,20 C62,20 72,26 70,44 C66,34 58,30 50,31 C42,30 34,34 30,44 Z" fill="url(#mx-haar)"/>
+<g class="augen">
   <ellipse cx="42.5" cy="47" rx="2.2" ry="2.6" fill="#2a3b4c"/><ellipse cx="57.5" cy="47" rx="2.2" ry="2.6" fill="#2a3b4c"/>
   <circle cx="43.3" cy="46" r=".8" fill="#fff"/><circle cx="58.3" cy="46" r=".8" fill="#fff"/>
+  </g>
   <path d="M38,41.5 q4.5,-2.5 9,0 M53,41.5 q4.5,-2.5 9,0" stroke="#9a6f22" stroke-width="1.8" fill="none" stroke-linecap="round"/>
   <path d="M48,50 q2,4 4,0" stroke="#b9774f" stroke-width="1.4" fill="none" stroke-linecap="round"/>
   <path d="M45,58 q5,3 10,0" stroke="#7a3a2a" stroke-width="1.8" fill="none" stroke-linecap="round"/>

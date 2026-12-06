@@ -110,6 +110,15 @@ tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen,
 
 - `regeln.js`: Skatordnung ohne Darstellung.
 - `ki.js`: Computer-Spieler.
+- `effekte.js`: Animationen.
+  - Austeilen: Die Karten fliegen in Paketen 3 – Skat – 4 – 3 vom Geber zu den Spielern.
+  - Gespielte Karten fliegen in die Mitte. Die stechende Karte leuchtet golden, „+Augen“ steigt beim Gewinner auf.
+  - Die Spiel-Ansage springt in die Mitte. Bei einem Sieg regnet Konfetti aus Kartensymbolen, bei einer Niederlage wackelt der Titel.
+  - Dazu in `index.html` (CSS):
+    - Thomas atmet, Lisa und Max blinzeln, wer am Zug ist, „denkt“ (•••).
+    - Spielbare Karten pulsieren golden, das Lampenlicht schimmert, Staub schwebt im Licht.
+    - Die Sterne blitzen bei einer neuen Stufe.
+  - Im Test-Schnellmodus und bei „Bewegung reduzieren“ sind sie aus.
 - `figuren.js`: Thomas von hinten, Lisa und Max als Brustbild (SVG, ohne Bilddateien).
 - `karten.js`: Kartenbild als HTML, ohne Bilddateien.
   - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange.

@@ -224,7 +224,74 @@ body.panel #mitte { top: 34%; }
   body.panel #mitte { top: 38%; }
   #spielinfo { top: calc(47% - var(--kw) * 1.45 - 34px); }
 }
-@media (prefers-reduced-motion: reduce) { .karte.neu, .blase { animation: none; } #mitte .slot { transition: none; } }
+/* ---------- Animationen ---------- */
+/* Lampenlicht schimmert leicht, Staub schwebt im Licht */
+.tisch::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: radial-gradient(ellipse 45% 38% at 50% 34%, rgba(255,226,160,.16), transparent 72%); animation: lampe 7s ease-in-out infinite; }
+@keyframes lampe { 50% { opacity: .45; } 72% { opacity: .9; } }
+.staub { position: absolute; z-index: 3; aspect-ratio: 1; border-radius: 50%; background: rgba(255,236,190,.7); pointer-events: none;
+  box-shadow: 0 0 6px rgba(255,230,170,.8); opacity: 0; animation: staub linear infinite; }
+@keyframes staub { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: .55; } 80% { opacity: .4; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+/* Thomas atmet, Lisa und Max blinzeln, wer am Zug ist, denkt nach */
+#thomas svg { animation: atmen 4.6s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes atmen { 50% { transform: scale(1.012, 1.02); } }
+.avatar .augen { transform-box: fill-box; transform-origin: center; animation: blinzeln 4.8s infinite; }
+#sitz2 .avatar .augen { animation-duration: 6.3s; animation-delay: 1.7s; }
+@keyframes blinzeln { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.1); } }
+.sitz.am-zug .avatar { animation: amZug 1.4s ease-in-out infinite; }
+@keyframes amZug { 50% { transform: translateY(-3px) scale(1.04); } }
+.sitz.s1.am-zug .avatar::after, .sitz.s2.am-zug .avatar::after { content: '•••'; position: absolute; right: -16px; top: -4px; padding: 0 6px; border-radius: 10px;
+  background: #fff; color: #2a6b50; font-size: 12px; line-height: 18px; letter-spacing: 1px; box-shadow: 0 2px 6px rgba(0,0,0,.35); animation: denken 1s steps(3) infinite; }
+@keyframes denken { 0% { clip-path: inset(0 66% 0 0); } 100% { clip-path: inset(0 0 0 0); } }
+/* spielbare Karten pulsieren golden */
+#hand.dran .karte.spielbar { animation: spielbar 1.6s ease-in-out infinite; }
+@keyframes spielbar { 50% { box-shadow: 0 0 0 3px rgba(247,201,72,1), 0 0 16px 3px rgba(247,201,72,.6), 0 4px 10px rgba(0,0,0,.4); } }
+/* die stechende Karte leuchtet */
+#mitte .slot.sieger .karte { animation: sieger .5s ease-out forwards; }
+@keyframes sieger { 40% { box-shadow: 0 0 0 4px #f7c948, 0 0 30px 10px rgba(247,201,72,.85); transform: scale(1.1); } 100% { box-shadow: 0 0 0 3px #f7c948, 0 0 18px 4px rgba(247,201,72,.6); transform: scale(1.06); } }
+#mitte .slot { transition: transform .5s cubic-bezier(.5,0,.75,0), opacity .5s ease-in; }
+/* „+21“ steigt auf */
+.flug-punkte { position: fixed; z-index: 70; transform: translate(-50%, -50%); pointer-events: none; font: 900 26px/1 system-ui, sans-serif; color: #fff;
+  text-shadow: 0 2px 0 #0b3b26, 0 0 12px rgba(0,0,0,.6); animation: punkteAuf 1.4s ease-out forwards; }
+.flug-punkte.meins { color: #f7c948; }
+@keyframes punkteAuf { 0% { transform: translate(-50%, -20%) scale(.4); opacity: 0; } 20% { transform: translate(-50%, -60%) scale(1.25); opacity: 1; }
+  100% { transform: translate(-50%, -260%) scale(1); opacity: 0; } }
+/* Spiel-Ansage in der Mitte */
+#ansage { position: fixed; left: 50%; top: 42%; z-index: 65; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+  padding: 14px 30px 12px; border-radius: 22px; color: #fff; background: radial-gradient(ellipse at 50% 30%, rgba(30,90,60,.95), rgba(8,40,25,.95));
+  box-shadow: 0 0 0 3px #f7c948, 0 18px 50px rgba(0,0,0,.6), 0 0 60px rgba(247,201,72,.35); animation: ansage 1.5s cubic-bezier(.2,.9,.3,1.2) forwards; }
+#ansage .sym { font-size: 64px; line-height: 1; filter: drop-shadow(0 3px 0 rgba(0,0,0,.35)); background: #fff; border-radius: 50%; width: 84px; height: 84px;
+  display: flex; align-items: center; justify-content: center; margin-bottom: 6px; }
+#ansage b { font-size: 30px; letter-spacing: .03em; }
+#ansage small { font-size: 15px; font-weight: 700; opacity: .85; }
+@keyframes ansage { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-12deg); opacity: 0; } 22% { transform: translate(-50%, -50%) scale(1.08) rotate(2deg); opacity: 1; }
+  32% { transform: translate(-50%, -50%) scale(1) rotate(0); } 78% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -80%) scale(.7); opacity: 0; } }
+/* Konfetti aus Kartensymbolen */
+.konfetti { position: fixed; inset: 0; z-index: 85; pointer-events: none; overflow: hidden; }
+.konfetti span { position: absolute; top: -8%; font-family: Georgia, serif; line-height: 1; text-shadow: 0 1px 2px rgba(0,0,0,.25);
+  animation-name: fallen; animation-timing-function: cubic-bezier(.3,.1,.6,1); animation-fill-mode: both; }
+.konfetti span.streifen { width: 8px; height: 14px; border-radius: 2px; font-size: 0 !important; }
+@keyframes fallen { 0% { transform: translate(0, 0) rotate(0); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(var(--dx), 112vh) rotate(var(--dr)); opacity: 0; } }
+/* Ergebnis: gewonnen springt, verloren wackelt; Sterne blitzen bei neuer Stufe */
+.ergebnis-titel.gewonnen { animation: titelPop .6s cubic-bezier(.2,.9,.3,1.4); }
+.ergebnis-titel.verloren { animation: wackeln .5s ease-in-out .15s; }
+@keyframes titelPop { 0% { transform: scale(.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes wackeln { 20%, 60% { transform: translateX(-7px) rotate(-1deg); } 40%, 80% { transform: translateX(7px) rotate(1deg); } }
+.ergebnis-zeile.niveau.neu { background: linear-gradient(100deg, #fff4c9 30%, #fffbe8 50%, #fff4c9 70%); background-size: 250% 100%; animation: glanz 1.8s linear infinite; }
+@keyframes glanz { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+#hud #niveau.blitz { animation: blitz 1.2s ease-out 2; }
+@keyframes blitz { 30% { transform: scale(1.25); box-shadow: 0 0 0 2px #f7c948, 0 0 22px 6px rgba(247,201,72,.8); } }
+.start-karten .karte { animation: startFaecher 3.6s ease-in-out infinite; }
+.start-karten .karte:nth-child(2) { animation-delay: .2s; } .start-karten .karte:nth-child(3) { animation-delay: .4s; } .start-karten .karte:nth-child(4) { animation-delay: .6s; }
+@keyframes startFaecher { 50% { translate: 0 -5px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .karte.neu, .blase, .tisch::before, .staub, #thomas svg, .avatar .augen, .sitz.am-zug .avatar, .sitz.am-zug .avatar::after, #hand.dran .karte.spielbar,
+  #mitte .slot.sieger .karte, .ergebnis-titel, .ergebnis-zeile.niveau.neu, #hud #niveau.blitz, .start-karten .karte { animation: none !important; }
+  .staub { display: none; }
+  #mitte .slot { transition: none; }
+}
 </style>
 </head>
 <body>
