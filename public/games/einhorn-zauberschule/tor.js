@@ -4,6 +4,8 @@
    const tor = baueTor(scene, renderer);
    tor.zeige(tafeln, z)        drei Inhalte (lernen.js) malen, Tor bei z aufstellen
    tor.gruppe.position.z       rückt mit der Welt (update)
+   tor.markiere(i)             Tafel über der Spur, in der das Einhorn steht, sanft hervorheben (-1 = keine)
+   tor.tafelWelt(i, v3)        Mitte der Tafel i in Weltkoordinaten (zum Antippen)
    tor.ergebnis(richtig, gewaehlt)   richtige Tafel leuchtet und hüpft, die anderen werden blass
    tor.update(dt, weg, t) · tor.verstecke() · tor.sichtbar */
 import { REGENBOGEN, Sorte, extrudiert, sternForm, teil, verbinde } from '../shared/einhorn/bau.js';
@@ -72,7 +74,7 @@ export function baueTor(scene, renderer) {
   vorhang.renderOrder = 4;
   gruppe.add(vorhang);
 
-  let ergebnisZeit = -1, richtigI = -1;
+  let ergebnisZeit = -1, richtigI = -1, markiert = -1;
   const api = {
     gruppe,
     get sichtbar() { return gruppe.visible; },
@@ -86,12 +88,15 @@ export function baueTor(scene, renderer) {
         t.m.scale.setScalar(1);
       });
       vorhangMat.uniforms.uA.value = 0.8;
-      ergebnisZeit = -1; richtigI = -1;
+      ergebnisZeit = -1; richtigI = -1; markiert = -1;
       gruppe.position.set(0, 0, z);
       gruppe.visible = true;
     },
+    markiere(i) { markiert = i; },
+    tafelWelt(i, v) { return v.set((i - 1) * SPUR, TAFEL_Y + HOEHE * 0.1, gruppe.position.z + 0.05); },
+    get tafelGroesse() { return { b: BREITE, h: HOEHE }; },
     ergebnis(richtig, gewaehlt) {
-      ergebnisZeit = 0; richtigI = richtig;
+      ergebnisZeit = 0; richtigI = richtig; markiert = -1;
       tafeln.forEach((t, i) => { t.ziel = i === richtig ? 1 : i === gewaehlt ? 0.55 : 0.25; });
     },
     verstecke() { gruppe.visible = false; },
@@ -108,9 +113,10 @@ export function baueTor(scene, renderer) {
       tafeln.forEach((tf, i) => {
         tf.mat.opacity += (tf.ziel - tf.mat.opacity) * Math.min(1, dt * 6);
         const hops = i === richtigI && ergebnisZeit >= 0 ? 1 + Math.max(0, Math.sin(Math.min(ergebnisZeit, 1.2) * 8)) * 0.18 * Math.max(0, 1 - ergebnisZeit / 1.2) + 0.1 : 1;
-        tf.m.scale.setScalar(hops);
+        tf.s += ((i === markiert ? 1.16 + Math.sin(t * 5) * 0.03 : 1) - tf.s) * Math.min(1, dt * 10);
+        tf.m.scale.setScalar(hops * tf.s);
         tf.m.position.y = TAFEL_Y + Math.sin(t * 2.2 + i * 1.7) * 0.05;
-        tf.glanz.material.opacity = i === richtigI ? Math.min(0.9, ergebnisZeit * 3) : 0;
+        tf.glanz.material.opacity = i === richtigI ? Math.min(0.9, ergebnisZeit * 3) : i === markiert ? 0.75 + Math.sin(t * 5) * 0.15 : 0;
         tf.glanz.position.y = tf.m.position.y;
       });
       if (gruppe.position.z > 14) gruppe.visible = false;

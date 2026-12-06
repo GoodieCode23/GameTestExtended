@@ -7,9 +7,12 @@
    Bausteine aus ../shared/einhorn/ (wie Einhorn Regenbogen): Welt, Einhorn, Dinge, Glitzer, Ton, Jubel, Design.
    Eigenes: tor.js (Zauber-Tor mit drei Tafeln), lernen.js (Aufgaben, Wiederholung, Tafeln malen).
 
-   Ablauf einer Runde: 3-2-1-Los → laufen → 6 Zauber-Tore → Zielbogen → Ende mit Sternen.
-     Zauber-Tor: Es kommt näher, das Einhorn bleibt stehen, die Frage wird vorgelesen (oben auch als Text und Bild).
-     Dann trabt es langsam auf das Tor zu – kein Zeitdruck, Spur wechseln geht jederzeit.
+   Ablauf einer Runde: 3-2-1-Los → galoppieren → 6 Zauber-Tore → Finale (≈ 30 s) → Zielbogen → Ende mit Sternen.
+     Zauber-Tor: Es kommt näher, das Einhorn bleibt stehen, ruhige Nachdenk-Musik, die Frage wird vorgelesen (oben auch
+     als Text und Bild). Das Einhorn wartet, bis das Kind auf eine Tafel tippt (Computer: Klick, oder ← → und
+     Leertaste, oder 1 2 3) – kein Zeitdruck. Dann galoppiert es durch das gewählte Tor.
+     Nach jedem Tor 7 s ohne Sachen auf der Strecke. Jede gelöste Aufgabe hebt die Zauber-Stufe (mehr Glitzer,
+     Funken-Hufe, Regenbogen-Spur, Sternen-Regen, Dauer-Magnet, schnellere und vollere Musik).
      Richtig: +100 (im 2. Versuch +50), ein Streifen der Regenbogen-Leiste (7 Streifen = Regenbogen-Turbo).
      Falsch: freundlicher Hinweis, dieselbe Frage kommt gleich nochmal (andere Reihenfolge). Beim zweiten Mal falsch
      zeigt das Spiel die Lösung, und die Aufgabe kommt in späteren Runden öfter.
@@ -31,11 +34,20 @@ import { ALLE_BUCHSTABEN, START_BUCHSTABEN, neueAufgabe, maleInhalt } from './le
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
 const TORE = 6, SPAWN_Z = -120, TURBO_DAUER = 6, MAGNET_DAUER = 7;
-const TOR_START = -95, TOR_HALT = -14, TRAB = 2.8;
+const TOR_START = -95, TOR_HALT = -14, RUHE_NACH_TOR = 7, FINALE = 30, FINALE_RUHE = 7;
 /* gemütliches Tempo (wie „Einfach“ bei Einhorn Regenbogen), wird über die Runde etwas schneller */
 const LAUF = { v0: 9.5, v1: 11.5, luecke: [10, 15], portalAbstand: 110,
   muster: { reihe: 3, bogen: 2, schlamm: 1.6, sprung: 0.5, leckerei: 2, schatz: 0.6, kraft: 0.5 } };
 const FAECHER = { mathe: 'Zahlen', deutsch: 'Buchstaben' };
+/* Zauber-Stufen: jede gelöste Aufgabe schaltet etwas frei */
+const STUFEN = [null,
+  { name: 'Glitzer-Schweif', text: 'Dein Schweif funkelt in allen Farben!' },
+  { name: 'Funken-Hufe', text: 'Bei jedem Schritt sprühen Funken!' },
+  { name: 'Regenbogen-Spur', text: 'Hinter dir leuchtet ein Regenbogen!' },
+  { name: 'Sternen-Regen', text: 'Jetzt regnet es Sterne!' },
+  { name: 'Zauber-Magnet', text: 'Alles fliegt von selbst zu dir!' },
+  { name: 'Regenbogen-Zauber', text: 'Du kannst alles!' },
+];
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)');
 const mobil = matchMedia('(pointer: coarse)').matches;
 const TEST_SCHNELL = () => !!(window.SPIEL && window.SPIEL.schnell);   // nur der Durchspiel-Test setzt das
@@ -77,7 +89,8 @@ const S = {
   sammelSerie: 0, letztesSammeln: -9, unverwundbar: 0, rutsch: 0, dreck: 0, wackeln: 0,
   gesammelt: {}, zaehler: 0, zielZeit: 0, kam: 0, rekord: 0, glitzer: 0, huf: 0, horn: 0, versatz: 0,
   /* Zauber-Tore */
-  tor: null, bisTor: 0, erledigt: 0, gleich: 0, ergebnisse: [], wiederholung: null, zuletzt: null, bisZiel: -1, frageZu: -1,
+  tor: null, bisTor: 0, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, zuletzt: null, frageZu: -1,
+  ruhe: 0, finale: -1, turboWartet: false,
 };
 const E = { spur: 0, x: 0, y: 0, vy: 0, kipp: 0, flug: 0, puffer: 0 };
 
@@ -148,8 +161,10 @@ const MUSTER = {
 function muster() {
   if (S.turbo > 1) return MUSTER.regen();
   if (S.t < 3) return MUSTER.reihe();
-  if (S.seitPortal > LAUF.portalAbstand) return MUSTER.portal();
-  const w = LAUF.muster;
+  if (S.seitPortal > LAUF.portalAbstand * (S.finale > 0 ? 0.5 : 1)) return MUSTER.portal();
+  /* je höher die Zauber-Stufe, desto mehr Leckereien, Schätze und Sternen-Regen; im Finale das Beste */
+  const st = S.finale > 0 ? 6 : S.geloest;
+  const w = { ...LAUF.muster, leckerei: LAUF.muster.leckerei + st * 0.3, schatz: LAUF.muster.schatz + st * 0.25, regen: st >= 4 ? 0.4 + (st - 4) * 0.4 : 0, schlamm: S.finale > 0 ? 0.8 : LAUF.muster.schlamm };
   let summe = 0;
   for (const k in w) summe += w[k];
   let r = Math.random() * summe;
@@ -159,13 +174,16 @@ function muster() {
 
 /* ---------- Steuerung ---------- */
 const laeuft = () => S.phase === 'lauf' || S.phase === 'ziel';
+const amTor = () => S.tor && S.tor.phase === 'frage';
 function wechsle(r) {
   if (!laeuft() || kit.paused) return;
+  if (S.tor && S.tor.phase === 'los') return;   // auf dem Weg durchs Tor bleibt die Wahl
   const neu = Math.max(-1, Math.min(1, E.spur + r));
-  if (neu !== E.spur) { E.spur = neu; ton.spur(); }
+  if (neu !== E.spur) { E.spur = neu; ton.spur(); if (amTor()) tor.markiere(E.spur + 1); }
 }
 function springen() {
   if (!laeuft() || kit.paused) return;
+  if (amTor()) { waehle(E.spur + 1); return; }   // am Tor: Leertaste/▲ = „durch dieses Tor“
   if (E.y < 0.05 && E.flug < 0.1) {
     E.vy = 9.6; E.y = 0.001; ton.sprung();
     funken.spruehen(E.x, 0.2, 0.2, { n: 8, farben: ['#ffffff', '#ffd6f0'], tempo: 2, hoch: 0.5, groesse: 0.3, leben: 0.5, schwere: 2 });
@@ -193,20 +211,27 @@ gl.addEventListener('pointermove', (e) => {
   if (Math.abs(dx) > Math.abs(dy)) wechsle(dx > 0 ? 1 : -1); else if (dy < 0) springen(); else stampfen();
 });
 gl.addEventListener('pointerup', (e) => {
-  if (e.pointerId === zeiger.id && !zeiger.fertig && performance.now() - zeiger.t < 400) wechsle(e.clientX < innerWidth / 2 ? -1 : 1);
+  if (e.pointerId === zeiger.id && !zeiger.fertig && performance.now() - zeiger.t < 400) {
+    if (amTor()) tippeTor(e.clientX, e.clientY);
+    else wechsle(e.clientX < innerWidth / 2 ? -1 : 1);
+  }
   zeiger.id = null;
 });
+/* am Tor: 1, 2, 3 wählen direkt */
+addEventListener('keydown', (e) => { if (amTor() && !kit.paused && /^Digit[123]$/.test(e.code)) waehle(Number(e.code.slice(5)) - 1); });
 gl.addEventListener('pointercancel', () => { zeiger.id = null; });
 
 /* ---------- Vorlesen ---------- */
 let sprechNr = 0;
-/* liest vor; fertig() kommt am Ende – oder nach einer Lesezeit, wenn das Gerät nicht vorlesen kann oder der Ton aus ist */
-function sprich(text, fertig = () => {}) {
+/* liest vor; solange ist die Musik leiser (spätestens nach einer Lesezeit wieder normal, falls kein Ende gemeldet wird) */
+let leiseTimer = 0;
+function sprich(text) {
   const nr = ++sprechNr;
-  let erledigt = false;
-  const ende = () => { if (erledigt || nr !== sprechNr) return; erledigt = true; ton.leise(false); fertig(); };
-  if (!stumm && !TEST_SCHNELL() && sprache.speak(text, { onEnd: ende }) !== false) { ton.leise(true); return { ende, lesezeit: 6 + text.length * 0.09 }; }
-  return { ende, lesezeit: TEST_SCHNELL() ? 0 : Math.min(4, 1.4 + text.length * 0.05) };
+  const ende = () => { if (nr === sprechNr) ton.leise(false); };
+  if (stumm || TEST_SCHNELL() || sprache.speak(text, { onEnd: ende }) === false) return;
+  ton.leise(true);
+  clearTimeout(leiseTimer);
+  leiseTimer = setTimeout(ende, 2500 + text.length * 90);
 }
 
 /* ---------- Zauber-Tore ---------- */
@@ -244,7 +269,7 @@ function umsortieren(a) {
 function neuesTor(abstand) {
   const fach = stand.fach;
   const a = S.wiederholung || neueAufgabe(fach, { raum: stand.raum, buchstaben: stand.buchstaben, wissen: stand.wissen[fach], zuletzt: S.zuletzt });
-  S.tor = { a, versuch: S.wiederholung ? 2 : 1, phase: 'kommt', warte: 0, gesprochen: false };
+  S.tor = { a, versuch: S.wiederholung ? 2 : 1, phase: 'kommt', zeit: 0 };
   S.wiederholung = null;
   /* vor dem Tor kein Schlamm – das Kind soll sich auf die Antwort konzentrieren */
   for (const o of [...dinge.liste]) if (o.art === 'schlamm' && o.z < -6) dinge.weg(o);
@@ -255,10 +280,44 @@ function neuesTor(abstand) {
 
 function frageStellen() {
   const T = S.tor;
-  T.phase = 'frage';
+  T.phase = 'frage'; T.zeit = 0;
+  $('frage-tipp').hidden = true;
   zeigeFrage(T.versuch === 2 ? `Nochmal: ${T.a.text}` : T.a.text, T.a.oben);
-  const s = sprich(T.versuch === 2 ? `Probier es nochmal. ${T.a.sprich}` : T.a.sprich, () => { if (S.tor === T) T.gesprochen = true; });
-  T.warte = s.lesezeit;   // spätestens dann geht es weiter, auch ohne Ende-Meldung
+  sprich(T.versuch === 2 ? `Probier es nochmal. ${T.a.sprich}` : T.a.sprich);
+  tor.markiere(E.spur + 1);
+  ton.musik(true, { art: 'denken' });
+}
+
+/* Antwort gewählt (0 … 2): das Einhorn stellt sich in die Spur und galoppiert durchs Tor */
+function waehle(i) {
+  if (!amTor() || i < 0 || i > 2) return;
+  E.spur = i - 1;
+  S.tor.phase = 'los';
+  tor.markiere(i);
+  $('frage-tipp').hidden = true;
+  ton.spur(); ton.sprung();
+  ton.musik(true, { art: 'galopp', stufe: S.geloest });
+}
+/* Tippen auf die Szene: die Tafel unter dem Finger – großzügig, Kinderfinger treffen nicht genau */
+const tv = new THREE.Vector3();
+function tippeTor(x, y) {
+  const { b, h } = tor.tafelGroesse;
+  let best = -1, bestD = Infinity;
+  for (let i = 0; i < 3; i++) {
+    const m = bildschirm(...tor.tafelWelt(i, tv).toArray());
+    const rand = bildschirm(tv.x + b * 0.5, tv.y + h * 0.5, tv.z);
+    const bx = Math.abs(rand.x - m.x) * 1.25, by = Math.abs(rand.y - m.y) * 1.6;
+    const dx = Math.abs(x - m.x) / bx, dy = Math.abs(y - m.y) / by;
+    if (dx <= 1 && dy <= 1 && dx < bestD) { best = i; bestD = dx; }
+  }
+  /* daneben, aber unterhalb der Tafeln (Tor, Spur davor): die Spalte, die am nächsten liegt */
+  if (best < 0) {
+    const oben = bildschirm(...tor.tafelWelt(1, tv).toArray()).y;
+    if (y > oben) {
+      for (let i = 0; i < 3; i++) { const d = Math.abs(x - bildschirm(...tor.tafelWelt(i, tv).toArray()).x); if (d < bestD) { bestD = d; best = i; } }
+    }
+  }
+  if (best >= 0) waehle(best);
 }
 
 function auswerten() {
@@ -270,7 +329,8 @@ function auswerten() {
   if (ok) {
     const n = punkte(T.versuch === 1 ? 100 : 50);
     if (T.versuch === 1) { S.gleich++; wissen[a.id] = Math.min(4, (wissen[a.id] || 0) + 1); }
-    S.erledigt++;
+    S.erledigt++; S.geloest++;
+    setTimeout(() => zauberStufe(S.geloest), TEST_SCHNELL() ? 0 : 1300);
     S.ergebnisse.push({ text: a.loesung, ok: T.versuch === 1 });
     ton.richtig();
     zeigeFrage(`✨ ${a.lob}`, a.oben, 'gut');
@@ -281,7 +341,7 @@ function auswerten() {
     if (S.turbo <= 0) {
       flieg('🌈', p.x, p.y, $('bogen'));
       S.bogen = Math.min(7, S.bogen + 1);
-      if (S.bogen >= 7) setTimeout(turboStart, TEST_SCHNELL() ? 0 : 900);
+      if (S.bogen >= 7) S.turboWartet = true;   // Turbo erst, wenn wieder Sachen kommen
     }
   } else {
     wissen[a.id] = 0;
@@ -302,9 +362,32 @@ function auswerten() {
   speichern();
   S.tor = null;
   S.frageZu = TEST_SCHNELL() ? 0.05 : 2.6;
-  S.bisTor = S.wiederholung ? 34 : zufall(70, 95);
-  if (S.erledigt >= TORE) S.bisZiel = 34;
+  /* hinter dem Tor erst mal frei galoppieren: 7 s ohne Sachen */
+  S.ruhe = RUHE_NACH_TOR;
+  S.bisTor = S.wiederholung ? 34 : zufall(95, 120);
+  ton.musik(true, { art: 'galopp', stufe: S.geloest });
+  if (S.erledigt >= TORE) startFinale();
   zeichneTore();
+}
+
+/* Zauber-Stufe: nach jeder gelösten Aufgabe wird es bunter, schneller und lustiger */
+function zauberStufe(n) {
+  const st = STUFEN[Math.min(6, n)];
+  if (!st || S.phase !== 'lauf') return;
+  banner(`✨ Zauber-Stufe ${n}: ${st.name}`, st.text);
+  ton.turbo();
+  funken.spruehen(E.x, 1.6, 0, { n: 30 + n * 12, farben: REGENBOGEN, tempo: 5 + n * 0.6, hoch: 2, groesse: 0.5, leben: 1.2, schwere: 2, streu: 1.5 });
+  ton.musik(true, { art: 'galopp', stufe: n, turbo: S.turbo > 0 });
+}
+
+/* Finale nach dem letzten Tor: erst Jubel und freie Bahn, dann Regenbogen-Turbo und jede Menge Sachen bis zum Schloss */
+function startFinale() {
+  S.finale = FINALE;
+  S.ruhe = FINALE_RUHE;
+  S.turboWartet = true;
+  S.bogen = 7;
+  setTimeout(() => { if (S.phase === 'lauf') banner('🏰 Finale!', 'Sammle alles bis zum Schloss!'); }, TEST_SCHNELL() ? 0 : 2600);
+  for (let i = 0; i < 5; i++) setTimeout(() => { if (S.phase === 'lauf') funken.spruehen(E.x + zufall(-4, 4), 4 + Math.random() * 2, -8 - Math.random() * 6, { n: 36, farben: REGENBOGEN, tempo: 6, hoch: 2, groesse: 0.6, leben: 1.4, schwere: 3 }); }, 3000 + i * 500);
 }
 
 /* ---------- Ereignisse ---------- */
@@ -360,13 +443,13 @@ function turboStart() {
   if (S.phase !== 'lauf' || S.turbo > 0 || S.tor) return;
   S.turbo = TURBO_DAUER; S.bogen = 7;
   banner('🌈 Regenbogen-Turbo!', 'Flieg und sammle doppelte Punkte!');
-  ton.turbo(); ton.musik(true, { turbo: true });
+  ton.turbo(); ton.musik(true, { turbo: true, art: 'galopp', stufe: S.geloest });
   $('turbo-rand').classList.add('an'); $('bogen').classList.add('turbo');
   funken.spruehen(E.x, 1.5, 0, { n: 70, farben: REGENBOGEN, tempo: 7, hoch: 2, groesse: 0.55, leben: 1.3, schwere: 2, streu: 1.5 });
 }
 function turboEnde() {
   S.turbo = 0; S.bogen = 0; S.unverwundbar = Math.max(S.unverwundbar, 1.3);
-  ton.musik(laeuft(), { turbo: false });
+  ton.musik(laeuft(), { turbo: false, art: 'galopp', stufe: S.geloest });
   $('turbo-rand').classList.remove('an'); $('bogen').classList.remove('turbo');
 }
 
@@ -412,6 +495,7 @@ function update(dt) {
   if (!renderer) return;
   S.uhr += dt;
   const t = S.uhr;
+  const zst = S.finale > 0 ? 6 : S.geloest;   // Zauber-Stufe für die Effekte
   if (S.phase === 'lauf' && quality) quality.frame(dt);
 
   /* Countdown */
@@ -424,45 +508,48 @@ function update(dt) {
   }
   if (S.phase === 'lauf') S.t += dt;
 
-  /* Zauber-Tor: kommt → Frage (Einhorn steht) → Trab → Auswertung */
+  /* Zauber-Tor: kommt → Frage (Einhorn steht und wartet auf die Antwort) → los (Galopp durchs Tor) → Auswertung */
   const T = S.tor;
   if (T && S.phase === 'lauf') {
     if (T.phase === 'kommt' && tor.z > TOR_HALT) frageStellen();
     else if (T.phase === 'frage') {
-      T.warte -= dt;
-      if (T.gesprochen) T.nach = (T.nach == null ? 0.5 : T.nach) - dt;   // nach dem Vorlesen kurz Luft holen
-      if ((T.gesprochen && T.nach <= 0) || T.warte <= 0 || TEST_SCHNELL()) T.phase = 'trab';
-    } else if (T.phase === 'trab' && tor.z > -0.3) auswerten();
+      /* das Einhorn wartet – nach einer Weile zeigt ein Hinweis, wie es weitergeht */
+      T.zeit += dt;
+      if (T.zeit > (TEST_SCHNELL() ? 0 : 5) && $('frage-tipp').hidden) $('frage-tipp').hidden = false;
+    } else if (T.phase === 'los' && tor.z > -0.3) auswerten();
+  }
+  /* Ruhe hinter dem Tor, Finale */
+  if (S.phase === 'lauf' && !S.tor) {
+    if (S.ruhe > 0) S.ruhe -= dt;
+    if (S.ruhe <= 0 && S.turboWartet) { S.turboWartet = false; S.bogen = 7; turboStart(); }
+    if (S.finale > 0) { S.finale -= dt; if (S.finale <= 0) zielErreicht(); }
   }
   if (S.frageZu > 0) { S.frageZu -= dt; if (S.frageZu <= 0 && !S.tor) versteckeFrage(); }
 
   /* Tempo */
-  const fortschritt = Math.min(1, S.erledigt / TORE);
+  const fortschritt = S.finale > 0 ? Math.min(1, (S.erledigt + 1 - S.finale / FINALE) / (TORE + 1)) : Math.min(1, S.erledigt / (TORE + 1));
   let vZiel = 3;
   if (S.phase === 'lauf') {
-    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt) * (S.turbo > 0 ? 1.3 : 1) * S.bremse;
+    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt + S.geloest * 0.35) * (S.turbo > 0 ? 1.3 : 1) * S.bremse;
     if (S.tor && S.tor.phase === 'frage') vZiel = 0;
-    else if (S.tor && S.tor.phase === 'trab') vZiel = TRAB;
-    else if (S.tor && tor.z > TOR_HALT - 14) vZiel = Math.min(vZiel, 5);
+    else if (S.tor && S.tor.phase === 'kommt' && tor.z > TOR_HALT - 14) vZiel = Math.min(vZiel, 5);
   } else if (S.phase === 'zaehlen') vZiel = S.zaehler < 0.9 ? LAUF.v0 * 0.7 : 0;
   else if (S.phase === 'ziel') vZiel = S.zielDurch ? 3.5 : LAUF.v1;
   else vZiel = 0;
-  S.v += (vZiel - S.v) * Math.min(1, dt * (S.tor && S.tor.phase === 'frage' ? 2.6 : 1.6));
+  S.v += (vZiel - S.v) * Math.min(1, dt * (S.tor && S.tor.phase === 'frage' ? 2.6 : S.tor && S.tor.phase === 'los' ? 2.4 : 1.6));
   S.bremse = Math.min(1, S.bremse + dt * 0.3);
   const weg = S.v * dt;
 
   /* neue Muster – nicht, solange ein Tor unterwegs ist */
-  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && !S.tor && S.bisZiel < 0) {
+  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && !S.tor && S.ruhe <= 0 && (S.finale > 0 || S.erledigt < TORE)) {
     S.abstand -= weg; S.seitPortal += weg;
     if (S.abstand <= 0) S.abstand = muster() + zufall(LAUF.luecke[0], LAUF.luecke[1]);
   }
   /* nächstes Tor */
-  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !(window.SPIEL && window.SPIEL.ohneTore)) {
+  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !S.turboWartet && !(window.SPIEL && window.SPIEL.ohneTore)) {
     S.bisTor -= weg;
     if (S.bisTor <= 0) neuesTor();
   }
-  /* nach dem letzten Tor noch ein Stück bis zum Ziel */
-  if (S.phase === 'lauf' && S.bisZiel >= 0 && !S.tor) { S.bisZiel -= weg; if (S.bisZiel < 0) zielErreicht(); }
 
   /* Timer */
   if (S.phase === 'lauf') {
@@ -512,18 +599,19 @@ function update(dt) {
   /* Welt, Dinge, Tor */
   welt.update(dt, weg, t);
   welt.fortschritt(fortschritt);
-  welt.turbo(Math.min(1, Math.max(0, S.turbo) * 2) * (S.phase === 'lauf' ? 1 : 0));
+  welt.turbo(Math.max(Math.min(1, Math.max(0, S.turbo) * 2), zst >= 4 ? 0.25 + (zst - 4) * 0.1 : 0) * (S.phase === 'lauf' ? 1 : 0));
   dinge.update(dt, weg, t);
   tor.update(dt, weg, t);
   if (laeuft()) pruefe(dt, weg);
 
   /* Glitzer: Schweif, Horn */
   if (S.phase !== 'ende' && S.v > 1) {
-    S.glitzer += dt * (S.turbo > 0 ? 55 : 14);
+    S.glitzer += dt * (S.turbo > 0 ? 55 : 14 + zst * 7);
     if (S.glitzer >= 1) {
       const n = Math.floor(S.glitzer); S.glitzer -= n;
       einhorn.schweifEnde(tmp);
-      funken.spruehen(tmp.x, tmp.y, tmp.z, { n, farben: S.turbo > 0 ? REGENBOGEN : ['#ff9ad5', '#d8b4ff', '#fff2a8', '#9fd8ff'], tempo: 0.8, hoch: 0.7, groesse: S.turbo > 0 ? 0.36 : 0.22, leben: S.turbo > 0 ? 0.6 : 0.4, schwere: 0.4, streu: 0.5 });
+      const bunt = S.turbo > 0 || zst >= 1;
+      funken.spruehen(tmp.x, tmp.y, tmp.z, { n, farben: bunt ? REGENBOGEN : ['#ff9ad5', '#d8b4ff', '#fff2a8', '#9fd8ff'], tempo: 0.8, hoch: 0.7, groesse: S.turbo > 0 ? 0.36 : 0.22 + zst * 0.02, leben: S.turbo > 0 ? 0.6 : 0.4 + zst * 0.03, schwere: 0.4, streu: 0.5 });
     }
   }
   S.horn -= dt;
@@ -534,10 +622,14 @@ function update(dt) {
   }
   if (S.phase === 'lauf' || S.phase === 'zaehlen') {
     S.huf += dt * S.v / 5;
-    if (S.huf > 0.5 && E.y === 0) { S.huf = 0; ton.huf(); }
+    if (S.huf > 0.5 && E.y === 0) {
+      S.huf = 0; ton.huf();
+      /* ab Stufe 2: Funken-Hufe */
+      if (zst >= 2 && S.v > 3) funken.spruehen(E.x + (Math.random() - 0.5) * 0.6, 0.1, 0.3, { n: 3 + zst, farben: ['#fff2a8', '#ffffff', '#ff9ad5', '#9fd8ff'], tempo: 2.2, hoch: 1.2, groesse: 0.3, leben: 0.45, schwere: 3, streu: 0.4 });
+    }
   }
   einhorn.schweifEnde(tmp);
-  band.update(dt, weg, tmp, E.flug > 0.3);
+  band.update(dt, weg, tmp, E.flug > 0.3 || (zst >= 3 && S.phase === 'lauf' && S.v > 3));   // ab Stufe 3: Regenbogen-Spur
   funken.update(dt, weg);
   matsch.update(dt, weg);
 
@@ -555,7 +647,7 @@ function update(dt) {
 }
 
 function pruefe(dt, weg) {
-  const ziehen = S.magnet > 0 || S.turbo > 0;
+  const ziehen = S.magnet > 0 || S.turbo > 0 || S.geloest >= 5 || S.finale > 0;   // ab Stufe 5: Zauber-Magnet
   const koerperY = E.y + 1.0, k = 1 - Math.exp(-dt * 8);
   for (let i = dinge.liste.length - 1; i >= 0; i--) {
     const o = dinge.liste[i];
@@ -705,7 +797,8 @@ function starten() {
     bremse: 1, abstand: 22, seitPortal: LAUF.portalAbstand * 0.55, turbo: 0, magnet: 0, schild: false, bogen: 0, serie: 0, portale: 0,
     schlammTreffer: 0, sammelSerie: 0, unverwundbar: 0, rutsch: 0, dreck: 0, gesammelt: {}, zaehler: TEST_SCHNELL() ? 0.001 : 3.4,
     zielZeit: 0, zielDurch: false,
-    tor: null, bisTor: 48, erledigt: 0, gleich: 0, ergebnisse: [], wiederholung: null, bisZiel: -1, frageZu: -1,
+    tor: null, bisTor: 48, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, frageZu: -1,
+    ruhe: 0, finale: -1, turboWartet: false,
   });
   Object.assign(E, { spur: 0, y: 0, vy: 0, flug: 0, puffer: 0 });
   dinge.leeren(); funken.leeren(); matsch.leeren(); tor.verstecke();
@@ -719,7 +812,7 @@ function starten() {
   $('hud').hidden = false;
   $('steuerung-links').hidden = $('steuerung-rechts').hidden = false;
   loop.setMaxFps(0);
-  ton.musik(true);
+  ton.musik(true, { art: 'galopp', stufe: 0 });
   if (S.zaehler > 1) zeigeZahl(3);
 }
 
@@ -784,8 +877,13 @@ window.SPIEL = {
     turbo: S.turbo, bogen: S.bogen, schild: S.schild, gesammelt: { ...S.gesammelt }, portale: S.portale, schlamm: S.schlammTreffer,
     dinge: dinge ? dinge.liste.length : 0, ausgang: S.ausgang,
     tor: S.tor ? { phase: S.tor.phase, versuch: S.tor.versuch, richtig: S.tor.a.richtig, art: S.tor.a.art, text: S.tor.a.text, z: tor.z } : null,
-    erledigt: S.erledigt, gleich: S.gleich, ergebnisse: S.ergebnisse.map((e) => ({ ...e })), wiederholung: !!S.wiederholung,
+    erledigt: S.erledigt, gleich: S.gleich, geloest: S.geloest, ergebnisse: S.ergebnisse.map((e) => ({ ...e })), wiederholung: !!S.wiederholung,
+    ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt,
   }),
+  /* Bildschirmpunkt der Tafel i (0 … 2) – zum Antippen im Test */
+  tafelPunkt(i) { return bildschirm(...tor.tafelWelt(i, new THREE.Vector3()).toArray()); },
+  leeren() { dinge.leeren(); },
+  finaleVor(s) { if (S.finale > 0) S.finale = Math.max(0.05, S.finale - s); },
   /* Zauber-Tor sofort aufstellen, abstand Einheiten vor dem Einhorn */
   torJetzt(abstand = 40) { S.bisTor = 0; neuesTor(abstand); },
   aufgabe: (fach = 'mathe', opt = {}) => neueAufgabe(fach, { raum: 10, buchstaben: ALLE_BUCHSTABEN, ...opt }),
