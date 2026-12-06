@@ -2,9 +2,15 @@
    Spielstärke: ordentlicher Hobbyspieler – zählt Trümpfe und Spitzen, merkt sich gespielte Karten und Fehlfarben,
    zieht als Alleinspieler Trumpf, schmiert dem Partner, wirft Wertloses ab, spielt Null und Ramsch passend.
 
-   bewerten(hand10)                   → { spiel, maxReiz } – bestes Spiel ohne Skat (maxReiz 0 = passen)
+   bewerten(hand10, niveau)           → { spiel, maxReiz } – bestes Spiel ohne Skat (maxReiz 0 = passen)
    nachSkat(hand12, reizwert)         → { spiel, druecken: [2 Karten] }
-   karteWaehlen(ctx)                  → Karte; ctx = { ich, hand, stich, spiel, allein, gespielt:Set, fehl:[Set×3], skat:[] } */
+   karteWaehlen(ctx)                  → Karte; ctx = { ich, hand, stich, spiel, allein, gespielt:Set, fehl:[Set×3], skat:[],
+                                         niveau?: 1…5, rnd?: () => 0…1, salz?: Zahl }
+
+   Spielstärke (niveau, Kommazahl 1…5, ohne Angabe 5 = volle Stärke):
+   1 = Anfänger: vergisst viele gespielte Karten und Fehlfarben, legt öfter eine zufällige erlaubte Karte,
+       reizt mutiger und verliert diese Spiele öfter. 5 = alles wie oben beschrieben.
+   Was vergessen wird, hängt von salz ab (fest für ein Spiel) – so bleibt das Gedächtnis innerhalb eines Spiels stimmig. */
 import { FARBEN, AUGEN, augen, wert, farbe, istTrumpf, bedienfarbe, staerke, erlaubt, stichGewinner, spitzen, grundwert, spielwert, nullwert } from './regeln.js';
 
 const BUBEN = ['cB', 'sB', 'hB', 'dB'];
@@ -50,18 +56,18 @@ function nullGefahr(hand) {
 }
 
 /* alle Spiele mit Stärke und Wert; karten = 10 (ohne Skat) oder 12 Karten (für Spitzen) */
-function kandidaten(hand, spitzenKarten = hand) {
+function kandidaten(hand, spitzenKarten = hand, v = 0) {
   const out = [];
   for (const t of FARBEN) {
     const spiel = { art: 'farbe', trumpf: t };
     const { s, n } = staerkeFarbe(hand, t);
-    const ok = (n >= 4 && s >= SCHWELLE.farbe) || (n >= 5 && s >= SCHWELLE.farbe - 0.6);
+    const ok = (n >= 4 && s >= SCHWELLE.farbe + v) || (n >= 5 && s >= SCHWELLE.farbe + v - 0.6);
     out.push({ spiel, s: s - SCHWELLE.farbe, ok, wert: spielwert(spiel, spitzen(spitzenKarten, spiel).n) });
   }
   {
     const spiel = { art: 'grand' };
     const { s, n } = staerkeGrand(hand);
-    const ok = (n >= 2 && hand.includes('cB') && s >= SCHWELLE.grand) || (n >= 3 && s >= SCHWELLE.grand - 0.8);
+    const ok = (n >= 2 && hand.includes('cB') && s >= SCHWELLE.grand + v) || (n >= 3 && s >= SCHWELLE.grand + v - 0.8);
     out.push({ spiel, s: s - SCHWELLE.grand, ok, wert: spielwert(spiel, spitzen(spitzenKarten, spiel).n) });
   }
   {
@@ -72,8 +78,14 @@ function kandidaten(hand, spitzenKarten = hand) {
   return out;
 }
 
-export function bewerten(hand10) {
-  const ok = kandidaten(hand10).filter((k) => k.ok);
+/* 0 (Anfänger) … 1 (volle Stärke) */
+export const anteil = (niveau = 5) => Math.min(1, Math.max(0, (niveau - 1) / 4));
+/* geringe Stärke reizt mutiger (auch knappe Blätter) – und verliert diese Spiele öfter */
+const vorsicht = (niveau) => -0.45 * (1 - anteil(niveau));
+
+export function bewerten(hand10, niveau = 5) {
+  const v = vorsicht(niveau);
+  const ok = kandidaten(hand10, hand10, v).filter((k) => k.ok);
   if (!ok.length) return { spiel: null, maxReiz: 0 };
   /* das sicherste Spiel; sein Wert ist das höchste Reizgebot (bei „ohne“ kann der Skat den Wert ändern – kleine Reserve) */
   ok.sort((a, b) => b.s - a.s);
@@ -131,9 +143,33 @@ const trumpfDraussen = (ctx) => {
   return alle.filter((x) => istTrumpf(x, ctx.spiel) && !ctx.hand.includes(x) && !ctx.gespielt.has(x) && !(ctx.skat || []).includes(x)).length;
 };
 
+/* Pseudo-Zufall aus Text (für das Vergessen: fest je Karte, Spieler und Spiel) */
+function streu(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return ((h >>> 0) % 10000) / 10000;
+}
+/* geringere Stärke: Gedächtnis lückenhaft */
+function vergesslich(ctx) {
+  const f = anteil(ctx.niveau);
+  if (f >= 1) return ctx;
+  const merk = 0.3 + 0.7 * f;                   // Anteil der gespielten Karten, die gemerkt werden
+  const salz = `${ctx.salz || 0}:${ctx.ich}:`;
+  const gespielt = new Set([...ctx.gespielt].filter((k) => ctx.stich.some((s) => s.karte === k) || streu(salz + k) < merk));
+  const fehl = ctx.fehl.map((m, p) => new Set([...m].filter((g) => streu(`${salz}f${p}${g}`) < f * 1.2)));
+  return { ...ctx, gespielt, fehl };
+}
+/* Wahrscheinlichkeit für eine zufällige erlaubte Karte */
+export const fehlerQuote = (niveau = 5) => 0.5 * (1 - anteil(niveau)) ** 1.3;
+
 export function karteWaehlen(ctx) {
   const legal = erlaubt(ctx.hand, ctx.stich, ctx.spiel);
   if (legal.length === 1) return legal[0];
+  if (ctx.niveau != null && anteil(ctx.niveau) < 1) {
+    const rnd = ctx.rnd || Math.random;
+    if (rnd() < fehlerQuote(ctx.niveau)) return legal[Math.floor(rnd() * legal.length)];
+    ctx = vergesslich(ctx);
+  }
   if (ctx.spiel.art === 'null') return nullKarte(ctx, legal);
   if (ctx.spiel.art === 'ramsch') return ramschKarte(ctx, legal);
   return ctx.stich.length ? zugeben(ctx, legal) : ausspielen(ctx, legal);
