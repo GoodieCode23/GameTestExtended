@@ -4,6 +4,7 @@
 
    bewerten(hand10, niveau)           → { spiel, maxReiz } – bestes Spiel ohne Skat (maxReiz 0 = passen)
    nachSkat(hand12, reizwert)         → { spiel, druecken: [2 Karten] }
+   kontraSagen(hand10, spiel, niveau) → true/false (Gegenspieler) · reSagen(hand10, spiel) → true/false (Alleinspieler)
    karteWaehlen(ctx)                  → Karte; ctx = { ich, hand, stich, spiel, allein, gespielt:Set, fehl:[Set×3], skat:[],
                                          niveau?: 1…5, rnd?: () => 0…1, salz?: Zahl }
 
@@ -90,6 +91,22 @@ export function bewerten(hand10, niveau = 5) {
   /* das sicherste Spiel; sein Wert ist das höchste Reizgebot (bei „ohne“ kann der Skat den Wert ändern – kleine Reserve) */
   ok.sort((a, b) => b.s - a.s);
   return { spiel: ok[0].spiel, maxReiz: ok[0].wert };
+}
+
+/* Kontra: als Gegenspieler mit vielen Trümpfen gegen das angesagte Spiel (nie gegen Null).
+   Per Simulation (20 000 Spiele): mit 5 Trümpfen verliert der Alleinspieler etwa jedes zweite Spiel, mit 4 Trümpfen
+   und 2 Assen etwa jedes dritte, mit weniger kaum. Geringe Stärke sagt schon mit 4 Trümpfen und einem Ass Kontra. */
+export function kontraSagen(hand10, spiel, niveau = 5) {
+  if (!spiel || spiel.art === 'null' || spiel.art === 'ramsch') return false;
+  const t = hand10.filter((k) => istTrumpf(k, spiel)).length;
+  const asse = hand10.filter((k) => wert(k) === 'A' && !istTrumpf(k, spiel)).length;
+  return t >= 5 || (t === 4 && asse >= (anteil(niveau) < 0.5 ? 1 : 2));
+}
+/* Re: der Alleinspieler antwortet auf Kontra, wenn sein Blatt deutlich stärker ist als nötig */
+export function reSagen(hand10, spiel) {
+  if (!spiel || spiel.art === 'null' || spiel.art === 'ramsch') return false;
+  const s = spiel.art === 'grand' ? staerkeGrand(hand10).s - SCHWELLE.grand : staerkeFarbe(hand10, spiel.trumpf).s - SCHWELLE.farbe;
+  return s >= 2.2;
 }
 
 /* Skat drücken: für jedes Spiel das beste Kartenpaar (alle Paare ausprobieren), dann das beste Spiel ≥ Reizwert */

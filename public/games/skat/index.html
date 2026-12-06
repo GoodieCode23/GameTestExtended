@@ -19,7 +19,7 @@
   --kh: calc(var(--kw) * 1.45);
   --c: #1c1c1c; --s: #12803a; --h: #d42330; --d: #ee8400;   /* Turnierblatt */
   --unten: max(12px, calc(env(safe-area-inset-bottom) + 6px));
-  --tw: min(36vh, 58vw, 340px);                    /* Thomas von hinten: Breite */
+  --tw: min(32vh, 58vw, 320px);                    /* Thomas von hinten: Breite */
   --th: calc(var(--tw) * .675);                    /* … und Höhe */
   --fb: 0px;                                       /* Unterkante des Fächers über dem unteren Rand */
   --fo: calc(var(--unten) + var(--fb) + var(--kh) * 1.25);   /* Oberkante des Fächers */
@@ -49,9 +49,10 @@ body { background: #0d4a30; }
   letter-spacing: .2em; color: rgba(255,255,255,.05); white-space: nowrap; font-family: Georgia, serif; }
 
 /* ---------- Thomas von hinten (3rd person) ---------- */
-/* sitzt hinter dem Fächer: Schultern hinter den Karten, Kopf ganz frei */
-#thomas { position: absolute; left: 50%; bottom: calc(var(--fo) - var(--th) * .3); width: var(--tw); height: var(--th); transform: translateX(-50%); z-index: 18; pointer-events: none;
-  filter: drop-shadow(0 -6px 18px rgba(0,0,0,.35)); }
+/* sitzt hinter dem Fächer: Kopf und Schriftzug auf dem Rücken ganz frei */
+#thomas { position: absolute; left: 50%; bottom: calc(var(--fo) - var(--kh) * .25 - var(--th) * .03);
+  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 9%); mask-image: linear-gradient(to top, transparent 0, #000 9%); width: var(--tw); height: var(--th); transform: translateX(-50%); z-index: 18; pointer-events: none;
+  }
 #thomas svg { display: block; width: 100%; height: 100%; }
 #thomas.am-zug svg { animation: nicken 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes nicken { 50% { transform: translateY(-1.5%) rotate(.6deg); } }
@@ -105,7 +106,7 @@ body { background: #0d4a30; }
 .sitz.s1 { left: max(10px, var(--gt-left)); top: calc(var(--gt-top) + 64px); }
 .sitz.s2 { right: max(10px, var(--gt-right)); top: calc(var(--gt-top) + 64px); }
 /* Name und Stiche neben Thomas (links über dem Fächer), damit der Kopf frei bleibt */
-.sitz.s0 { left: max(8px, var(--gt-left), calc(50% - var(--tw) * .5 - 190px)); bottom: calc(var(--fo) + 4px); flex-direction: row; z-index: 19; }
+.sitz.s0 { left: max(8px, var(--gt-left), calc(50% - var(--tw) * .5 - 130px)); bottom: calc(var(--fo) + var(--th) * .5); flex-direction: column; align-items: flex-start; z-index: 19; }
 .sitz.s0 .stiche { color: #fff; text-shadow: 0 1px 3px #000; }
 .avatar { width: 64px; height: 64px; border-radius: 50%; position: relative;
   background: #e8e2d2; box-shadow: 0 0 0 3px #c9a24a, 0 0 0 5px rgba(60,30,10,.6), 0 6px 14px rgba(0,0,0,.5); }
@@ -143,6 +144,13 @@ body { background: #0d4a30; }
 #hud .gt-pill { background: rgba(0,0,0,.4); color: #fff; border-color: rgba(255,255,255,.25); font-size: 14px; padding: 5px 11px; }
 #stand b { color: #f7c948; }
 #hud #niveau { color: #f7c948; letter-spacing: .05em; }
+#hud #bock { background: rgba(120,60,10,.75); border-color: #f7c948; }
+.kontra-mark { color: #ff7a5c; }
+.liste .kontra-mark { color: #c62828; font-size: 12px; }
+.optionen { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin: 2px 0 8px; font-weight: 700; font-size: 15px; }
+.optionen label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.optionen input { width: 22px; height: 22px; accent-color: #2a6b50; }
+.bock-zeile { background: #fff1d6; border-radius: 10px; padding: 4px 8px; color: #7a4a00; }
 .sterne { color: #e0a31a; letter-spacing: .08em; }
 #spielinfo { position: absolute; left: 50%; top: calc(var(--gt-top) + 52px); transform: translateX(-50%); z-index: 16; background: rgba(0,0,0,.45);
   color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 99px; font-size: 15px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
@@ -150,7 +158,7 @@ body { background: #0d4a30; }
 #spielinfo .sym { font-size: 18px; }
 
 /* ---------- Bedienfeld ---------- */
-#aktion { position: absolute; left: 50%; bottom: calc(var(--fo) + var(--th) * .72);   /* über Thomas' Kopf */ transform: translateX(-50%); z-index: 30;
+#aktion { position: absolute; left: 50%; bottom: calc(var(--fo) + var(--th) * .97);   /* über Thomas' Kopf */ transform: translateX(-50%); z-index: 30;
   background: rgba(255,255,255,.96); color: #173; border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
   width: max-content; max-width: min(560px, calc(100% - 16px)); text-align: center; }
 #aktion[hidden] { display: none; }
@@ -206,7 +214,7 @@ body.panel #mitte { top: 34%; }
   :root { --tw: min(30vw, 46vh, 240px); --fb: 18px; }
   #thomas { left: max(0px, var(--gt-left)); bottom: 0; transform: none; }
   #aktion { bottom: calc(var(--fo) + 6px); }
-  .sitz.s0 { left: max(8px, var(--gt-left)); transform: none; bottom: var(--unten); flex-direction: column; align-items: flex-start; }
+  .sitz.s0 { left: max(8px, var(--gt-left)); transform: none; bottom: calc(var(--th) + 2px); flex-direction: column; align-items: flex-start; }
   .avatar { width: 46px; height: 46px; }
   .platte { top: calc(var(--gt-top) + 4%); bottom: -40%; left: -3%; right: -3%; }
   #hud #niveau { display: none; }   /* Platz für die Spiel-Info; die Sterne stehen im Start- und Ergebnis-Fenster */
@@ -308,6 +316,7 @@ body.panel #mitte { top: 34%; }
 <div class="gt-hud" id="hud" hidden>
   <span class="gt-pill" id="spielnr">🃏 1/12</span>
   <span class="gt-pill" id="niveau" aria-label="Spielstärke von Lisa und Max"></span>
+  <span class="gt-pill" id="bock" hidden></span>
   <span class="gt-pill" id="stand"></span>
 </div>
 <div id="spielinfo"></div>
@@ -319,6 +328,7 @@ body.panel #mitte { top: 34%; }
     <h1 class="titel">Skat</h1>
     <p>Du spielst gegen Lisa und Max – eine Liste mit 12 Spielen, gewertet nach Seeger-Fabian.</p>
     <p id="start-niveau"></p>
+    <div class="optionen"><label><input type="checkbox" id="opt-kontra" checked> Kontra &amp; Re</label><label><input type="checkbox" id="opt-bock" checked> 🐐 Bockrunden</label></div>
     <p class="gt-small" id="rekord"></p>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="weiter" id="weiter-knopf" hidden>▶ Liste fortsetzen</button></div>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🃏 Neue Liste</button></div>
@@ -340,6 +350,9 @@ body.panel #mitte { top: 34%; }
     <h3>Spielen</h3>
     <ul><li>Farbe bedienen; Buben gehören zum Trumpf. Wer nicht bedienen kann, darf stechen oder abwerfen.</li>
       <li>Gewonnen mit 61 Augen (Ass 11, Zehn 10, König 4, Dame 3, Bube 2). Schneider: 90 Augen, Schwarz: alle Stiche.</li></ul>
+    <h3>Kontra, Re und Bock (abschaltbar)</h3>
+    <ul><li><b>Kontra:</b> Ein Gegenspieler glaubt, das Spiel geht verloren – der Wert verdoppelt sich. Der Alleinspieler kann mit <b>Re</b> noch einmal verdoppeln.</li>
+      <li><b>Bockrunde 🐐:</b> Nach Kontra, 60:60 oder einem Grand Hand zählen die nächsten 3 Spiele doppelt.</li></ul>
     <h3>Liste (Seeger-Fabian)</h3>
     <ul><li>Gewonnen: Spielwert + 50. Verloren: −2 × Spielwert − 50, die Gegner bekommen je 40.</li>
       <li>Ramsch: Wer die meisten Augen hat, bekommt sie als Minuspunkte (eine „Jungfrau“ ohne Stich verdoppelt). Durchmarsch (alle Stiche): +120.</li></ul>
@@ -352,6 +365,7 @@ body.panel #mitte { top: 34%; }
     <h1 class="ergebnis-titel" id="erg-titel"></h1>
     <p class="ergebnis-zeile" id="erg-spiel"></p>
     <p class="ergebnis-zeile" id="erg-augen"></p>
+    <p class="ergebnis-zeile bock-zeile" id="erg-bock" hidden></p>
     <p class="ergebnis-zeile" id="erg-skat"></p>
     <div class="punkte-reihe" id="erg-punkte"></div>
     <div class="gt-row"><button type="button" class="gt-btn" data-action="naechstes" id="erg-weiter">▶ Nächstes Spiel</button></div>

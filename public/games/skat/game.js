@@ -31,12 +31,15 @@ const { storage, sound } = kit;
 /* ---------- Spielstand: die laufende Liste ---------- */
 let liste = null;      // { nr, geber, zeilen: [{ nr, allein, spiel, wert, gewonnen, punkte }], summe: [3], start }
 let niveau = 1;        // Spielstärke von Lisa und Max, 1 (Anfänger) … 5 (volle Stärke)
+const einstellungen = { kontra: true, bock: true };   // Stammtisch-Regeln, im Start-Fenster abschaltbar
 {
   const s = storage.loadProgress();
   if (s && s.liste && Array.isArray(s.liste.zeilen) && s.liste.zeilen.length < SPIELE) liste = s.liste;
   if (s && Number.isFinite(s.niveau)) niveau = Math.min(5, Math.max(1, s.niveau));
+  if (s && s.einstellungen) for (const k of Object.keys(einstellungen)) if (typeof s.einstellungen[k] === 'boolean') einstellungen[k] = s.einstellungen[k];
+  if (liste) liste.bock = liste.bock || 0;
 }
-const speichern = () => storage.saveProgress({ liste, niveau });
+const speichern = () => storage.saveProgress({ liste, niveau, einstellungen });
 
 /* ---------- Spielstärke anpassen ---------- */
 const NIVEAU_NAME = ['', 'Anfänger', 'Gelegenheitsspieler', 'Stammtisch', 'Vereinsspieler', 'Meister'];
@@ -84,6 +87,8 @@ function neuesSpiel() {
     reizwert: 0, allein: -1, spiel: null, karten12: null, druecken: null,
     stich: [], stiche: [0, 0, 0], augen: [0, 0, 0], gespielt: new Set(), fehl: [new Set(), new Set(), new Set()],
     amZug: -1, offen: -1, gepasst: [false, false, false],
+    kontra: 0,                                         // 1 = Kontra, 2 = Kontra und Re
+    bock: einstellungen.bock && liste.bock > 0,        // Spiel in einer Bockrunde: zählt doppelt
     kiRnd, salz: Math.floor(kiRnd() * 1e6),
   };
   const vorgabe = TEST().naechsteHand && TEST().naechsteHand();
@@ -145,6 +150,9 @@ function zeichneStand() {
   $('spielnr').textContent = `🃏 ${Math.min(SPIELE, liste.zeilen.length + 1)}/${SPIELE}`;
   $('stand').innerHTML = [0, 1, 2].map((p) => `${NAMEN[p]} <b>${liste.summe[p]}</b>`).join(' · ');
   $('niveau').textContent = sterne();
+  $('bock').hidden = !(einstellungen.bock && liste.bock > 0);
+  $('bock').textContent = `🐐 ${liste.bock}`;
+  $('bock').title = `Bockrunde: noch ${liste.bock} Spiele zählen doppelt`;
   $('niveau').title = `Spielstärke von Lisa und Max: ${NIVEAU_NAME[stufe()]}`;
 }
 function zeigeSkat(offen = false) {
@@ -154,9 +162,47 @@ function zeigeSkat(offen = false) {
 }
 const symbolText = (spiel) => (spiel.art === 'farbe' ? `<span class="sym" style="color:var(--${spiel.trumpf})">${SYMBOL[spiel.trumpf]}</span> ` : spiel.art === 'grand' ? '<span class="sym">🂠</span> ' : spiel.art === 'null' ? '<span class="sym">⭘</span> ' : '<span class="sym">🔀</span> ');
 function zeigeSpielinfo() {
-  if (!D.spiel) { $('spielinfo').innerHTML = D.reizwert ? `Gereizt: <b>${D.reizwert}</b>` : ''; return; }
-  if (D.spiel.art === 'ramsch') { $('spielinfo').innerHTML = `${symbolText(D.spiel)}Ramsch – jeder für sich`; return; }
-  $('spielinfo').innerHTML = `${symbolText(D.spiel)}${R.spielname(D.spiel)} · ${NAMEN[D.allein]} ${D.allein === 0 ? 'spielst' : 'spielt'} · ${D.reizwert}`;
+  const bock = D.bock ? '<span class="bock-mark" title="Bockrunde: zählt doppelt">🐐</span> ' : '';
+  if (!D.spiel) { $('spielinfo').innerHTML = D.reizwert ? `${bock}Gereizt: <b>${D.reizwert}</b>` : bock; return; }
+  if (D.spiel.art === 'ramsch') { $('spielinfo').innerHTML = `${bock}${symbolText(D.spiel)}Ramsch – jeder für sich`; return; }
+  const kontra = D.kontra ? ` · <b class="kontra-mark">${D.kontra === 2 ? 'Re' : 'Kontra'}</b>` : '';
+  $('spielinfo').innerHTML = `${bock}${symbolText(D.spiel)}${R.spielname(D.spiel)} · ${NAMEN[D.allein]} ${D.allein === 0 ? 'spielst' : 'spielt'} · ${D.reizwert}${kontra}`;
+}
+
+/* ---------- Kontra und Re: vor der ersten Karte; Kontra verdoppelt, Re noch einmal ---------- */
+async function kontraRe() {
+  if (!einstellungen.kontra || D.spiel.art === 'ramsch' || D.spiel.art === 'null') return;
+  const gegner = [D.vh, D.mh, D.hh].filter((p) => p !== D.allein);
+  let wer = -1;
+  for (const p of gegner) {
+    D.amZug = p; zeichneSitze();
+    let ja;
+    if (p === 0 && !TEST().auto) {
+      ja = await frage('Kontra?', `${NAMEN[D.allein]} spielt ${R.spielname(D.spiel)}. Glaubst du, das Spiel geht verloren? Kontra verdoppelt den Wert.`,
+        [{ text: '💥 Kontra!', wert: true }, { text: 'Kein Kontra', wert: false, alt: true }]);
+    } else { await warte(450); ja = KI.kontraSagen(D.hand[p], D.spiel, kiNiveau(p)); }
+    if (ja) { wer = p; break; }
+  }
+  D.amZug = -1; zeichneSitze();
+  if (wer < 0) return;
+  D.kontra = 1;
+  blase(wer, 'Kontra!', 1800);
+  E.ansage(`<span class="sym">💥</span><b>Kontra!</b><small>${wer === 0 ? 'Du sagst' : `${NAMEN[wer]} sagt`} Kontra · Wert × 2</small>`);
+  sound.beep(220, 0.12, 'sawtooth', 0.06);
+  zeigeSpielinfo();
+  await warte(E.bewegung() ? 1500 : 500);
+  let re;
+  if (D.allein === 0 && !TEST().auto) {
+    re = await frage('Re?', `${NAMEN[wer]} ${wer === 0 ? 'sagst' : 'sagt'} Kontra. Mit Re verdoppelst du noch einmal – wenn du dir sicher bist.`,
+      [{ text: '🔥 Re!', wert: true }, { text: 'Kein Re', wert: false, alt: true }]);
+  } else { await warte(450); re = KI.reSagen(D.hand[D.allein], D.spiel); }
+  if (!re) return;
+  D.kontra = 2;
+  blase(D.allein, 'Re!', 1800);
+  E.ansage(`<span class="sym">🔥</span><b>Re!</b><small>${D.allein === 0 ? 'Du sagst' : `${NAMEN[D.allein]} sagt`} Re · Wert × 4</small>`);
+  sound.beep(330, 0.12, 'sawtooth', 0.06);
+  zeigeSpielinfo();
+  await warte(E.bewegung() ? 1500 : 500);
 }
 const blasenTimer = {};
 function blase(p, text, ms = 1300) {
@@ -398,27 +444,37 @@ function abrechnen() {
   let text, titel, klasse;
   if (D.spiel.art === 'ramsch') {
     const r = R.abrechnenRamsch({ augenJe: D.augen, sticheJe: D.stiche });
+    if (D.bock) r.punkte = r.punkte.map((v) => v * 2);
     zeile.punkte = R.listenPunkte({ ramsch: r });
     zeile.wert = 0; zeile.gewonnen = null;
     const verl = r.verlierer.map((v) => NAMEN[v]).join(' und ');
     titel = r.durchmarsch >= 0 ? `Durchmarsch von ${NAMEN[r.durchmarsch]}!` : r.verlierer.length === 1 && r.verlierer[0] === 0 ? 'Ramsch: Du hast die meisten Augen' : `Ramsch: ${verl} ${r.verlierer.length > 1 ? 'haben' : 'hat'} die meisten Augen`;
     klasse = r.verlierer.includes(0) ? 'verloren' : 'gewonnen';
-    text = `Augen: Du ${D.augen[0]} · Lisa ${D.augen[1]} · Max ${D.augen[2]}${r.jungfrauen ? ` · ${r.jungfrauen === 1 ? 'eine Jungfrau' : 'zwei Jungfrauen'} (×${2 ** r.jungfrauen})` : ''}`;
+    text = `Augen: Du ${D.augen[0]} · Lisa ${D.augen[1]} · Max ${D.augen[2]}${r.jungfrauen ? ` · ${r.jungfrauen === 1 ? 'eine Jungfrau' : 'zwei Jungfrauen'} (×${2 ** r.jungfrauen})` : ''}${D.bock ? ' · Bock × 2' : ''}`;
     zeile.erg = { titel, text };
   } else {
     const augenAllein = D.augen[D.allein] + (D.spiel.art === 'null' ? 0 : R.augen(D.skat));
-    const e = R.abrechnen({ spiel: D.spiel, reizwert: D.reizwert, karten12: D.karten12 || [...D.hand[D.allein]], augenAllein, sticheAllein: D.stiche[D.allein] });
+    const e = R.verdoppeln(R.abrechnen({ spiel: D.spiel, reizwert: D.reizwert, karten12: D.karten12 || [...D.hand[D.allein]], augenAllein, sticheAllein: D.stiche[D.allein] }),
+      { kontra: D.kontra, bock: D.bock ? 1 : 0 });
+    zeile.augenAllein = augenAllein;
     zeile.punkte = R.listenPunkte({ alleinspieler: D.allein, ergebnis: e });
     zeile.wert = e.wert; zeile.gewonnen = e.gewonnen;
     const wer = D.allein === 0 ? 'Du hast' : `${NAMEN[D.allein]} hat`;
     titel = `${wer} ${R.spielname(D.spiel)} ${e.gewonnen ? 'gewonnen' : 'verloren'}${e.ueberreizt ? ' (überreizt)' : ''}`;
     klasse = (D.allein === 0) === e.gewonnen ? 'gewonnen' : 'verloren';
     text = D.spiel.art === 'null'
-      ? `Null: ${D.stiche[D.allein] ? 'ein Stich – verloren' : 'kein Stich – gewonnen'} · Wert ${e.wert}`
+      ? `Null: ${D.stiche[D.allein] ? 'ein Stich – verloren' : 'kein Stich – gewonnen'} · Wert ${e.wert}${e.faktor > 1 ? ` (${e.faktorText})` : ''}`
       : `${e.faktorText} = ${e.wert} · Augen ${augenAllein} : ${120 - augenAllein}`;
     zeile.erg = { titel, text };
   }
   zeile.skat = [...D.skat];
+  zeile.kontra = D.kontra; zeile.bock = D.bock;
+  /* Bockrunde: dieses Spiel verbraucht eins, Kontra/Re, 60:60 oder Grand Hand lösen 3 neue aus */
+  if (D.bock) liste.bock = Math.max(0, liste.bock - 1);
+  if (einstellungen.bock) {
+    const ausloeser = R.bockAusloeser({ spiel: D.spiel, kontra: D.kontra, augenAllein: zeile.augenAllein });
+    if (ausloeser.length) { liste.bock += R.BOCKSPIELE; zeile.bockNeu = ausloeser; }
+  }
   liste.zeilen.push(zeile);
   for (let p = 0; p < 3; p++) liste.summe[p] += zeile.punkte[p];
   liste.geber = (liste.geber + 1) % 3;
@@ -433,6 +489,8 @@ function zeigeErgebnis({ zeile, klasse, meldung }) {
   $('erg-spiel').textContent = zeile.erg.text;
   $('erg-augen').textContent = meldung || `Lisa und Max: ${sterne()} ${NIVEAU_NAME[stufe()]}`;
   $('erg-augen').className = `ergebnis-zeile niveau${meldung ? ' neu' : ''}`;
+  $('erg-bock').innerHTML = zeile.bockNeu ? `🐐 <b>Bockrunde!</b> (${zeile.bockNeu.join(', ')}) – die nächsten ${liste.bock} Spiele zählen doppelt.` : '';
+  $('erg-bock').hidden = !zeile.bockNeu;
   $('erg-skat').innerHTML = `Skat: <span class="mini-skat">${zeile.skat.map((k) => karteEl(k).outerHTML).join('')}</span>`;
   $('erg-punkte').innerHTML = [0, 1, 2].map((p) => {
     const v = zeile.punkte[p];
@@ -440,13 +498,14 @@ function zeigeErgebnis({ zeile, klasse, meldung }) {
   }).join('');
   const letztes = liste.zeilen.length >= SPIELE;
   $('erg-weiter').textContent = letztes ? '🏁 Liste abschließen' : '▶ Nächstes Spiel';
+  if (zeile.bockNeu) E.ansage('<span class="sym">🐐</span><b>Bockrunde!</b><small>3 Spiele zählen doppelt</small>');
   if (klasse === 'gewonnen') { sound.gewonnen(); E.konfetti(zeile.allein === 0 ? 70 : 35); } else sound.falsch();
   if (meldung && E.bewegung()) { $('niveau').classList.remove('blitz'); void $('niveau').offsetWidth; $('niveau').classList.add('blitz'); }
   kit.show('ergebnis');
 }
 function listenTabelle(el) {
   const kopf = '<thead><tr><th>#</th><th>Spiel</th><th>Du</th><th>Lisa</th><th>Max</th></tr></thead>';
-  const zeilen = liste.zeilen.map((z) => `<tr><td>${z.nr}</td><td>${z.allein >= 0 ? `${['🙂', '👩‍🦰', '🧔'][z.allein]} ` : ''}${z.spiel}${z.wert ? ` ${z.wert}` : ''}${z.gewonnen === false ? ' ✗' : ''}</td>${z.punkte.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v || ''}</td>`).join('')}</tr>`).join('');
+  const zeilen = liste.zeilen.map((z) => `<tr><td>${z.nr}</td><td>${z.allein >= 0 ? `${['🙂', '👩‍🦰', '🧔'][z.allein]} ` : ''}${z.bock ? '🐐 ' : ''}${z.spiel}${z.kontra ? ` <b class="kontra-mark">${z.kontra === 2 ? 'Re' : 'K'}</b>` : ''}${z.wert ? ` ${z.wert}` : ''}${z.gewonnen === false ? ' ✗' : ''}</td>${z.punkte.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v || ''}</td>`).join('')}</tr>`).join('');
   el.innerHTML = `${kopf}<tbody>${zeilen || '<tr><td colspan="5">Noch kein Spiel</td></tr>'}</tbody><tfoot><tr><td></td><td>Summe</td>${liste.summe.map((v, p) => `<td class="${p === 0 ? 'ich' : ''}">${v}</td>`).join('')}</tr></tfoot>`;
 }
 let listeZurueck = 'ergebnis';
@@ -483,6 +542,7 @@ async function spieleListe() {
       blase(D.allein, R.spielname(D.spiel), 2000);
       E.ansage(`${symbolText(D.spiel)}<b>${R.spielname(D.spiel)}</b><small>${D.allein === 0 ? 'Du spielst' : `${NAMEN[D.allein]} spielt`}</small>`);
       await warte(E.bewegung() ? 1450 : 700);
+      await kontraRe();
     }
     zeichneHand();
     await spielen();
@@ -530,10 +590,12 @@ async function zeigeStart() {
   if (liste) $('weiter-knopf').textContent = `▶ Liste fortsetzen (Spiel ${liste.zeilen.length + 1}/${SPIELE})`;
   try { rekord = (await storage.getScores()).reduce((m, s) => Math.max(m, s.points || 0), 0); } catch { rekord = 0; }
   $('rekord').textContent = rekord ? `🏆 Dein Rekord: ${rekord} Punkte` : '';
+  $('opt-kontra').checked = einstellungen.kontra;
+  $('opt-bock').checked = einstellungen.bock;
   $('start-niveau').innerHTML = `Lisa und Max: <b class="sterne">${sterne()}</b> ${NIVEAU_NAME[stufe()]}<br><span class="gt-small">Sie passen sich deinem Spiel an.</span>`;
 }
 function neueListe() {
-  liste = { nr: 1, geber: 2, zeilen: [], summe: [0, 0, 0], start: Date.now() };   // Geber Max: du bist im ersten Spiel Vorhand
+  liste = { nr: 1, geber: 2, zeilen: [], summe: [0, 0, 0], start: Date.now(), bock: 0 };   // Geber Max: du bist im ersten Spiel Vorhand
   speichern();
   spieleListe();
 }
@@ -541,6 +603,7 @@ const knopf = (sel, fn) => document.querySelectorAll(sel).forEach((b) => b.addEv
 knopf('[data-action="neu"]', neueListe);
 knopf('[data-action="weiter"]', () => { if (liste) { liste.start = Date.now() - 1000; spieleListe(); } });
 knopf('[data-action="regeln"]', () => kit.show('regeln'));
+for (const k of ['kontra', 'bock']) $(`opt-${k}`).addEventListener('change', (ev) => { einstellungen[k] = ev.target.checked; speichern(); });
 knopf('[data-action="zurueck"]', zeigeStart);
 knopf('[data-action="naechstes"]', () => { kit.show(null); if (weiterNachErgebnis) { const r = weiterNachErgebnis; weiterNachErgebnis = null; r(); } });
 knopf('[data-action="liste"]', () => { listenTabelle($('liste-tabelle')); listeZurueck = 'ergebnis'; kit.show('liste'); });
@@ -578,7 +641,7 @@ window.SPIEL = {
     spiel: D && D.spiel, allein: D ? D.allein : -1, reizwert: D ? D.reizwert : 0, hand: D ? [...D.hand[0]] : [], stich: D ? D.stich.map((s) => ({ ...s })) : [],
     stiche: D ? [...D.stiche] : [], augen: D ? [...D.augen] : [], amZug: D ? D.amZug : -1, wartetAufKarte: !!handKlick && !auswahl, drueckt: !!auswahl,
     panel: $('aktion').hidden ? '' : $('aktion').textContent,
-    niveau,
+    niveau, kontra: D ? D.kontra : 0, bock: liste ? liste.bock : 0, einstellungen: { ...einstellungen },
   }),
 };
 
