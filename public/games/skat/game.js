@@ -171,8 +171,10 @@ function fingerAb(ev) {
   if (ev.button > 0 || faecher.id != null) return;
   const unter = document.elementFromPoint(ev.clientX, ev.clientY);
   const ziel = unter && unter.closest('#hand .karte');
+  /* Maus: die Karte, die schon unter dem Zeiger vergrößert ist (während der Zoom-Übergang läuft, kann noch eine andere darüber liegen) */
+  const k = ev.pointerType === 'mouse' && faecher.maus && faecher.karte && kartenEl(faecher.karte) ? faecher.karte : ziel ? ziel.dataset.k : null;
   Object.assign(faecher, { id: ev.pointerId, start: { x: ev.clientX, y: ev.clientY }, bewegt: false, gegriffen: false,
-    tippKarte: ziel ? ziel.dataset.k : null, karte: ziel ? ziel.dataset.k : karteUnter(ev.clientX), spur: [{ y: ev.clientY, t: ev.timeStamp }] });
+    tippKarte: k, karte: k || karteUnter(ev.clientX), spur: [{ y: ev.clientY, t: ev.timeStamp }] });
   try { $('hand').setPointerCapture(ev.pointerId); } catch { /* ältere Browser */ }
   zeigeFokus(faecher.karte);
 }

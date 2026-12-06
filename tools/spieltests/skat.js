@@ -13,6 +13,12 @@ export default async function (t) {
   /* Karte im (gebogenen, überlappenden) Fächer anklicken: an einer Stelle, an der wirklich diese Karte oben liegt */
   async function klickKarte(game, k) {
     const loc = game.locator(`#hand .karte[data-k="${k}"]`);
+    /* Maus vom Fächer weg, bis keine Karte mehr vergrößert ist – sonst verschiebt der Zoom die Klickstelle */
+    if (await game.evaluate(() => !!document.querySelector('#hand .karte.fokus'))) {
+      await game.page().mouse.move(2, 2);
+      await game.waitForFunction(() => !document.querySelector('#hand .karte.fokus'), null, { timeout: t.zeit(2000) }).catch(() => {});
+      await game.page().waitForTimeout(240);   // Rückfederung des Zooms
+    }
     const pos = await loc.evaluate((el) => {
       const r = el.getBoundingClientRect();
       for (let y = 0.12; y < 0.9; y += 0.08) for (let x = 0.04; x < 0.96; x += 0.04) {
