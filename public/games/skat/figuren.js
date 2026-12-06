@@ -1,11 +1,11 @@
 /* Skat – gezeichnete Figuren (SVG, ohne Bilddateien).
-   thomasSvg(): Thomas von hinten (3rd person) – kräftiger Mann mit Glatze, „Thomas“ auf den Hinterkopf tätowiert.
+   thomasSvg(): Thomas von hinten (3rd person) – kräftiger Mann mit ovaler Glatze, Krone hinter das linke Ohr tätowiert, helles Langarm-Oberteil.
    gesichtSvg('lisa' | 'max'): Brustbild der Computer-Spieler für die runden Plaketten. */
 
 export function thomasSvg() {
   return `<svg viewBox="0 0 400 270" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
   <defs>
-    <radialGradient id="th-haut" cx="42%" cy="26%" r="78%">
+    <radialGradient id="th-haut" cx="42%" cy="26%" r="80%">
       <stop offset="0" stop-color="#f6cfae"/><stop offset=".45" stop-color="#e2a985"/><stop offset=".85" stop-color="#b9785a"/><stop offset="1" stop-color="#94573f"/>
     </radialGradient>
     <linearGradient id="th-nacken" x1="0" y1="0" x2="1" y2="0">
@@ -14,48 +14,48 @@ export function thomasSvg() {
     <radialGradient id="th-ohr" cx="50%" cy="40%" r="70%">
       <stop offset="0" stop-color="#e8a888"/><stop offset="1" stop-color="#a5654a"/>
     </radialGradient>
+    <!-- helles Langarm-Oberteil, Licht der Lampe von oben -->
     <linearGradient id="th-hemd" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#3d4652"/><stop offset="1" stop-color="#1b2027"/>
+      <stop offset="0" stop-color="#f4f1ea"/><stop offset="1" stop-color="#c9c1b2"/>
     </linearGradient>
-    <radialGradient id="th-hemdlicht" cx="50%" cy="0%" r="75%">
-      <stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="th-aermel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a99f8e"/><stop offset=".22" stop-color="#d8d1c4" stop-opacity="0"/><stop offset=".78" stop-color="#d8d1c4" stop-opacity="0"/><stop offset="1" stop-color="#a99f8e"/>
+    </linearGradient>
     <radialGradient id="th-stoppeln" cx="50%" cy="20%" r="80%">
-      <stop offset=".55" stop-color="#4a3428" stop-opacity="0"/><stop offset=".9" stop-color="#4a3428" stop-opacity=".22"/>
+      <stop offset=".6" stop-color="#4a3428" stop-opacity="0"/><stop offset=".92" stop-color="#4a3428" stop-opacity=".2"/>
     </radialGradient>
-    <clipPath id="th-kopf"><ellipse cx="200" cy="86" rx="78" ry="82"/></clipPath>
-    <path id="th-bogen" d="M138,116 Q200,138 262,116"/>
+    <clipPath id="th-kopf"><ellipse cx="200" cy="86" rx="62" ry="80"/></clipPath>
   </defs>
-  <!-- Schultern und Rücken: kräftig, dunkles T-Shirt -->
-  <path d="M4,270 C4,232 26,198 96,183 C126,177 146,172 152,164 L248,164 C254,172 274,177 304,183 C374,198 396,232 396,270 Z" fill="url(#th-hemd)"/>
-  <path d="M4,270 C4,232 26,198 96,183 C126,177 146,172 152,164 L248,164 C254,172 274,177 304,183 C374,198 396,232 396,270 Z" fill="url(#th-hemdlicht)"/>
-  <path d="M200,206 L200,270" stroke="#11151a" stroke-width="3" opacity=".35"/>
-  <path d="M60,214 C90,226 120,232 150,234 M340,214 C310,226 280,232 250,234" stroke="#0f1318" stroke-width="3" fill="none" opacity=".35"/>
-  <!-- Nacken: breit, mit Speckfalte -->
-  <path d="M146,110 L254,110 L262,184 C240,196 160,196 138,184 Z" fill="url(#th-nacken)"/>
-  <path d="M150,150 C175,160 225,160 250,150 M146,166 C172,177 228,177 254,166" stroke="#8d5038" stroke-width="3" fill="none" opacity=".45"/>
-  <path d="M136,180 C164,194 236,194 264,180 L270,192 C240,210 160,210 130,192 Z" fill="#2a3139"/>
+  <!-- Schultern, Rücken und Ärmel: kräftig -->
+  <path d="M4,270 C4,230 28,198 98,183 C128,177 150,172 158,166 L242,166 C250,172 272,177 302,183 C372,198 396,230 396,270 Z" fill="url(#th-hemd)"/>
+  <path d="M4,270 C4,230 28,198 98,183 C128,177 150,172 158,166 L242,166 C250,172 272,177 302,183 C372,198 396,230 396,270 Z" fill="url(#th-aermel)"/>
+  <!-- Raglan-Nähte zu den Ärmeln, Falten -->
+  <path d="M156,176 C128,200 104,232 96,270 M244,176 C272,200 296,232 304,270" stroke="#9e9483" stroke-width="2.4" fill="none" opacity=".7"/>
+  <path d="M40,226 C52,236 62,250 66,268 M360,226 C348,236 338,250 334,268 M170,236 C190,242 210,242 230,236" stroke="#a89e8c" stroke-width="2" fill="none" opacity=".55"/>
+  <!-- Nacken: breit -->
+  <path d="M158,112 L242,112 L250,180 C232,192 168,192 150,180 Z" fill="url(#th-nacken)"/>
+  <path d="M160,152 C182,161 218,161 240,152" stroke="#8d5038" stroke-width="3" fill="none" opacity=".4"/>
+  <!-- Rippbündchen am Hals -->
+  <path d="M146,176 C170,192 230,192 254,176 L260,188 C234,206 166,206 140,188 Z" fill="#ddd6c8" stroke="#b3a996" stroke-width="1.5"/>
+  <path d="M152,184 C176,198 224,198 248,184" stroke="#b3a996" stroke-width="1" fill="none" stroke-dasharray="2 3"/>
   <!-- Ohren -->
-  <ellipse cx="123" cy="96" rx="15" ry="27" fill="url(#th-ohr)"/>
-  <ellipse cx="277" cy="96" rx="15" ry="27" fill="url(#th-ohr)"/>
-  <path d="M120,80 C114,92 116,106 122,114 M280,80 C286,92 284,106 278,114" stroke="#8a4f38" stroke-width="3" fill="none" opacity=".6"/>
-  <!-- Kopf (Glatze) -->
-  <ellipse cx="200" cy="86" rx="78" ry="82" fill="url(#th-haut)"/>
+  <ellipse cx="139" cy="98" rx="13" ry="24" fill="url(#th-ohr)"/>
+  <ellipse cx="261" cy="98" rx="13" ry="24" fill="url(#th-ohr)"/>
+  <path d="M137,84 C132,95 133,108 138,116 M263,84 C268,95 267,108 262,116" stroke="#8a4f38" stroke-width="2.6" fill="none" opacity=".6"/>
+  <!-- Kopf: oval, Glatze -->
+  <ellipse cx="200" cy="86" rx="62" ry="80" fill="url(#th-haut)"/>
   <g clip-path="url(#th-kopf)">
-    <ellipse cx="200" cy="86" rx="78" ry="82" fill="url(#th-stoppeln)"/>
-    <!-- Nackenfalten -->
-    <!-- Glanz der Lampe -->
-    <ellipse cx="176" cy="30" rx="32" ry="17" fill="#fff" opacity=".38" transform="rotate(-18 176 30)"/>
-    <ellipse cx="168" cy="26" rx="12" ry="6" fill="#fff" opacity=".55" transform="rotate(-18 168 26)"/>
+    <ellipse cx="200" cy="86" rx="62" ry="80" fill="url(#th-stoppeln)"/>
+    <ellipse cx="182" cy="30" rx="24" ry="15" fill="#fff" opacity=".38" transform="rotate(-20 182 30)"/>
+    <ellipse cx="176" cy="26" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-20 176 26)"/>
+    <path d="M168,150 C186,158 214,158 232,150" stroke="#8d5038" stroke-width="2.5" fill="none" opacity=".35"/>
   </g>
-  <!-- Tattoo auf dem Hinterkopf -->
-  <g fill="#1f2c3d" opacity=".86">
-    <text font-family="'Brush Script MT','Segoe Script','Snell Roundhand',Georgia,serif" font-style="italic" font-weight="700" font-size="40" text-anchor="middle" letter-spacing="1">
-      <textPath href="#th-bogen" startOffset="50%">Thomas</textPath>
-    </text>
-    <path d="M152,138 C176,151 224,151 248,138" stroke="#1f2c3d" stroke-width="2.2" fill="none"/>
-    <path d="M196,154 l4,-7 l4,7 l-4,7 z M184,150 l2.5,-4 l2.5,4 l-2.5,4 z M211,150 l2.5,-4 l2.5,4 l-2.5,4 z"/>
-    <path d="M134,106 l3,-6 l3,6 l-3,6 z M260,106 l3,-6 l3,6 l-3,6 z"/>
+  <!-- Tattoo: Krone hinter dem linken Ohr -->
+  <g transform="rotate(-10 160 116)" fill="#1f2c3d" stroke="#1f2c3d" stroke-linejoin="round" opacity=".88">
+    <path d="M149,126 L147,108 L154,116 L160,104 L166,116 L173,108 L171,126 Z" fill="none" stroke-width="2.4"/>
+    <path d="M149,126 L171,126" stroke-width="3.2"/>
+    <circle cx="147" cy="106.5" r="2" stroke="none"/><circle cx="160" cy="102" r="2.3" stroke="none"/><circle cx="173" cy="106.5" r="2" stroke="none"/>
+    <path d="M160,113 l2.5,4 l-2.5,4 l-2.5,-4 z" stroke="none"/>
   </g>
 </svg>`;
 }

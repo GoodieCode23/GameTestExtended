@@ -4,8 +4,8 @@ Klassisches Skat für Erwachsene (Freizeit), gespielt gegen zwei Computer-Spiele
 Eine Runde ist eine **Liste mit 12 Spielen**, gewertet nach Seeger-Fabian. Die Regeln folgen der Internationalen Skatordnung (ISkO).
 Passen alle, wird Ramsch gespielt.
 
-Du siehst dich selbst von hinten (3rd person): Thomas, ein kräftiger Mann mit Glatze und „Thomas“ auf den Hinterkopf tätowiert.
-Er hält die Karten vor sich. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
+Du siehst dich selbst von hinten (3rd person): Thomas, ein kräftiger Mann mit ovaler Glatze, einer Krone hinter das linke Ohr
+tätowiert und einem hellen Langarm-Oberteil. Sein Kopf ist immer ganz zu sehen, die Karten liegen darunter. Lisa und Max sitzen dir gegenüber an einem ovalen Holztisch mit grünem Filz unter warmem Lampenlicht.
 
 ## Spielstärke (passt sich an)
 
@@ -102,7 +102,8 @@ Er hält die Karten vor sich. Lisa und Max sitzen dir gegenüber an einem ovalen
 - **Tastatur:** Tab und Enter (Karten sind Knöpfe), P für Pause, M für den Ton.
 - **Ausrichtung:** any. Hoch und quer passt sich der Tisch an.
   - Die Hand ist ein leicht gebogener Fächer. Sie überlappt so, dass alle Karten mit ihrer Ecke sichtbar bleiben.
-  - Hochkant und am Computer sitzt Thomas unten in der Mitte, der Fächer liegt über seinem Scheitel, und das Tattoo bleibt frei.
+  - Hochkant und am Computer sitzt Thomas unten in der Mitte über dem Fächer: die Schultern hinter den Karten, der Kopf ganz frei.
+    Name und Stiche stehen links daneben, Bedienfelder über seinem Kopf.
   - Quer sitzt Thomas links unten.
 
 ## Technik

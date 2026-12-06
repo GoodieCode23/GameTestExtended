@@ -19,9 +19,10 @@
   --kh: calc(var(--kw) * 1.45);
   --c: #1c1c1c; --s: #12803a; --h: #d42330; --d: #ee8400;   /* Turnierblatt */
   --unten: max(12px, calc(env(safe-area-inset-bottom) + 6px));
-  --tw: min(40vh, 72vw, 420px);                    /* Thomas von hinten: Breite */
+  --tw: min(36vh, 58vw, 340px);                    /* Thomas von hinten: Breite */
   --th: calc(var(--tw) * .675);                    /* … und Höhe */
-  --fb: calc(var(--th) * .64);                     /* Unterkante des Fächers: Thomas hält die Karten vor sich, das Tattoo bleibt frei */
+  --fb: 0px;                                       /* Unterkante des Fächers über dem unteren Rand */
+  --fo: calc(var(--unten) + var(--fb) + var(--kh) * 1.25);   /* Oberkante des Fächers */
 }
 @media (hover: hover) and (pointer: fine) { :root { --unten: max(14px, var(--gt-bottom)); } }
 body { background: #0d4a30; }
@@ -48,7 +49,8 @@ body { background: #0d4a30; }
   letter-spacing: .2em; color: rgba(255,255,255,.05); white-space: nowrap; font-family: Georgia, serif; }
 
 /* ---------- Thomas von hinten (3rd person) ---------- */
-#thomas { position: absolute; left: 50%; bottom: 0; width: var(--tw); height: var(--th); transform: translateX(-50%); z-index: 18; pointer-events: none;
+/* sitzt hinter dem Fächer: Schultern hinter den Karten, Kopf ganz frei */
+#thomas { position: absolute; left: 50%; bottom: calc(var(--fo) - var(--th) * .3); width: var(--tw); height: var(--th); transform: translateX(-50%); z-index: 18; pointer-events: none;
   filter: drop-shadow(0 -6px 18px rgba(0,0,0,.35)); }
 #thomas svg { display: block; width: 100%; height: 100%; }
 #thomas.am-zug svg { animation: nicken 1.6s ease-in-out infinite; transform-origin: 50% 100%; }
@@ -102,7 +104,8 @@ body { background: #0d4a30; }
 .sitz { position: absolute; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
 .sitz.s1 { left: max(10px, var(--gt-left)); top: calc(var(--gt-top) + 64px); }
 .sitz.s2 { right: max(10px, var(--gt-right)); top: calc(var(--gt-top) + 64px); }
-.sitz.s0 { left: 50%; transform: translateX(-50%); bottom: var(--unten); flex-direction: row; z-index: 19; }
+/* Name und Stiche neben Thomas (links über dem Fächer), damit der Kopf frei bleibt */
+.sitz.s0 { left: max(8px, var(--gt-left), calc(50% - var(--tw) * .5 - 190px)); bottom: calc(var(--fo) + 4px); flex-direction: row; z-index: 19; }
 .sitz.s0 .stiche { color: #fff; text-shadow: 0 1px 3px #000; }
 .avatar { width: 64px; height: 64px; border-radius: 50%; position: relative;
   background: #e8e2d2; box-shadow: 0 0 0 3px #c9a24a, 0 0 0 5px rgba(60,30,10,.6), 0 6px 14px rgba(0,0,0,.5); }
@@ -147,7 +150,7 @@ body { background: #0d4a30; }
 #spielinfo .sym { font-size: 18px; }
 
 /* ---------- Bedienfeld ---------- */
-#aktion { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--fb) + var(--kh) * 1.32); transform: translateX(-50%); z-index: 30;
+#aktion { position: absolute; left: 50%; bottom: calc(var(--fo) + var(--th) * .72);   /* über Thomas' Kopf */ transform: translateX(-50%); z-index: 30;
   background: rgba(255,255,255,.96); color: #173; border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
   width: max-content; max-width: min(560px, calc(100% - 16px)); text-align: center; }
 #aktion[hidden] { display: none; }
@@ -201,7 +204,8 @@ body.panel #mitte { top: 34%; }
   .sitz.s2 { top: calc(var(--gt-top) + 62px); }   /* unter der Leiste oben rechts */
   /* Thomas sitzt links unten, der Fächer bleibt unten in der Mitte */
   :root { --tw: min(30vw, 46vh, 240px); --fb: 18px; }
-  #thomas { left: max(0px, var(--gt-left)); transform: none; }
+  #thomas { left: max(0px, var(--gt-left)); bottom: 0; transform: none; }
+  #aktion { bottom: calc(var(--fo) + 6px); }
   .sitz.s0 { left: max(8px, var(--gt-left)); transform: none; bottom: var(--unten); flex-direction: column; align-items: flex-start; }
   .avatar { width: 46px; height: 46px; }
   .platte { top: calc(var(--gt-top) + 4%); bottom: -40%; left: -3%; right: -3%; }
@@ -215,9 +219,10 @@ body.panel #mitte { top: 34%; }
 /* hochkant: Anzeigen oben zweizeilig – Gegner darunter, Spiel-Info über der Stichfläche */
 @media (max-aspect-ratio: 4/5) {
   .sitz.s1, .sitz.s2 { top: calc(var(--gt-top) + 96px); }
-  #mitte { width: calc(var(--kw) * 3.6); top: 54%; }
-  body.panel #mitte { top: 44%; }
-  #spielinfo { top: calc(54% - var(--kw) * 1.45 - 34px); }
+  :root { --tw: min(68vw, 30vh, 320px); }
+  #mitte { width: calc(var(--kw) * 3.6); top: 47%; }
+  body.panel #mitte { top: 38%; }
+  #spielinfo { top: calc(47% - var(--kw) * 1.45 - 34px); }
 }
 @media (prefers-reduced-motion: reduce) { .karte.neu, .blase { animation: none; } #mitte .slot { transition: none; } }
 </style>
