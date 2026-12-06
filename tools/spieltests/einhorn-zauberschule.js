@@ -8,6 +8,11 @@
      (Lösung, zählt als geübt), 6 Tore → Ziel → Ende mit Sternen und Liste, Ergebnis je Fach, Spielstand mit Lernkartei.
    Handy (Buchstaben): Buchstaben wählen, Touch-Knöpfe, Tor mit Bildern, Antwort per Knopf. Handy quer: Szene mit Tor.
    Fotos der laufenden Szene mit Tor auf allen Größen. */
+/* Vier Durchläufe mit vielen Toren: im ausführlichen Test (--zeichnen) nur die Fotos echt zeichnen. Auf der CPU
+   mit Handy-Pixeldichte dauerte der Test sonst über 8 Minuten und lief ins Zeitlimit; echtes Zeichnen in allen
+   Größen prüft smoke.js --zeichnen. */
+export const zeichnen = 'nur-fotos';
+
 export default async function (t) {
   const warte = (game, fn, arg, ms = 10000) => game.waitForFunction(fn, arg, { timeout: t.zeit(ms) });
   const foto = async (page, game, name) => {
