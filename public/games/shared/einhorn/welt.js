@@ -7,6 +7,9 @@
    const welt = baueWelt(scene, renderer, { mobil });
    welt.update(dt, weg, t)   weg = Strecke dieses Bildes (Einheiten)
    welt.fortschritt(f)       0 … 1: Schloss kommt näher
+   welt.schloss              Gruppe – z selbst setzen, wenn das Einhorn das Schloss erreichen soll (Zauberschule);
+                             ist es nah (z > -110), werden Kulissen ausgeblendet, die im Schloss stünden
+   welt.tuer(a)              0 … 1: goldenes Licht im Schlosstor; welt.TUER_Z = Tor vorne (zu schloss.position.z addieren)
    welt.ziel                 Zielbogen (Gruppe): z setzen, visible = true
    welt.detail(stufe)        0 … 2 (createQuality) – Stufe 2 ohne Blumen und Luftglitzer
    welt.turbo(an)            Himmel leuchtet kräftiger */
@@ -208,12 +211,38 @@ export function baueWelt(scene, renderer, { mobil = false } = {}) {
       t.push(teil(new THREE.ConeGeometry(2.2, 5, 16), D, { p: [x, h + 2.5, 1] }));
       t.push(teil(new THREE.SphereGeometry(0.4, 8, 6), F, { p: [x, h + 5.2, 1] }));
     }
-    for (const [x, y] of [[-5, 6], [0, 6], [5, 6], [0, 14], [-8, 10], [8, 10], [0, 18]]) t.push(teil(new THREE.BoxGeometry(1.1, 1.6, 0.3), '#fff7c4', { p: [x, y, 3.1] }));
+    /* Fenster mit Rundbogen und Rahmen, warm leuchtend */
+    for (const [x, y, z] of [[-5, 6, 3.1], [5, 6, 3.1], [0, 14, 1.65], [-8, 10, 2.75], [8, 10, 2.75], [0, 18, 1.65], [-4.5, 12, 2.75], [4.5, 12, 2.75]]) {
+      t.push(teil(new THREE.BoxGeometry(1.4, 1.9, 0.2), '#f3b6dc', { p: [x, y, z - 0.02] }));
+      t.push(teil(new THREE.BoxGeometry(1.0, 1.3, 0.3), '#fff1a8', { p: [x, y - 0.1, z] }));
+      t.push(teil(new THREE.CylinderGeometry(0.5, 0.5, 0.3, 14, 1, false, 0, Math.PI), '#fff1a8', { p: [x, y + 0.55, z], r: [Math.PI / 2, Math.PI / 2, 0] }));
+    }
+    /* Tor mit Rundbogen und Herz-Wappen darüber */
     t.push(teil(new THREE.BoxGeometry(3, 4.2, 0.3), '#e7a6d0', { p: [0, 2.1, 3.1] }));
-    schloss.add(new THREE.Mesh(verbinde(t.map((g) => (g.index ? g.toNonIndexed() : g))), new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0x3a2034 })));
+    t.push(teil(new THREE.CylinderGeometry(1.5, 1.5, 0.3, 24, 1, false, 0, Math.PI), '#e7a6d0', { p: [0, 4.2, 3.1], r: [Math.PI / 2, Math.PI / 2, 0] }));
+    t.push(teil(new THREE.TorusGeometry(1.75, 0.22, 8, 24, Math.PI), '#ffffff', { p: [0, 4.2, 3.15] }));
+    t.push(teil(new THREE.BoxGeometry(0.44, 4.2, 0.44), '#ffffff', { p: [-1.75, 2.1, 3.15] }));
+    t.push(teil(new THREE.BoxGeometry(0.44, 4.2, 0.44), '#ffffff', { p: [1.75, 2.1, 3.15] }));
+    t.push(teil(extrudiert(herzForm(), 0.3, 0.08), '#ff5ca8', { p: [0, 7.3, 3.2], s: 1.5 }));
+    /* Zinnen auf der Mauer, Kränze an den Türmen */
+    for (let x = -7.4; x <= 7.5; x += 1.48) t.push(teil(new THREE.BoxGeometry(0.85, 1.1, 0.85), W, { p: [x, 9.55, 2.55] }));
+    for (const [x, h] of [[-8, 13], [8, 13], [-4.5, 15], [4.5, 15]]) t.push(teil(new THREE.TorusGeometry(1.8, 0.22, 6, 20), '#c79bff', { p: [x, h - 0.2, 1], r: [Math.PI / 2, 0, 0] }));
+    t.push(teil(new THREE.TorusGeometry(2.7, 0.25, 6, 24), '#c79bff', { p: [0, 19.8, -1], r: [Math.PI / 2, 0, 0] }));
+    const geo = verbinde(t.map((g) => (g.index ? g.toNonIndexed() : g)));
+    /* sanfter Verlauf: unten etwas kräftiger, oben heller – gibt Tiefe */
+    {
+      const pos = geo.attributes.position, col = geo.attributes.color;
+      for (let k = 0; k < pos.count; k++) { const f = 0.86 + Math.min(1, pos.getY(k) / 26) * 0.16; col.setXYZ(k, Math.min(1, col.getX(k) * f), Math.min(1, col.getY(k) * f), Math.min(1, col.getZ(k) * f)); }
+    }
+    schloss.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: 0x3a2034 })));
     const fahne = new THREE.Mesh(extrudiert(herzForm(), 0.2, 0.06), new THREE.MeshBasicMaterial({ color: 0xff5ca8, fog: false }));
     fahne.position.set(0, 29.2, -1); fahne.scale.setScalar(2.2); schloss.add(fahne);
     schloss.fahne = fahne;
+    /* goldenes Licht im Tor (Zauberschule: das Einhorn reitet hinein) */
+    const licht = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6), new THREE.MeshBasicMaterial({ map: T.weich('rgba(255,236,150,1)'), color: 0xfff3c0, transparent: true, opacity: 0, fog: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+    licht.position.set(0, 2.2, 3.3); licht.scale.set(1.6, 1.3, 1);
+    schloss.add(licht);
+    schloss.licht = licht;
     schloss.position.set(0, BODEN_Y, -260); schloss.scale.setScalar(1.5);
     scene.add(schloss);
   }
@@ -276,7 +305,8 @@ export function baueWelt(scene, renderer, { mobil = false } = {}) {
   /* ---------- Bewegung ---------- */
   let gesamt = 0;
   const api = {
-    ziel, schloss,
+    ziel, schloss, TUER_Z: 3.25 * 1.5,
+    tuer(a) { schloss.licht.material.opacity = Math.max(0, Math.min(1, a)); },
     update(dt, weg, t) {
       gesamt += weg;
       himmelMat.uniforms.uT.value = t;
@@ -287,7 +317,12 @@ export function baueWelt(scene, renderer, { mobil = false } = {}) {
       for (const k of kulissen) {
         for (const o of k.sorte.liste) {
           o.z += weg;
-          if (o.z > VORNE + 4) { o.z -= LAENGE + 4; k.platz(o); }
+          if (o.z > VORNE + 4) { o.z -= LAENGE + 4; k.platz(o); delete o.sNormal; }
+          /* nahes Schloss: Kulissen, die im Schloss stünden, ausblenden */
+          if (schloss.position.z > -110 || o.sNormal != null) {
+            if (o.sNormal == null) o.sNormal = o.s == null ? 1 : o.s;
+            o.s = Math.abs(o.x) < 16 && o.z < schloss.position.z + 8 ? 0.0001 : o.sNormal;
+          }
           if (k.name === 'ballon') { o.y = o.y0 + Math.sin(t * 1.3 + o.phase) * 0.35; o.rz = Math.sin(t * 0.9 + o.phase) * 0.12; o.ry = Math.sin(t * 0.5 + o.phase) * 0.5; }
           else if (k.name === 'watte') o.sy = 1 + Math.sin(t * 1.6 + o.phase) * 0.025;
         }

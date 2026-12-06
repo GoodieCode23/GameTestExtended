@@ -7,7 +7,8 @@
    Bausteine aus ../shared/einhorn/ (wie Einhorn Regenbogen): Welt, Einhorn, Dinge, Glitzer, Ton, Jubel, Design.
    Eigenes: tor.js (Zauber-Tor mit drei Tafeln), lernen.js (Aufgaben, Wiederholung, Tafeln malen).
 
-   Ablauf einer Runde: 3-2-1-Los → galoppieren → 6 Zauber-Tore → Finale (≈ 30 s) → Zielbogen → Ende mit Sternen.
+   Ablauf einer Runde: 3-2-1-Los → galoppieren → 6 Zauber-Tore → Finale (≈ 36 s) → Ritt zum Märchenschloss (das Schloss
+     vom Horizont kommt näher, das Einhorn reitet durchs leuchtende Tor hinein) → Ende mit Sternen.
      Zauber-Tor: Es kommt näher, das Einhorn bleibt stehen, ruhige Nachdenk-Musik, die Frage wird vorgelesen (oben auch
      als Text und Bild). Das Einhorn wartet, bis das Kind auf eine Tafel tippt (Computer: Klick, oder ← → und
      Leertaste, oder 1 2 3) – kein Zeitdruck. Dann galoppiert es durch das gewählte Tor.
@@ -34,10 +35,20 @@ import { ALLE_BUCHSTABEN, START_BUCHSTABEN, neueAufgabe, maleInhalt } from './le
 const THREE = window.THREE;
 const $ = (id) => document.getElementById(id);
 const TORE = 6, SPAWN_Z = -120, TURBO_DAUER = 6, MAGNET_DAUER = 7;
-const TOR_START = -95, TOR_HALT = -14, RUHE_NACH_TOR = 7, FINALE = 30, FINALE_RUHE = 7;
-/* gemütliches Tempo (wie „Einfach“ bei Einhorn Regenbogen), wird über die Runde etwas schneller */
-const LAUF = { v0: 9.5, v1: 11.5, luecke: [10, 15], portalAbstand: 110,
-  muster: { reihe: 3, bogen: 2, schlamm: 1.6, sprung: 0.5, leckerei: 2, schatz: 0.6, kraft: 0.5 } };
+const TOR_START = -95, TOR_HALT = -14, RUHE_NACH_TOR = 7, FINALE = 36, FINALE_RUHE = 7;
+/* Abschnitte zwischen zwei Toren (räumlich geplant – neue Sachen entstehen weit hinten und brauchen ≈ 10 s bis zum Einhorn):
+   - sobald das Einhorn zum Tor losläuft, entstehen die ersten Sachen FREI_HINTER_TOR Einheiten hinter dem Tor
+     → nach dem Durchlaufen ≈ 7 s freier Galopp, dann kommen sie an
+   - Sammel-Phase: SAMMELN Einheiten lang neue Sachen (≈ 13 s Sachen am Einhorn)
+   - die letzten FREI_VOR_TOR Einheiten vor dem nächsten Tor kommt nichts mehr → rund ums Tor alles frei */
+const SAMMELN = [115, 135], FREI_VOR_TOR = 58, FREI_HINTER_TOR = 70;
+/* gemütliches Tempo (wie „Einfach“ bei Einhorn Regenbogen), wird über die Runde etwas schneller.
+   In der Sammel-Phase dicht: viele Sachen, Schlamm, Portale, Magnete, Seifenblasen, Cupcakes */
+const LAUF = { v0: 9.5, v1: 11.5, luecke: [5, 9], portalAbstand: 65,
+  muster: { reihe: 2.4, bogen: 1.8, schlamm: 2.6, sprung: 1, leckerei: 2.6, schatz: 0.9, kraft: 1.4, doppel: 0, slalom: 0 } };
+/* Finale nach dem letzten Tor: noch dichter und schneller */
+const FIN = { luecke: [3, 6], portalAbstand: 40, tempo: 1.12,
+  muster: { reihe: 2, bogen: 2, schlamm: 2.4, sprung: 1.4, leckerei: 2.6, schatz: 1.4, kraft: 1.4, doppel: 1.2, slalom: 1 } };
 const FAECHER = { mathe: 'Zahlen', deutsch: 'Buchstaben' };
 /* Zauber-Stufen: jede gelöste Aufgabe schaltet etwas frei */
 const STUFEN = [null,
@@ -90,7 +101,7 @@ const S = {
   gesammelt: {}, zaehler: 0, zielZeit: 0, kam: 0, rekord: 0, glitzer: 0, huf: 0, horn: 0, versatz: 0,
   /* Zauber-Tore */
   tor: null, bisTor: 0, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, zuletzt: null, frageZu: -1,
-  ruhe: 0, finale: -1, turboWartet: false,
+  ruhe: 0, finale: -1, turboWartet: false, spawnVersatz: 0,
 };
 const E = { spur: 0, x: 0, y: 0, vy: 0, kipp: 0, flug: 0, puffer: 0 };
 
@@ -142,7 +153,7 @@ function groesse() {
 const zufall = (a, b) => a + Math.random() * (b - a);
 const spurZufall = () => Math.floor(Math.random() * 3) - 1;
 function setze(art, spur, dz = 0, y) {
-  const o = dinge.neu(art, spur * SPUR, SPAWN_Z - dz, y);
+  const o = dinge.neu(art, spur * SPUR, SPAWN_Z + S.spawnVersatz - dz, y);
   if (o && ARTEN[art].punkte > 0) S.maxMoeglich += ARTEN[art].punkte;
   return o;
 }
@@ -157,14 +168,20 @@ const MUSTER = {
   schatz() { const s = spurZufall(); if (Math.random() < 0.25) { for (let i = 0; i < 4; i++) setze('herz', s, i * 2.6); setze('krone', s, 4 * 2.6); return 12; } setze('diamant', s, 0); return 3; },
   kraft() { if (S.magnet > 0 || S.schild || S.turbo > 0) return MUSTER.leckerei(); setze(Math.random() < 0.5 ? 'magnet' : 'blase', spurZufall(), 0); return 3; },
   regen() { for (let i = 0; i < 4; i++) for (const s of [-1, 0, 1]) setze(i % 2 ? 'stern' : 'herz', s, i * 2.4, 2.3); return 10; },
+  /* zwei Schlammlöcher, eine Spur frei – mit Leckerei als Belohnung */
+  doppel() { const frei = spurZufall(); for (const s of andere(frei)) setze('schlamm', s, 0); setze(Math.random() < 0.5 ? 'cupcake' : 'lolli', frei, 0); return 4; },
+  /* Schlamm im Zickzack, Herzen in der freien Spur */
+  slalom() { let s = spurZufall(); for (let i = 0; i < 3; i++) { setze('schlamm', s, i * 9); const f = andere(s)[Math.floor(Math.random() * 2)]; setze('herz', f, i * 9); s = f === 0 ? (Math.random() < 0.5 ? -1 : 1) : 0; } return 22; },
 };
 function muster() {
   if (S.turbo > 1) return MUSTER.regen();
   if (S.t < 3) return MUSTER.reihe();
-  if (S.seitPortal > LAUF.portalAbstand * (S.finale > 0 ? 0.5 : 1)) return MUSTER.portal();
-  /* je höher die Zauber-Stufe, desto mehr Leckereien, Schätze und Sternen-Regen; im Finale das Beste */
+  const L = S.finale > 0 ? FIN : LAUF;
+  if (S.seitPortal > L.portalAbstand) return MUSTER.portal();
+  /* je höher die Zauber-Stufe, desto mehr Leckereien, Schätze, Sternen-Regen und ab Stufe 2 auch Doppel-Schlamm */
   const st = S.finale > 0 ? 6 : S.geloest;
-  const w = { ...LAUF.muster, leckerei: LAUF.muster.leckerei + st * 0.3, schatz: LAUF.muster.schatz + st * 0.25, regen: st >= 4 ? 0.4 + (st - 4) * 0.4 : 0, schlamm: S.finale > 0 ? 0.8 : LAUF.muster.schlamm };
+  const w = { ...L.muster, leckerei: L.muster.leckerei + st * 0.3, schatz: L.muster.schatz + st * 0.25, regen: st >= 4 ? 0.4 + (st - 4) * 0.4 : 0 };
+  if (S.finale <= 0 && st >= 2) w.doppel = 0.5 + (st - 2) * 0.2;
   let summe = 0;
   for (const k in w) summe += w[k];
   let r = Math.random() * summe;
@@ -271,9 +288,11 @@ function neuesTor(abstand) {
   const a = S.wiederholung || neueAufgabe(fach, { raum: stand.raum, buchstaben: stand.buchstaben, wissen: stand.wissen[fach], zuletzt: S.zuletzt });
   S.tor = { a, versuch: S.wiederholung ? 2 : 1, phase: 'kommt', zeit: 0 };
   S.wiederholung = null;
-  /* vor dem Tor kein Schlamm – das Kind soll sich auf die Antwort konzentrieren */
-  for (const o of [...dinge.liste]) if (o.art === 'schlamm' && o.z < -6) dinge.weg(o);
-  tor.zeige(a.tafeln, abstand != null ? -abstand : TOR_START);
+  /* rund ums Tor alles frei – normal liegt dort schon nichts, weil die letzten FREI_VOR_TOR Einheiten nichts mehr kommt;
+     was davor liegt, ist am Einhorn vorbei, bevor es am Tor anhält */
+  const z = abstand != null ? -abstand : TOR_START;
+  for (const o of [...dinge.liste]) if (o.z < z + 25) dinge.weg(o);
+  tor.zeige(a.tafeln, z);
   zeichneTore();
   ton.tor();
 }
@@ -293,6 +312,10 @@ function waehle(i) {
   if (!amTor() || i < 0 || i > 2) return;
   E.spur = i - 1;
   S.tor.phase = 'los';
+  /* die nächste Sammel-Phase beginnt jetzt: erste Sachen FREI_HINTER_TOR hinter dem Tor */
+  S.bisTor = zufall(SAMMELN[0], SAMMELN[1]) + FREI_VOR_TOR;
+  S.spawnVersatz = Math.max(0, tor.z - FREI_HINTER_TOR - SPAWN_Z);
+  S.abstand = 0;
   tor.markiere(i);
   $('frage-tipp').hidden = true;
   ton.spur(); ton.sprung();
@@ -362,9 +385,9 @@ function auswerten() {
   speichern();
   S.tor = null;
   S.frageZu = TEST_SCHNELL() ? 0.05 : 2.6;
-  /* hinter dem Tor erst mal frei galoppieren: 7 s ohne Sachen */
+  /* hinter dem Tor erst mal frei galoppieren (die ersten Sachen liegen weit hinten, siehe waehle); der Turbo wartet so lange */
   S.ruhe = RUHE_NACH_TOR;
-  S.bisTor = S.wiederholung ? 34 : zufall(95, 120);
+  if (S.wiederholung) S.bisTor = FREI_VOR_TOR;   // zweiter Versuch gleich – ohne Sachen dazwischen
   ton.musik(true, { art: 'galopp', stufe: S.geloest });
   if (S.erledigt >= TORE) startFinale();
   zeichneTore();
@@ -383,7 +406,7 @@ function zauberStufe(n) {
 /* Finale nach dem letzten Tor: erst Jubel und freie Bahn, dann Regenbogen-Turbo und jede Menge Sachen bis zum Schloss */
 function startFinale() {
   S.finale = FINALE;
-  S.ruhe = FINALE_RUHE;
+  S.ruhe = FINALE_RUHE;   // der Turbo startet, wenn die ersten Sachen da sind
   S.turboWartet = true;
   S.bogen = 7;
   setTimeout(() => { if (S.phase === 'lauf') banner('🏰 Finale!', 'Sammle alles bis zum Schloss!'); }, TEST_SCHNELL() ? 0 : 2600);
@@ -472,18 +495,65 @@ function schlammTreffer() {
   plus(abzug ? `Platsch! −${abzug}` : 'Platsch!', p.x, p.y, 'minus');
 }
 
+/* Ziel ist das Märchenschloss vom Horizont: nach dem Finale galoppiert das Einhorn darauf zu (die letzten Sachen
+   kommen noch), vor dem Tor wird es langsamer, das Tor leuchtet, es trabt hinein – Feuerwerk über dem Schloss */
+const tuerZ = () => welt.schloss.position.z + welt.TUER_Z;
+const SCHLOSS_HALT = -16;
+const SCHLOSS_START = -400, SCHLOSS_VOR = -170, SCHLOSS_ENDE = -125;   // Schloss: am Anfang, nach dem 6. Tor, am Ende des Finales   // hier bleibt das Schloss stehen, die letzten Meter läuft das Einhorn selbst (Kamera bleibt)
 function zielErreicht() {
-  S.phase = 'ziel'; S.ausgang = 'ziel'; S.zielZeit = 0; S.zielDurch = false;
+  S.phase = 'ziel'; S.ausgang = 'ziel'; S.zielZeit = 0; S.zielDurch = false; S.imSchloss = false; S.tuer = 0; S.einhornZ = 0;
   if (S.turbo > 0) turboEnde();
-  welt.ziel.visible = true;
-  welt.ziel.position.set(0, 0, -Math.max(18, S.v * 1.6));
+  banner('🏰 Auf zum Märchenschloss!', 'Gleich bist du da!');
 }
 function durchsZiel() {
   S.zielDurch = true;
+  S.suessRegen = true; S.regenUhr = 0; S.regenKlang = 0;   // im Ziel regnet es Süßigkeiten (Wunsch einer Spielerin)
   ton.ziel(); ton.musik(false);
-  banner('🏁 Geschafft!', `${S.gleich} von ${TORE} Toren gleich richtig`);
-  for (let i = 0; i < 4; i++) setTimeout(() => funken.spruehen(E.x + zufall(-3, 3), 3 + Math.random() * 2, -4 - Math.random() * 4, { n: 40, farben: REGENBOGEN, tempo: 6, hoch: 2, groesse: 0.6, leben: 1.4, schwere: 3, welt: false }), i * 280);
+  banner('🏰 Angekommen!', `${S.gleich} von ${TORE} Toren gleich richtig`);
   $('steuerung-links').hidden = $('steuerung-rechts').hidden = true;
+  E.spur = 0;
+}
+/* Süßigkeiten-Regen im Ziel: Herzen, Sterne, Cupcakes, Lollis, Glitzersteine und ab und zu ein Krönchen fallen vom
+   Himmel zwischen Kamera und Schloss, hüpfen auf dem Boden und verschwinden nach ein paar Sekunden.
+   Es sind die Sachen von der Strecke (dinge.js), nur zum Anschauen – sie zählen nicht als Punkte. */
+const REGEN = ['herz', 'herz', 'herz', 'stern', 'stern', 'cupcake', 'cupcake', 'lolli', 'lolli', 'diamant', 'krone'];
+function suessRegen(dt) {
+  const hoch = innerWidth < innerHeight, breit = hoch ? 6.5 : 12;
+  S.regenUhr -= dt;
+  while (S.regenUhr <= 0) {
+    S.regenUhr += hoch ? 0.065 : 0.042;   // quer ist die Fläche breiter
+    const zMin = Math.max(welt.schloss.position.z + 7, -16);
+    const o = dinge.neu(REGEN[Math.floor(Math.random() * REGEN.length)], zufall(-breit, breit), zufall(zMin, hoch ? 4 : 10), zufall(13, 22));
+    if (!o) break;
+    Object.assign(o, { regen: true, gezogen: true, vy: -zufall(1.5, 4), leben: 0, ry: Math.random() * 6.28, rx: zufall(-0.4, 0.4) });
+  }
+  S.regenKlang -= dt;
+  for (let i = dinge.liste.length - 1; i >= 0; i--) {
+    const o = dinge.liste[i];
+    if (!o.regen) continue;
+    o.leben += dt;
+    o.vy -= 8 * dt; o.y += o.vy * dt;
+    if (o.y < 0.45) {
+      o.y = 0.45;
+      if (o.vy < -2.5 && S.regenKlang <= 0 && S.phase === 'ziel') { ton.sammeln(o.art, Math.floor(Math.random() * 6)); S.regenKlang = 0.28; }
+      o.vy = o.vy < -1.5 ? -o.vy * 0.42 : 0;
+    }
+    if (o.schatten) o.schatten.s = Math.max(0.3, 1.1 - o.y * 0.08);
+    if (o.leben > 4.5) { o.alter = 0.6 * Math.max(0.01, 1 - (o.leben - 4.5) * 2); if (o.leben > 5) dinge.weg(o); }   // dinge.js blendet über alter aus
+  }
+}
+
+function insSchloss() {
+  S.imSchloss = true;
+  ton.turbo();
+  funken.spruehen(0, 1.6, tuerZ() - 0.5, { n: 90, farben: ['#fff3a8', '#ffffff', '#ff9ad5', '#c79bff'], tempo: 5, hoch: 2.5, groesse: 0.55, leben: 1.4, schwere: 1.5, streu: 1.5 });
+  /* Feuerwerk über den Türmen */
+  for (let i = 0; i < 6; i++) setTimeout(() => {
+    if (S.phase !== 'ziel' && S.phase !== 'ende') return;
+    const z = welt.schloss.position.z;
+    funken.spruehen(zufall(-14, 14), 22 + Math.random() * 14, z - 2, { n: 60, farben: REGENBOGEN, tempo: 9, hoch: 2, groesse: 1.1, leben: 1.6, schwere: 3, streu: 0.5 });
+    ton.sammeln('diamant');
+  }, (TEST_SCHNELL() ? 0 : 250) + i * 420);
 }
 
 /* ---------- Spielschleife ---------- */
@@ -530,23 +600,29 @@ function update(dt) {
   const fortschritt = S.finale > 0 ? Math.min(1, (S.erledigt + 1 - S.finale / FINALE) / (TORE + 1)) : Math.min(1, S.erledigt / (TORE + 1));
   let vZiel = 3;
   if (S.phase === 'lauf') {
-    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt + S.geloest * 0.35) * (S.turbo > 0 ? 1.3 : 1) * S.bremse;
+    vZiel = (LAUF.v0 + (LAUF.v1 - LAUF.v0) * fortschritt + S.geloest * 0.35) * (S.turbo > 0 ? 1.3 : 1) * (S.finale > 0 ? FIN.tempo : 1) * S.bremse;
     if (S.tor && S.tor.phase === 'frage') vZiel = 0;
     else if (S.tor && S.tor.phase === 'kommt' && tor.z > TOR_HALT - 14) vZiel = Math.min(vZiel, 5);
   } else if (S.phase === 'zaehlen') vZiel = S.zaehler < 0.9 ? LAUF.v0 * 0.7 : 0;
-  else if (S.phase === 'ziel') vZiel = S.zielDurch ? 3.5 : LAUF.v1;
+  else if (S.phase === 'ziel') vZiel = tuerZ() >= SCHLOSS_HALT - 0.2 ? 0 : tuerZ() > SCHLOSS_HALT - 28 ? 4.5 : LAUF.v1 * FIN.tempo;
   else vZiel = 0;
   S.v += (vZiel - S.v) * Math.min(1, dt * (S.tor && S.tor.phase === 'frage' ? 2.6 : S.tor && S.tor.phase === 'los' ? 2.4 : 1.6));
   S.bremse = Math.min(1, S.bremse + dt * 0.3);
-  const weg = S.v * dt;
+  let weg = S.v * dt;
+  if (S.phase === 'ziel') weg = Math.min(weg, Math.max(0, SCHLOSS_HALT - tuerZ()));   // das Schloss bleibt vor dem Einhorn stehen
 
-  /* neue Muster – nicht, solange ein Tor unterwegs ist */
-  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && !S.tor && S.ruhe <= 0 && (S.finale > 0 || S.erledigt < TORE)) {
+  /* neue Muster: nur in der Sammel-Phase – nicht in der Ruhe nach dem Tor, nicht kurz vor dem nächsten Tor */
+  const ohneTore = !!(window.SPIEL && window.SPIEL.ohneTore);
+  const sammeln = S.finale > 0 || (S.erledigt < TORE && (S.bisTor > FREI_VOR_TOR || ohneTore));
+  const torFrei = !S.tor || S.tor.phase === 'los';
+  if (S.spawnVersatz > 0) S.spawnVersatz = Math.max(0, S.spawnVersatz - weg);   // neue Sachen wieder ganz hinten
+  if (S.phase === 'lauf' && !(window.SPIEL && window.SPIEL.ruhe) && torFrei && sammeln) {
     S.abstand -= weg; S.seitPortal += weg;
-    if (S.abstand <= 0) S.abstand = muster() + zufall(LAUF.luecke[0], LAUF.luecke[1]);
+    const L = S.finale > 0 ? FIN : LAUF;
+    if (S.abstand <= 0) S.abstand = muster() + zufall(L.luecke[0], L.luecke[1]);
   }
-  /* nächstes Tor */
-  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !S.turboWartet && !(window.SPIEL && window.SPIEL.ohneTore)) {
+  /* nächstes Tor: der Abstand zählt erst nach der Ruhe und nicht im Turbo */
+  if (S.phase === 'lauf' && !S.tor && S.erledigt < TORE && S.turbo <= 0 && !S.turboWartet && !ohneTore) {
     S.bisTor -= weg;
     if (S.bisTor <= 0) neuesTor();
   }
@@ -584,23 +660,35 @@ function update(dt) {
   if (S.phase === 'ziel' && S.zielDurch && E.y === 0 && S.zielZeit > 0.3 && S.zielZeit < 2.2) { E.vy = 8; E.y = 0.001; }
 
   const rutschDreh = S.rutsch > 0 ? glatt(1 - S.rutsch / 0.9) * Math.PI * 2 : 0;
-  einhorn.group.position.set(E.x + (S.rutsch > 0 ? Math.sin(S.rutsch * 18) * 0.12 : 0), E.y, 0);
+  einhorn.group.position.set(E.x + (S.rutsch > 0 ? Math.sin(S.rutsch * 18) * 0.12 : 0), E.y, S.einhornZ || 0);
   einhorn.group.rotation.set(0, rutschDreh - vx * 0.015, E.kipp);
-  einhorn.group.visible = !(S.unverwundbar > 0 && S.rutsch <= 0 && Math.floor(t * 10) % 2 === 0 && S.phase === 'lauf');
-  einhorn.update(dt, { tempo: S.v, luft: E.flug < 0.5 ? Math.min(1, E.y * 3) : 0, flug: E.flug, sitzen: 0, t });
+  einhorn.group.visible = !S.imSchloss && !(S.unverwundbar > 0 && S.rutsch <= 0 && Math.floor(t * 10) % 2 === 0 && S.phase === 'lauf');
+  einhorn.update(dt, { tempo: S.zielDurch && !S.imSchloss ? 4 : S.v, luft: E.flug < 0.5 ? Math.min(1, E.y * 3) : 0, flug: E.flug, sitzen: 0, t });
   einhorn.schild(S.schild);
   if (S.schild) einhorn.schildMesh.scale.setScalar(1 + Math.sin(t * 5) * 0.03);
   einhorn.dreck(S.dreck);
-  schatten.position.set(E.x, 0.03, 0.05);
+  schatten.position.set(E.x, 0.03, 0.05 + (S.einhornZ || 0));
+  schatten.visible = !S.imSchloss;
   const hoch = Math.min(1, E.y * 0.35);
   schatten.scale.set(1.9 * (1 - hoch * 0.4), 1, 3 * (1 - hoch * 0.4));
   schatten.material.opacity = 0.38 * (1 - hoch * 0.6);
 
   /* Welt, Dinge, Tor */
   welt.update(dt, weg, t);
-  welt.fortschritt(fortschritt);
+  /* Märchenschloss: kommt während des ganzen Spiels stetig näher – mit einem Teil des Tempos (weit weg = langsam, wie
+     echte Ferne), nie weiter als bis zur Marke für das nächste Tor; am Tor steht es still. Nach dem Finale reitet das
+     Einhorn mit vollem Tempo hin. Insgesamt wächst es so auf etwa das Dreifache. */
+  const sz = welt.schloss.position;
+  if (S.phase === 'ziel') sz.z += weg + Math.max(0, SCHLOSS_ENDE - sz.z) * Math.min(1, dt * 0.8);   // war es noch weit weg, holt es auf
+  else if (S.phase === 'lauf' || S.phase === 'zaehlen') {
+    const marke = S.finale > 0 ? SCHLOSS_ENDE : SCHLOSS_START + (SCHLOSS_VOR - SCHLOSS_START) * Math.min(TORE, S.erledigt + 1) / TORE;
+    sz.z = Math.min(marke, sz.z + weg * (S.finale > 0 ? 0.3 : 0.22));
+  }
+  /* weit weg größer, damit die Türme über die Hügel ragen – auf dem Bildschirm wächst es trotzdem stetig (bis ≈ doppelt) */
+  welt.schloss.scale.setScalar(sz.z < SCHLOSS_ENDE ? 1.5 + Math.min(1, (SCHLOSS_ENDE - sz.z) / (SCHLOSS_ENDE - SCHLOSS_START)) * 1.6 : 1.5);
   welt.turbo(Math.max(Math.min(1, Math.max(0, S.turbo) * 2), zst >= 4 ? 0.25 + (zst - 4) * 0.1 : 0) * (S.phase === 'lauf' ? 1 : 0));
   dinge.update(dt, weg, t);
+  if (S.suessRegen) suessRegen(dt);
   tor.update(dt, weg, t);
   if (laeuft()) pruefe(dt, weg);
 
@@ -636,9 +724,14 @@ function update(dt) {
   /* Ziel und Ende */
   if (S.phase === 'ziel') {
     S.zielZeit += dt;
-    if (!S.zielDurch && welt.ziel.position.z > -0.5) { durchsZiel(); S.zielZeit = 0; }
-    if (S.zielDurch) S.kam = Math.max(0, S.kam - dt * 0.6);
-    if (S.zielDurch && (S.zielZeit > 3.2 || TEST_SCHNELL())) zeigeEnde();
+    if (!S.zielDurch && tuerZ() > SCHLOSS_HALT - 8) { durchsZiel(); S.zielZeit = 0; }
+    if (S.zielDurch) { S.tuer = Math.min(1, S.tuer + dt * 1.2); welt.tuer(S.tuer); }
+    /* steht das Schloss, trabt das Einhorn selbst durchs leuchtende Tor */
+    if (S.zielDurch && !S.imSchloss && tuerZ() >= SCHLOSS_HALT - 0.2 && S.zielZeit > 0.4) {
+      S.einhornZ -= dt * 4;
+      if (S.einhornZ <= tuerZ() + 0.5) { insSchloss(); S.zielZeit = 0; }
+    }
+    if (S.imSchloss && (S.zielZeit > 3.6 || TEST_SCHNELL())) zeigeEnde();
   }
   if (S.phase === 'zaehlen' || S.phase === 'lauf') S.kam = Math.min(1, S.kam + dt / 1.3);
 
@@ -651,7 +744,7 @@ function pruefe(dt, weg) {
   const koerperY = E.y + 1.0, k = 1 - Math.exp(-dt * 8);
   for (let i = dinge.liste.length - 1; i >= 0; i--) {
     const o = dinge.liste[i];
-    if (!o) continue;
+    if (!o || o.regen) continue;   // Süßigkeiten-Regen im Ziel: nur zum Anschauen
     const zAlt = o.z - weg;
     if (o.art === 'schlamm') {
       if (!o.getroffen && S.phase === 'lauf' && zAlt < 1.2 && o.z > -1.2 && Math.abs(o.x - E.x) < 1.15 && E.y < 0.4 && E.flug < 0.3) { o.getroffen = true; schlammTreffer(); }
@@ -670,7 +763,7 @@ function pruefe(dt, weg) {
   }
 }
 
-const wack = new THREE.Vector3();
+const wack = new THREE.Vector3(), schlossPos = new THREE.Vector3(), schlossBlick = new THREE.Vector3();
 function kamera(dt, t) {
   const m = glatt(S.kam);
   const a = 0.6 + Math.sin(t * 0.25) * 0.28;
@@ -680,7 +773,15 @@ function kamera(dt, t) {
   S.torBlick = (S.torBlick || 0) + (torBlick - (S.torBlick || 0)) * Math.min(1, dt * 2);
   zielPos.set(fx + (E.x * 0.55 - fx) * m, 1.9 + (KAM.y + E.y * 0.35 + E.flug * 0.9 - 1.9) * m, fz + (KAM.z - fz) * m);
   zielBlick.set(E.x + (E.x * 0.7 - E.x) * m, 1.5 + E.y * 0.5 + (KAM.blickY + S.torBlick + E.y * 0.4 + E.flug * 0.8 - 1.5 - E.y * 0.5) * m, -0.6 + (KAM.blickZ + 0.6) * m);
-  const k = 1 - Math.exp(-dt * 7);
+  /* am Schloss: Kamera fährt zurück und hoch, damit das ganze Schloss mit den Türmen im Bild ist */
+  const amSchloss = S.phase === 'ziel' || (S.phase === 'ende' && S.ausgang === 'ziel');
+  const sch = amSchloss ? glatt(Math.min(1, Math.max(0, (tuerZ() + 50) / 30))) : 0;
+  if (sch > 0) {
+    const hoch = innerWidth < innerHeight;   // hochkant: etwas näher (die Straße endet bei z = 18), Blick nach oben
+    zielPos.lerp(schlossPos.set(0, hoch ? 7 : 9, hoch ? 14 : 22), sch);
+    zielBlick.lerp(schlossBlick.set(0, hoch ? 15 : 14, tuerZ() - 8), sch);
+  }
+  const k = 1 - Math.exp(-dt * (sch > 0 ? 2.2 : 7));
   camPos.lerp(zielPos, k); camBlick.lerp(zielBlick, k);
   camera.position.copy(camPos);
   if (S.wackeln > 0) { wack.set(Math.random() - 0.5, Math.random() - 0.5, 0).multiplyScalar(S.wackeln * 0.35); camera.position.add(wack); }
@@ -760,7 +861,7 @@ function zeigeStart() {
   $('turbo-rand').classList.remove('an');
   ton.musik(false);
   dinge.leeren(); tor.verstecke();
-  welt.ziel.visible = false;
+  welt.ziel.visible = false; welt.tuer(0); welt.schloss.position.z = SCHLOSS_START; S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false; S.ausgang = null;
   E.spur = 0; E.y = 0; E.vy = 0; S.turbo = 0; S.schild = false; S.magnet = 0; S.tor = null;
   /* im Menü steht das Einhorn und bewegt sich nur sanft – wenige Bilder/s schonen den Akku */
   loop.setMaxFps(12);
@@ -794,15 +895,16 @@ function starten() {
   if (!['menu', 'ende'].includes(S.phase)) return;
   Object.assign(S, {
     phase: 'zaehlen', ausgang: null, t: 0, punkte: 0, anzeige: 0, maxMoeglich: 0,
-    bremse: 1, abstand: 22, seitPortal: LAUF.portalAbstand * 0.55, turbo: 0, magnet: 0, schild: false, bogen: 0, serie: 0, portale: 0,
+    bremse: 1, abstand: 0, seitPortal: LAUF.portalAbstand * 0.55, turbo: 0, magnet: 0, schild: false, bogen: 0, serie: 0, portale: 0,
     schlammTreffer: 0, sammelSerie: 0, unverwundbar: 0, rutsch: 0, dreck: 0, gesammelt: {}, zaehler: TEST_SCHNELL() ? 0.001 : 3.4,
     zielZeit: 0, zielDurch: false,
-    tor: null, bisTor: 48, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, frageZu: -1,
-    ruhe: 0, finale: -1, turboWartet: false,
+    tor: null, bisTor: zufall(SAMMELN[0], SAMMELN[1]) * 0.8 + FREI_VOR_TOR, erledigt: 0, gleich: 0, geloest: 0, ergebnisse: [], wiederholung: null, frageZu: -1,
+    ruhe: 0, finale: -1, turboWartet: false, spawnVersatz: 25,   // die ersten Sachen etwas näher, damit es gleich losgeht
   });
   Object.assign(E, { spur: 0, y: 0, vy: 0, flug: 0, puffer: 0 });
   dinge.leeren(); funken.leeren(); matsch.leeren(); tor.verstecke();
-  welt.ziel.visible = false;
+  welt.ziel.visible = false; welt.tuer(0); welt.schloss.position.z = SCHLOSS_START;
+  S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false;
   for (const k in alt) delete alt[k];
   zeichneTore();
   versteckeFrage();
@@ -846,7 +948,7 @@ function zeigeEnde() {
   $('ende-rekord').innerHTML = neu ? `<span class="neu-rekord">🎉 Neuer Rekord bei ${FAECHER[stand.fach]}!</span>` : (S.rekord ? `Dein Rekord: ${S.rekord}` : '');
   if (neu) { S.rekord = S.punkte; setTimeout(() => ton.rekord(), 1500); }
   kit.show('ende');
-  loop.setMaxFps(15);
+  loop.setMaxFps(S.suessRegen ? 30 : 15);   // hinter dem Ende-Fenster regnet es weiter
   sprich(S.gleich === TORE ? 'Zauberhaft! Alles gleich richtig!' : `Geschafft! ${S.gleich} von ${TORE} gleich richtig.`);
   konfetti(innerWidth / 2, innerHeight * 0.3, { n: 40, streu: 1.6 });
   setTimeout(() => konfetti(innerWidth * 0.3, innerHeight * 0.4, { n: 24 }), 400);
@@ -878,11 +980,18 @@ window.SPIEL = {
     dinge: dinge ? dinge.liste.length : 0, ausgang: S.ausgang,
     tor: S.tor ? { phase: S.tor.phase, versuch: S.tor.versuch, richtig: S.tor.a.richtig, art: S.tor.a.art, text: S.tor.a.text, z: tor.z } : null,
     erledigt: S.erledigt, gleich: S.gleich, geloest: S.geloest, ergebnisse: S.ergebnisse.map((e) => ({ ...e })), wiederholung: !!S.wiederholung,
-    ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt,
+    ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt, bisTor: S.bisTor,
+    umTor: S.tor && dinge ? dinge.liste.filter((o) => Math.abs(o.z - tor.z) < 25).length : 0,
+    imSchloss: !!S.imSchloss, regen: dinge ? dinge.liste.filter((o) => o.regen).length : 0, zielDurch: !!S.zielDurch, tuerZ: welt ? tuerZ() : 0,
+    vorne: dinge ? dinge.liste.reduce((m, o) => (o.z < 0 ? Math.min(m, -o.z) : m), 999) : 999,
+    nah: dinge ? dinge.liste.filter((o) => o.z < 0 && o.z > -55).length : 0,
   }),
   /* Bildschirmpunkt der Tafel i (0 … 2) – zum Antippen im Test */
   tafelPunkt(i) { return bildschirm(...tor.tafelWelt(i, new THREE.Vector3()).toArray()); },
   leeren() { dinge.leeren(); },
+  /* gleich zum Schloss reiten (Fotos auf anderen Größen) */
+  zumSchloss() { S.erledigt = TORE; S.tor = null; welt.schloss.position.z = -75; zielErreicht(); },
+  schlossZ: () => welt.schloss.position.z,
   finaleVor(s) { if (S.finale > 0) S.finale = Math.max(0.05, S.finale - s); },
   /* Zauber-Tor sofort aufstellen, abstand Einheiten vor dem Einhorn */
   torJetzt(abstand = 40) { S.bisTor = 0; neuesTor(abstand); },

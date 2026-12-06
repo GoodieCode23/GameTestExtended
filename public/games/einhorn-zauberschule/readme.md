@@ -57,7 +57,11 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
    - **Zweimal falsch:**
      - Das Spiel zeigt die Lösung.
      - Die Aufgabe zählt als geübt (💜) und kommt in späteren Runden öfter.
-   - **Hinter dem Tor** gibt es 7 Sekunden lang keine Sachen auf der Strecke, nur freien Galopp. Vor einem Tor liegt kein Schlamm.
+   - **Abschnitte zwischen zwei Toren:**
+     - Hinter dem Tor gibt es etwa 7 s freien Galopp ohne Sachen.
+     - Dann kommt eine **Sammel-Phase** von etwa 13 s. Dort ist viel los: Herzen, Sterne, Cupcakes, Lollis, Portale, Magnete, Seifenblasen und mehr Schlammlöcher. Ab Zauber-Stufe 2 gibt es auch Doppel-Schlamm.
+     - Die letzten etwa 3 s vor dem nächsten Tor sind frei, damit **rund ums Tor nichts liegt**.
+     - Geplant wird nach Strecke, nicht nach Zeit. Neue Sachen entstehen weit hinten und werden sanft eingeblendet. Die ersten entstehen schon, wenn das Einhorn zum Tor losläuft, gut 70 Einheiten hinter dem Tor.
    - **Zauber-Stufen:** Jede gelöste Aufgabe macht das Spiel bunter, schneller und lustiger. Bei jeder Stufe erscheint ein Banner.
 
      | Stufe | Freischaltung |
@@ -72,11 +76,26 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
      - Mit jeder Stufe wird das Einhorn etwas schneller.
      - Es gibt mehr Leckereien und Schätze.
      - Die Galopp-Musik wird schneller und voller: ab Stufe 2 Klatscher, ab 3 Glöckchen, ab 5 eine zweite Stimme.
-4. **Finale nach dem letzten Tor (etwa 30 s):**
-   - Zuerst kommen Jubel, Feuerwerk und 7 Sekunden freie Bahn.
-   - Dann folgen der Regenbogen-Turbo und jede Menge Sachen mit allen Effekten bis zum Schloss.
-5. **Ziel:**
-   - Nach dem Finale läuft das Einhorn durch den Zielbogen.
+4. **Finale nach dem letzten Tor (etwa 36 s):**
+   - Zuerst kommen Jubel, Feuerwerk und etwa 7 s freie Bahn.
+   - Dann folgt das **intensivste Stück** der Runde:
+     - Regenbogen-Turbo;
+     - etwa 12 % schneller;
+     - doppelt so dicht wie die Sammel-Phase, mit Portalen, Schätzen, Doppel-Schlamm und Schlamm-Slalom;
+     - alle Effekte an, bis zum Schloss.
+5. **Ziel ist das Märchenschloss vom Horizont:**
+   - Das Schloss am Horizont kommt **während des ganzen Spiels stetig näher**:
+     - Es bewegt sich mit einem Teil des Tempos. Weit weg wirkt es dadurch langsam, wie echte Ferne.
+     - Am Tor steht es still, und es kommt nie weiter als bis zur Marke für das nächste Tor.
+     - Am Anfang ist es größer gebaut, damit die Türme über die Hügel ragen. Auf dem Bildschirm wächst es trotzdem stetig, bis zum Ende des Finales etwa auf das Doppelte.
+   - Nach dem Finale galoppiert das Einhorn etwa 10 s darauf zu und sammelt die letzten Sachen ein. Das Schloss wird immer größer.
+   - Vor dem Schloss wird das Einhorn langsamer. Das Schloss bleibt stehen, das Tor leuchtet golden, und die Kamera fährt zurück, damit das ganze Schloss im Bild ist.
+   - Das Einhorn trabt selbst durch das Tor hinein. Es gibt einen Glitzerregen und Feuerwerk über den Türmen.
+   - **Süßigkeiten-Regen** (Wunsch einer Spielerin):
+     - Ab der Ankunft fallen Herzen, Sterne, Cupcakes, Lollis, Glitzersteine und ab und zu Krönchen vom Himmel und hüpfen auf dem Boden.
+     - Dazu klingelt es leise.
+     - Es regnet auch hinter dem Ende-Fenster weiter.
+     - Die Süßigkeiten sind nur zum Anschauen und zählen nicht als Punkte.
    - Das Ende-Fenster zeigt Sterne: 6 gleich richtig ⭐⭐⭐, ab 4 ⭐⭐, sonst ⭐.
    - Dazu Punkte und die Liste der Tore (⭐ 4, 💜 7 …).
 
