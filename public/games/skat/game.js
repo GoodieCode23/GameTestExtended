@@ -12,6 +12,7 @@ import * as R from './regeln.js';
 import * as KI from './ki.js';
 import { karteEl, SYMBOL } from './karten.js';
 import { thomasSvg, gesichtSvg } from './figuren.js';
+import * as E from './effekte.js';
 
 const $ = (id) => document.getElementById(id);
 const NAMEN = ['Du', 'Lisa', 'Max'];
@@ -19,6 +20,7 @@ const DATIV = ['dir', 'Lisa', 'Max'];
 const SPIELE = 12;
 const TEST = () => window.SPIEL || {};
 const schnell = () => !!TEST().schnell;
+E.setzeAn(() => !schnell());
 
 const kit = startKit({
   key: 'skat', orientation: 'any', saveKey: 'skat_v1',
@@ -304,16 +306,26 @@ function spielWaehlen(hand) {
 }
 
 /* ---------- Stiche ---------- */
+/* wo liegt die Karte vorher? (für den Flug in die Mitte) */
+function kartenOrt(p, k) {
+  if (!E.bewegung()) return null;
+  const el = p === 0 ? $('hand').querySelector(`[data-k="${k}"]`)
+    : D.offen === p ? $(`sitz${p}`).querySelector(`.rueckseiten [data-k="${k}"]`)
+      : [...$(`sitz${p}`).querySelectorAll('.rueckseiten .karte')].pop();
+  return el ? el.getBoundingClientRect() : null;
+}
 function legen(p, k) {
+  const von = kartenOrt(p, k);
   D.hand[p] = D.hand[p].filter((x) => x !== k);
   if (D.stich.length && R.bedienfarbe(k, D.spiel) !== R.bedienfarbe(D.stich[0].karte, D.spiel)) D.fehl[p].add(R.bedienfarbe(D.stich[0].karte, D.spiel));
   D.stich.push({ spieler: p, karte: k });
   D.gespielt.add(k);
   const slot = document.createElement('div');
   slot.className = `slot p${p}`;
-  const c = karteEl(k); c.classList.add('neu');
+  const c = karteEl(k);
   slot.appendChild(c);
   $('mitte').appendChild(slot);
+  if (von) E.flug(slot, von, p === 1 ? -35 : p === 2 ? 35 : 0); else c.classList.add('neu');
   ton.karte();
   if (p === 0) zeichneHand(); else zeichneSitze();
 }
@@ -339,8 +351,14 @@ function kiKontext(p) {
     niveau: kiNiveau(p), rnd: D.kiRnd, salz: D.salz };
 }
 async function stichEinsammeln(g) {
-  await warte(950);
+  await warte(650);
+  /* die stechende Karte leuchtet auf, dann fliegt der Stich zum Gewinner */
+  const sieger = document.querySelector(`#mitte .slot.p${g}`);
+  if (sieger && E.bewegung()) sieger.classList.add('sieger');
+  await warte(330);
   document.querySelectorAll('#mitte .slot').forEach((s) => s.classList.add(`weg-${g}`));
+  const n = R.augen(D.stich.map((x) => x.karte));
+  if (n > 0) E.punkteFlug(g === 0 ? $('thomas') : $(`sitz${g}`).querySelector('.avatar'), `+${n}`, g === 0 ? 'meins' : '');
   ton.stich();
   await warte(420);
   document.querySelectorAll('#mitte .slot').forEach((s) => s.remove());
@@ -422,7 +440,8 @@ function zeigeErgebnis({ zeile, klasse, meldung }) {
   }).join('');
   const letztes = liste.zeilen.length >= SPIELE;
   $('erg-weiter').textContent = letztes ? '🏁 Liste abschließen' : '▶ Nächstes Spiel';
-  if (klasse === 'gewonnen') sound.gewonnen(); else sound.falsch();
+  if (klasse === 'gewonnen') { sound.gewonnen(); E.konfetti(zeile.allein === 0 ? 70 : 35); } else sound.falsch();
+  if (meldung && E.bewegung()) { $('niveau').classList.remove('blitz'); void $('niveau').offsetWidth; $('niveau').classList.add('blitz'); }
   kit.show('ergebnis');
 }
 function listenTabelle(el) {
@@ -451,17 +470,19 @@ async function spieleListe() {
     neuesSpiel();
     $('mitte').querySelectorAll('.slot').forEach((s) => s.remove());
     zeichneHand(); zeichneSitze(); zeigeSkat(false); zeigeSpielinfo(); zeichneStand();
-    await warte(500);
+    await warte(Math.max(500, austeilen()));
     await reizen();
     if (D.allein < 0) {
       D.spiel = { art: 'ramsch' };
       kit.toast('Alle haben gepasst – Ramsch!', 2200);
-      await warte(900);
+      E.ansage(`${symbolText(D.spiel)}<b>Ramsch</b><small>jeder für sich</small>`);
+      await warte(E.bewegung() ? 1450 : 900);   // Ansage ausklingen lassen
     } else {
       await alleinspielerEntscheidet();
       zeigeSpielinfo();
       blase(D.allein, R.spielname(D.spiel), 2000);
-      await warte(700);
+      E.ansage(`${symbolText(D.spiel)}<b>${R.spielname(D.spiel)}</b><small>${D.allein === 0 ? 'Du spielst' : `${NAMEN[D.allein]} spielt`}</small>`);
+      await warte(E.bewegung() ? 1450 : 700);
     }
     zeichneHand();
     await spielen();
@@ -495,6 +516,7 @@ function listeBeenden() {
   speichern();
   kit.setState('end');
   kit.show('ende');
+  if (platz === 1) E.konfetti(120);
   $('hud').hidden = true; $('spielinfo').innerHTML = ''; panelZu();
 }
 
@@ -524,6 +546,21 @@ knopf('[data-action="naechstes"]', () => { kit.show(null); if (weiterNachErgebni
 knopf('[data-action="liste"]', () => { listenTabelle($('liste-tabelle')); listeZurueck = 'ergebnis'; kit.show('liste'); });
 knopf('[data-action="liste-zu"]', () => kit.show(listeZurueck || null));
 addEventListener('resize', () => { if (D) zeichneHand(); });
+
+/* Austeilen: Pakete 3 – Skat – 4 – 3, beginnend bei Vorhand; die Karten fliegen vom Geber */
+function austeilen() {
+  const karten = [[...$('hand').children], [...$('sitz1').querySelectorAll('.rueckseiten .karte')], [...$('sitz2').querySelectorAll('.rueckseiten .karte')]];
+  const reihe = [D.vh, D.mh, D.hh];
+  const packen = [];
+  [[0, 3], [3, 7], [7, 10]].forEach(([a, b], i) => {
+    packen.push(reihe.flatMap((p) => karten[p].slice(a, b)));
+    if (i === 0) packen.push([...$('skat').children]);
+  });
+  return E.austeilen(D.geber === 0 ? $('thomas') : $(`sitz${D.geber}`).querySelector('.avatar'), packen, ton.karte);
+}
+
+/* Staub im Lampenlicht */
+E.staub($('tisch'));
 
 /* Figuren: Thomas von hinten, Lisa und Max als Brustbild */
 $('thomas').innerHTML = thomasSvg();
