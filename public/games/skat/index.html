@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script src="../shared/zoom-schutz.js"></script>
+<script src="../shared/game-test.js"></script>
+<link rel="stylesheet" href="../shared/kit/theme.css">
+<title>Skat</title>
+<style>
+/* Skat: grüner Filztisch, französisches Turnierblatt (Vierfarben), zwei Computer-Spieler */
+:root {
+  --gt-sky-1: #1f7a4f; --gt-sky-2: #0d4a30;
+  --gt-primary-1: #f7c948; --gt-primary-2: #e0a31a;
+  --gt-secondary-1: #3d8b6a; --gt-secondary-2: #2a6b50;
+  --gt-accent: #f7c948;
+  --gt-backdrop: rgba(4, 30, 18, .55);
+  --kw: min(15.5vw, 12.5vh, 92px);                 /* Kartenbreite */
+  --kh: calc(var(--kw) * 1.45);
+  --c: #1c1c1c; --s: #12803a; --h: #d42330; --d: #ee8400;   /* Turnierblatt */
+  --unten: max(12px, calc(env(safe-area-inset-bottom) + 6px));
+}
+@media (hover: hover) and (pointer: fine) { :root { --unten: max(14px, var(--gt-bottom)); } }
+body { background: #0d4a30; }
+.tisch { position: absolute; inset: 0; overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.10), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(255,255,255,.018) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(-45deg, rgba(0,0,0,.03) 0 2px, transparent 2px 6px),
+    radial-gradient(ellipse at 50% 40%, #23885a, #136140 55%, #0a3d27); }
+.tisch::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(0,0,0,.55); }
+
+/* ---------- Karten ---------- */
+.karte { position: relative; width: var(--kw); height: calc(var(--kw) * 1.45); padding: 0; border: 0; border-radius: calc(var(--kw) * .1);
+  background: linear-gradient(160deg, #ffffff, #f3efe6); color: var(--fc); font-family: Georgia, 'Times New Roman', serif;
+  box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 0 0 1px rgba(0,0,0,.18), 0 3px 8px rgba(0,0,0,.35); flex: none; cursor: default;
+  transition: transform .18s, filter .18s, box-shadow .18s; -webkit-tap-highlight-color: transparent; }
+.karte.f-c { --fc: var(--c); } .karte.f-s { --fc: var(--s); } .karte.f-h { --fc: var(--h); } .karte.f-d { --fc: var(--d); }
+.karte .ecke { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: .95; left: 3%; top: 3%; width: 23%; }
+.karte .ecke b { font-size: calc(var(--kw) * .27); font-weight: 700; letter-spacing: -.04em; }
+.karte .ecke i { font-style: normal; font-size: calc(var(--kw) * .23); }
+.karte .ecke.u { left: auto; top: auto; right: 3%; bottom: 3%; transform: rotate(180deg); }
+.karte .mitte { position: absolute; inset: 14% 26%; display: flex; align-items: center; justify-content: center; }
+.karte .mitte.bild { inset: 9% 25%; }
+.karte .mitte.ass { font-size: calc(var(--kw) * .62); text-shadow: 0 2px 2px rgba(0,0,0,.15); }
+.karte .mitte.augen i { position: absolute; font-style: normal; font-size: calc(var(--kw) * .19); line-height: 1;
+  left: calc((var(--x) - 1) * 50%); top: calc((var(--y) - 1) * 16.6%); transform: translate(-50%, -50%) translate(calc(var(--kw) * .0), calc(var(--kh) * .02)); }
+.karte .mitte.augen { inset: 20% 26% 22% 26%; }
+.karte .mitte.augen i.kopf { transform: translate(-50%, -50%) rotate(180deg); }
+.karte .mitte.bild .rahmen { width: 100%; height: 100%; border-radius: calc(var(--kw) * .06); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--fc) 14%, #fff), color-mix(in srgb, var(--fc) 30%, #fff8e6)); border: calc(var(--kw) * .025) solid color-mix(in srgb, var(--fc) 70%, #c9a43a); }
+.karte .mitte.bild b { font-size: calc(var(--kw) * .34); line-height: .9; }
+.karte .mitte.bild i { font-style: normal; font-size: calc(var(--kw) * .22); line-height: 1; }
+.karte .mitte.bild small { font-size: calc(var(--kw) * .16); color: #c9a43a; line-height: 1; }
+.karte.verdeckt { background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 3px, transparent 3px 9px),
+    repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 3px, transparent 3px 9px),
+    linear-gradient(160deg, #2f5fb5, #1c3c7d);
+  box-shadow: 0 0 0 calc(var(--kw) * .05) #fff inset, 0 0 0 1px rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.35); }
+.karte.spielbar { cursor: pointer; }
+@media (hover: hover) { .karte.spielbar:hover { transform: translateY(-14%); } }
+.karte.gesperrt { filter: brightness(.62) saturate(.6); }
+.karte.gewaehlt { transform: translateY(-22%); box-shadow: 0 0 0 3px #f7c948, 0 6px 14px rgba(0,0,0,.45); }
+.karte.neu { animation: karteRein .35s ease-out; }
+@keyframes karteRein { from { transform: translateY(30%) scale(.8); opacity: 0; } }
+
+/* ---------- Thomas' Hand ---------- */
+#hand { position: absolute; left: 50%; bottom: var(--unten); transform: translateX(-50%); display: flex; z-index: 20;
+  padding-top: calc(var(--kh) * .25); }
+#hand .karte + .karte { margin-left: var(--ueberlapp, calc(var(--kw) * -.42)); }
+#hand.dran .karte.spielbar { box-shadow: 0 0 0 2px rgba(247,201,72,.95), 0 4px 10px rgba(0,0,0,.4); }
+
+/* ---------- Sitze ---------- */
+.sitz { position: absolute; z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: none; }
+.sitz.s1 { left: max(10px, var(--gt-left)); top: calc(var(--gt-top) + 64px); }
+.sitz.s2 { right: max(10px, var(--gt-right)); top: calc(var(--gt-top) + 64px); }
+.sitz.s0 { left: 50%; transform: translateX(-50%); bottom: calc(var(--unten) + var(--kh) * 1.28); flex-direction: row; }
+.avatar { width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 30px;
+  background: radial-gradient(circle at 35% 30%, #fff, #e8e2d2); box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 4px 10px rgba(0,0,0,.4); position: relative; }
+.sitz.am-zug .avatar { box-shadow: 0 0 0 3px #f7c948, 0 0 18px rgba(247,201,72,.8); }
+.namenszeile { display: flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 99px; background: rgba(0,0,0,.35); color: #fff; font-weight: 800; font-size: 14px; white-space: nowrap; }
+.namenszeile .rolle { font-weight: 700; font-size: 11px; opacity: .85; }
+.namenszeile .krone { color: #f7c948; }
+.stiche { font-size: 12px; color: #d8f3e4; font-weight: 700; min-height: 1em; }
+.rueckseiten { display: flex; --kw: calc(min(15.5vw, 12.5vh, 92px) * .4); }
+.rueckseiten .karte { box-shadow: 0 0 0 1px rgba(0,0,0,.3), 0 1px 3px rgba(0,0,0,.3); }
+.rueckseiten .karte + .karte { margin-left: calc(var(--kw) * -.62); }
+.offen { display: grid; grid-template-columns: repeat(5, auto); gap: 2px; --kw: calc(min(15.5vw, 12.5vh, 92px) * .42); }
+.blase { position: absolute; top: -6px; left: 50%; transform: translate(-50%, -100%); background: #fff; color: #173; font-weight: 900; font-size: 17px;
+  padding: 5px 12px; border-radius: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.35); white-space: nowrap; animation: blase .25s ease-out; z-index: 5; }
+.blase::after { content: ''; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%); border: 6px solid transparent; border-top-color: #fff; border-bottom: 0; }
+.sitz.s0 .blase { top: auto; bottom: -4px; left: auto; right: -8px; transform: translateX(100%); }
+.sitz.s0 .blase::after { display: none; }
+@keyframes blase { from { transform: translate(-50%, -80%) scale(.6); opacity: 0; } }
+
+/* ---------- Mitte: Stich und Skat ---------- */
+#mitte { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); width: calc(var(--kw) * 3.3); height: calc(var(--kh) * 1.8); z-index: 10; }
+#mitte .slot { position: absolute; transition: transform .45s cubic-bezier(.4,.1,.3,1), opacity .45s; }
+#mitte .slot.p0 { left: 50%; bottom: 0; transform: translateX(-50%) rotate(2deg); }
+#mitte .slot.p1 { left: 0; top: 4%; transform: rotate(-9deg); }
+#mitte .slot.p2 { right: 0; top: 4%; transform: rotate(8deg); }
+#mitte .slot.weg-0 { transform: translate(-50%, 260%) scale(.5); opacity: 0; }
+#mitte .slot.weg-1 { transform: translate(-260%, -120%) scale(.5); opacity: 0; }
+#mitte .slot.weg-2 { transform: translate(260%, -120%) scale(.5); opacity: 0; }
+#skat { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; gap: 6px; }
+#skat .karte:nth-child(2) { transform: rotate(6deg); }
+
+/* ---------- Anzeigen oben ---------- */
+#hud { flex-wrap: wrap; gap: 6px; max-width: calc(100% - var(--gt-bar-space) - 20px); }
+#hud .gt-pill { background: rgba(0,0,0,.4); color: #fff; border-color: rgba(255,255,255,.25); font-size: 14px; padding: 5px 11px; }
+#stand b { color: #f7c948; }
+#spielinfo { position: absolute; left: 50%; top: calc(var(--gt-top) + 52px); transform: translateX(-50%); z-index: 16; background: rgba(0,0,0,.45);
+  color: #fff; font-weight: 800; padding: 6px 14px; border-radius: 99px; font-size: 15px; white-space: nowrap; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; }
+#spielinfo:empty { display: none; }
+#spielinfo .sym { font-size: 18px; }
+
+/* ---------- Bedienfeld ---------- */
+#aktion { position: absolute; left: 50%; bottom: calc(var(--unten) + var(--kh) * 1.32); transform: translateX(-50%); z-index: 30;
+  background: rgba(255,255,255,.96); color: #173; border-radius: 18px; padding: 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
+  width: max-content; max-width: min(560px, calc(100% - 16px)); text-align: center; }
+#aktion[hidden] { display: none; }
+#aktion h2 { margin: 0 0 6px; font-size: 17px; }
+#aktion p { margin: 2px 0 8px; font-size: 14px; color: #355; }
+#aktion .reihe { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+#aktion .gt-btn { margin: 0; min-height: 46px; padding: 8px 16px; font-size: 17px; }
+#aktion .spielarten .gt-btn { min-width: 64px; font-size: 22px; padding: 6px 10px; background: #f4f1e6; color: #173; border: 2px solid #cfc7a8; box-shadow: none; }
+#aktion .spielarten .gt-btn small { display: block; font-size: 11px; font-weight: 700; }
+#aktion .spielarten .gt-btn[aria-pressed="true"] { background: #fff4c9; border-color: #e0a31a; box-shadow: 0 0 0 2px #f7c948; }
+#aktion .spielarten .c { color: var(--c); } #aktion .spielarten .s { color: var(--s); } #aktion .spielarten .h { color: var(--h); } #aktion .spielarten .d { color: var(--d); }
+#aktion label { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; margin: 4px 6px; }
+#aktion label input { width: 20px; height: 20px; }
+#aktion .wert { font-weight: 800; margin: 6px 0; }
+#aktion .wert.warnung { color: #c62828; }
+
+/* sobald das Bedienfeld offen ist, die Stichfläche etwas höher */
+body.panel #mitte { top: 38%; }
+
+/* ---------- Fenster ---------- */
+.gt-card { color: #173; }
+.titel { font-size: clamp(34px, 9vw, 46px); margin: 0; letter-spacing: .02em; }
+.start-karten { display: flex; justify-content: center; margin: 4px 0 10px; --kw: 54px; }
+.start-karten .karte { margin: 0 -10px; }
+.start-karten .karte:nth-child(1) { transform: rotate(-14deg) translateY(6px); } .start-karten .karte:nth-child(2) { transform: rotate(-5deg); }
+.start-karten .karte:nth-child(3) { transform: rotate(5deg); } .start-karten .karte:nth-child(4) { transform: rotate(14deg) translateY(6px); }
+.liste { width: 100%; border-collapse: collapse; font-size: 14px; margin: 6px 0; font-variant-numeric: tabular-nums; }
+.liste th, .liste td { padding: 4px 5px; border-bottom: 1px solid #e3e8e3; text-align: right; }
+.liste th:nth-child(2), .liste td:nth-child(2) { text-align: left; }
+.liste tfoot td { font-weight: 900; border-top: 2px solid #9bb; border-bottom: 0; }
+.liste .ich { background: #fff8db; }
+.liste-wrap { max-height: 46vh; overflow: auto; }
+.ergebnis-titel { font-size: 26px; margin: 0; }
+.ergebnis-titel.gewonnen { color: #1b7f3b; } .ergebnis-titel.verloren { color: #c62828; }
+.ergebnis-zeile { margin: 4px 0; font-size: 15px; }
+.mini-skat { display: inline-flex; gap: 4px; vertical-align: middle; --kw: 34px; }
+.mini-skat .karte .mitte { display: none; }
+.punkte-reihe { display: flex; justify-content: center; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.punkte-reihe span { background: #f1f5f1; border-radius: 12px; padding: 4px 10px; font-weight: 800; }
+.punkte-reihe .plus { color: #1b7f3b; } .punkte-reihe .minus { color: #c62828; }
+.regeln { text-align: left; font-size: 14px; line-height: 1.45; }
+.regeln h3 { margin: 10px 0 2px; font-size: 15px; }
+.regeln ul { margin: 2px 0; padding-left: 18px; }
+
+/* breites Querformat (Handy quer): Gegner weiter nach unten, Hand kleiner */
+@media (max-height: 480px) {
+  :root { --kw: min(10.5vw, 17vh, 70px); }
+  .sitz.s1 { top: calc(var(--gt-top) + 44px); }
+  .sitz.s2 { top: calc(var(--gt-top) + 62px); }   /* unter der Leiste oben rechts */
+  .sitz.s0 { left: max(12px, var(--gt-left)); transform: none; bottom: var(--unten); flex-direction: column; align-items: flex-start; }
+  .avatar { width: 40px; height: 40px; font-size: 23px; }
+  #spielinfo { top: calc(var(--gt-top) + 6px); }
+  #mitte { top: 40%; }
+  body.panel #mitte { top: 34%; }
+}
+@media (max-width: 380px) { #hud .gt-pill { font-size: 12.5px; padding: 4px 8px; } }
+/* hochkant: Anzeigen oben zweizeilig – Gegner darunter, Spiel-Info über der Stichfläche */
+@media (max-aspect-ratio: 4/5) {
+  .sitz.s1, .sitz.s2 { top: calc(var(--gt-top) + 96px); }
+  #mitte { width: calc(var(--kw) * 3.6); top: 54%; }
+  body.panel #mitte { top: 44%; }
+  #spielinfo { top: calc(54% - var(--kw) * 1.45 - 34px); }
+}
+@media (prefers-reduced-motion: reduce) { .karte.neu, .blase { animation: none; } #mitte .slot { transition: none; } }
+</style>
+</head>
+<body>
+<div class="gt-stage tisch" id="tisch">
+  <div class="sitz s1" id="sitz1"><div class="avatar">👩‍🦰</div><div class="namenszeile"><span class="name">Lisa</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
+  <div class="sitz s2" id="sitz2"><div class="avatar">🧔</div><div class="namenszeile"><span class="name">Max</span><span class="rolle"></span></div><div class="stiche"></div><div class="rueckseiten"></div></div>
+  <div class="sitz s0" id="sitz0"><div class="namenszeile"><span class="name">Du</span><span class="rolle"></span></div><div class="stiche"></div></div>
+  <div id="mitte" aria-live="polite"><div id="skat"></div></div>
+  <div id="hand" aria-label="Deine Karten"></div>
+</div>
+
+<div class="gt-hud" id="hud" hidden>
+  <span class="gt-pill" id="spielnr">🃏 1/12</span>
+  <span class="gt-pill" id="stand"></span>
+</div>
+<div id="spielinfo"></div>
+<div id="aktion" hidden></div>
+
+<section class="gt-screen" data-screen="start" hidden>
+  <div class="gt-card">
+    <div class="start-karten" id="start-karten" aria-hidden="true"></div>
+    <h1 class="titel">Skat</h1>
+    <p>Du spielst gegen Lisa und Max – eine Liste mit 12 Spielen, gewertet nach Seeger-Fabian.</p>
+    <p class="gt-small" id="rekord"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="weiter" id="weiter-knopf" hidden>▶ Liste fortsetzen</button></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🃏 Neue Liste</button></div>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="regeln">📖 Kurzregeln</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="regeln" hidden>
+  <div class="gt-card regeln">
+    <h1>📖 Kurzregeln</h1>
+    <h3>Reizen</h3>
+    <ul><li>Mittelhand sagt Vorhand Werte (18, 20, 22, 23 …), Vorhand hört („Ja“) oder passt. Dann reizt Hinterhand den Sieger.</li>
+      <li>Wer am höchsten reizt, spielt allein gegen die beiden anderen. Passen alle, wird <b>Ramsch</b> gespielt.</li></ul>
+    <h3>Spiel ansagen</h3>
+    <ul><li>Skat aufnehmen und zwei Karten drücken – oder <b>Hand</b> spielen (mehr wert).</li>
+      <li><b>Farbspiel</b> ♣ 12 · ♠ 11 · ♥ 10 · ♦ 9, <b>Grand</b> 24 (nur Buben Trumpf), <b>Null</b> 23 (kein Stich erlaubt; Hand 35, Ouvert 46, Ouvert Hand 59).</li>
+      <li>Spielwert = Grundwert × (Spitzen + 1 + Hand + Schneider + angesagt + Schwarz + angesagt + Ouvert). Der Wert muss mindestens so hoch sein wie das Reizgebot, sonst ist das Spiel überreizt und verloren.</li></ul>
+    <h3>Spielen</h3>
+    <ul><li>Farbe bedienen; Buben gehören zum Trumpf. Wer nicht bedienen kann, darf stechen oder abwerfen.</li>
+      <li>Gewonnen mit 61 Augen (Ass 11, Zehn 10, König 4, Dame 3, Bube 2). Schneider: 90 Augen, Schwarz: alle Stiche.</li></ul>
+    <h3>Liste (Seeger-Fabian)</h3>
+    <ul><li>Gewonnen: Spielwert + 50. Verloren: −2 × Spielwert − 50, die Gegner bekommen je 40.</li>
+      <li>Ramsch: Wer die meisten Augen hat, bekommt sie als Minuspunkte (eine „Jungfrau“ ohne Stich verdoppelt). Durchmarsch (alle Stiche): +120.</li></ul>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="zurueck">◀ Zurück</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ergebnis" hidden>
+  <div class="gt-card">
+    <h1 class="ergebnis-titel" id="erg-titel"></h1>
+    <p class="ergebnis-zeile" id="erg-spiel"></p>
+    <p class="ergebnis-zeile" id="erg-augen"></p>
+    <p class="ergebnis-zeile" id="erg-skat"></p>
+    <div class="punkte-reihe" id="erg-punkte"></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="naechstes" id="erg-weiter">▶ Nächstes Spiel</button></div>
+    <div class="gt-row"><button type="button" class="gt-btn gt-alt" data-action="liste">📋 Liste</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="liste" hidden>
+  <div class="gt-card">
+    <h1>📋 Liste</h1>
+    <div class="liste-wrap"><table class="liste" id="liste-tabelle"></table></div>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="liste-zu">◀ Zurück</button></div>
+  </div>
+</section>
+
+<section class="gt-screen" data-screen="ende" hidden>
+  <div class="gt-card">
+    <div class="gt-emoji" id="ende-bild" aria-hidden="true">🏆</div>
+    <h1 id="ende-titel">Liste beendet</h1>
+    <p id="ende-text"></p>
+    <div class="liste-wrap"><table class="liste" id="ende-tabelle"></table></div>
+    <p id="ende-rekord"></p>
+    <div class="gt-row"><button type="button" class="gt-btn" data-action="neu">🔄 Neue Liste</button></div>
+    <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
+  </div>
+</section>
+
+<script type="module" src="game.js"></script>
+</body>
+</html>
