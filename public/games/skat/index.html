@@ -79,9 +79,18 @@ body { background: #0d4a30; }
   padding-top: calc(var(--kh) * .25); }
 #hand .karte + .karte { margin-left: var(--ueberlapp, calc(var(--kw) * -.42)); }
 /* Fächer: leicht gebogen wie in der Hand gehalten */
-#hand .karte { transform-origin: 50% 140%; transform: translateY(var(--y, 0px)) rotate(var(--r, 0deg)); }
-@media (hover: hover) { #hand .karte.spielbar:hover { transform: translateY(calc(var(--y, 0px) - var(--kw) * .2)) rotate(var(--r, 0deg)); } }
-#hand .karte.gewaehlt { transform: translateY(calc(var(--y, 0px) - var(--kw) * .32)) rotate(var(--r, 0deg)); }
+/* Fächer mit Daumen-Zoom (game.js: zeigeFokus): --hebe/--zoom je nach Abstand zur Karte unter dem Daumen,
+   --zieh/--kipp beim Greifen nach oben; weiche Federung über die Übergangskurve */
+#hand { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#hand .karte { transform-origin: 50% 140%;
+  transform: translateY(var(--y, 0px)) rotate(var(--r, 0deg)) translateY(var(--hebe, 0%)) translateY(var(--zieh, 0px)) rotate(var(--kipp, 0deg)) scale(var(--zoom, 1));
+  transition: transform .2s cubic-bezier(.2,.9,.3,1.15), box-shadow .2s, filter .2s; will-change: transform; }
+#hand .karte.gewaehlt { --hebe: -22%; }
+#hand .karte.fokus { z-index: 3; box-shadow: 0 0 0 1px rgba(0,0,0,.2), 0 14px 28px rgba(0,0,0,.45), 0 4px 8px rgba(0,0,0,.3); }
+#hand .karte.fokus.gesperrt { filter: brightness(.8) saturate(.75); }
+#hand .karte.gegriffen { transition: box-shadow .2s; z-index: 4; box-shadow: 0 0 0 2px rgba(247,201,72,.9), 0 22px 40px rgba(0,0,0,.5); }
+#hand .karte.wackeln { animation: karteWackeln .4s ease-in-out; }
+@keyframes karteWackeln { 20%, 60% { translate: -6px 0; } 40%, 80% { translate: 6px 0; } }
 #hand.dran .karte.spielbar { box-shadow: 0 0 0 2px rgba(247,201,72,.95), 0 4px 10px rgba(0,0,0,.4); }
 
 /* ---------- Sitze ---------- */
@@ -200,7 +209,9 @@ body.panel #mitte { top: 34%; }
   .sitz.s0 { left: max(8px, var(--gt-left)); transform: none; bottom: calc(var(--th) + 2px); flex-direction: column; align-items: flex-start; }
   .avatar { width: 46px; height: 46px; }
   .platte { top: calc(var(--gt-top) + 4%); bottom: -40%; left: -3%; right: -3%; }
-  #hud #niveau { display: none; }   /* Platz für die Spiel-Info; die Sterne stehen im Start- und Ergebnis-Fenster */
+  #hud #niveau { display: none; }
+  .avatar .muetze { width: 76%; top: -34%; }
+  #sitz2 .avatar .muetze { top: -20%; right: -26%; }   /* Platz für die Spiel-Info; die Sterne stehen im Start- und Ergebnis-Fenster */
   #spielinfo { font-size: 14px; padding: 5px 12px; }
   #spielinfo { top: calc(var(--gt-top) + 6px); }
   #mitte { top: 40%; }
@@ -277,7 +288,40 @@ body.panel #mitte { top: 34%; }
 .start-karten .karte:nth-child(2) { animation-delay: .2s; } .start-karten .karte:nth-child(3) { animation-delay: .4s; } .start-karten .karte:nth-child(4) { animation-delay: .6s; }
 @keyframes startFaecher { 50% { translate: 0 -5px; } }
 
+/* ---------- Weihnachten (nur im Dezember, weihnachten.js) ---------- */
+.avatar .muetze { position: absolute; left: -18%; top: -46%; width: 92%; z-index: 2; transform: rotate(-16deg); pointer-events: none;
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+#sitz2 .avatar .muetze { left: auto; right: -18%; transform: scaleX(-1) rotate(-16deg); }
+.avatar .muetze svg { display: block; width: 100%; }
+/* Eiskristalle in den Ecken und ein frostiger Rand – über dem Tisch, unter Sitzen und Karten */
+.frost { position: absolute; inset: 0; z-index: 12; pointer-events: none;
+  box-shadow: inset 0 0 70px rgba(200,230,255,.22), inset 0 0 14px rgba(230,245,255,.25);
+  background: radial-gradient(circle at 0 0, rgba(225,242,255,.28), transparent 26%), radial-gradient(circle at 100% 0, rgba(225,242,255,.28), transparent 26%),
+    radial-gradient(circle at 0 100%, rgba(225,242,255,.22), transparent 24%), radial-gradient(circle at 100% 100%, rgba(225,242,255,.22), transparent 24%); }
+.frost .kristall { position: absolute; width: min(30vmin, 230px); aspect-ratio: 1; opacity: .5; filter: drop-shadow(0 0 3px rgba(190,225,255,.9)); }
+.frost .kristall svg { width: 100%; height: 100%; display: block; }
+.frost .lo { left: 0; top: 0; } .frost .ro { right: 0; top: 0; transform: scaleX(-1); }
+.frost .lu { left: 0; bottom: 0; transform: scaleY(-1); opacity: .35; } .frost .ru { right: 0; bottom: 0; transform: scale(-1, -1); opacity: .35; }
+/* Schnee: zarte Flocken, fallen langsam hinter den Karten und Figuren */
+.schnee { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
+.flocke { position: absolute; top: -4%; width: var(--g); height: var(--g); border-radius: 50%; opacity: var(--o);
+  background: radial-gradient(circle, #fff 30%, rgba(255,255,255,0) 72%); animation: schneien linear infinite, wehen ease-in-out infinite alternate; }
+.flocke.kristall { background: none; width: auto; height: auto; font-size: var(--g); line-height: 1; color: #fff; font-style: normal; font-family: 'Segoe UI Symbol', 'Apple Symbols', sans-serif;
+  text-shadow: 0 0 4px rgba(200,230,255,.8); }
+@keyframes schneien { from { transform: translateY(0); } to { transform: translateY(calc(var(--gt-vh, 100vh) + 60px)); } }
+@keyframes wehen { from { margin-left: calc(var(--sway) * -1); } to { margin-left: var(--sway); } }
+/* Lichterkette am Tischrand */
+.lichterkette { position: absolute; inset: 0; pointer-events: none; }
+.lichterkette i { position: absolute; width: 9px; height: 12px; margin: -6px 0 0 -4.5px; border-radius: 50% 50% 45% 45%; background: var(--farbe);
+  box-shadow: 0 0 6px 2px var(--farbe), 0 0 16px 4px color-mix(in srgb, var(--farbe) 45%, transparent); animation: funkeln 2.6s ease-in-out infinite; }
+.lichterkette i::before { content: ''; position: absolute; left: 2px; top: -3px; width: 5px; height: 4px; border-radius: 1px; background: #2b3a2b; }
+@keyframes funkeln { 0%, 100% { opacity: 1; } 50% { opacity: .45; filter: brightness(.7); } }
+body.weihnachten .tisch::before { background: radial-gradient(ellipse 45% 38% at 50% 34%, rgba(255,214,150,.2), transparent 72%); }
+
 @media (prefers-reduced-motion: reduce) {
+  .schnee, .staub { display: none; }
+  .lichterkette i { animation: none !important; }
+  #hand .karte { transition: none; }
   .karte.neu, .blase, .tisch::before, .staub, #thomas svg, .avatar .augen, .sitz.am-zug .avatar, .sitz.am-zug .avatar::after, #hand.dran .karte.spielbar,
   #mitte .slot.sieger .karte, .ergebnis-titel, .ergebnis-zeile.niveau.neu, #hud #niveau.blitz, .start-karten .karte { animation: none !important; }
   .staub { display: none; }
