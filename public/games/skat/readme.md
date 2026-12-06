@@ -140,9 +140,12 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
     - Die Sterne blitzen bei einer neuen Stufe.
   - Im Test-Schnellmodus und bei „Bewegung reduzieren“ sind sie aus.
 - `figuren.js`: Thomas von hinten, Lisa und Max als Brustbild (SVG, ohne Bilddateien).
-- `karten.js`: Kartenbild als HTML, ohne Bilddateien.
-  - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange.
-  - Ecken mit Wert und Symbol; Augenbilder bei 7–10, großes Symbol beim Ass, gerahmte Bildkarten bei B, D und K.
+- `karten.js`: Kartenbild als SVG, ohne Bilddateien.
+  - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange. Die Farbsymbole sind Vektorformen mit Farbverlauf.
+  - Große Ecken mit Wert und Symbol, damit sie im Fächer lesbar sind. Auf 7 bis 10 Augenbilder mit gedrehter unterer Hälfte, beim Ass ein großes Symbol im goldenen Kranz.
+  - Bube (Federhut, Hellebarde), Dame (Diadem, Blume) und König (Krone, Bart, Hermelin, Zepter) als gezeichnete Doppelfiguren, Kleidung in der Kartenfarbe.
+  - Rückseite: Rautenmuster, goldener Rahmen, Medaillon mit den vier Farben.
+  - Die gemeinsamen Teile liegen einmal als SVG-Sprite im Dokument, jede Karte setzt sie mit `<use>` zusammen.
 - `game.js`: Tisch, Ablauf, Bedienung, Liste.
 - Kein Canvas und kein 3D. Die Klänge kommen aus dem Kit (`sound.beep`).
 

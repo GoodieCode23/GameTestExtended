@@ -63,27 +63,10 @@ body { background: #0d4a30; }
   box-shadow: 0 1px 0 rgba(255,255,255,.8) inset, 0 0 0 1px rgba(0,0,0,.18), 0 3px 8px rgba(0,0,0,.35); flex: none; cursor: default;
   transition: transform .18s, filter .18s, box-shadow .18s; -webkit-tap-highlight-color: transparent; }
 .karte.f-c { --fc: var(--c); } .karte.f-s { --fc: var(--s); } .karte.f-h { --fc: var(--h); } .karte.f-d { --fc: var(--d); }
-.karte .ecke { position: absolute; display: flex; flex-direction: column; align-items: center; line-height: .95; left: 3%; top: 3%; width: 23%; }
-.karte .ecke b { font-size: calc(var(--kw) * .27); font-weight: 700; letter-spacing: -.04em; }
-.karte .ecke i { font-style: normal; font-size: calc(var(--kw) * .23); }
-.karte .ecke.u { left: auto; top: auto; right: 3%; bottom: 3%; transform: rotate(180deg); }
-.karte .mitte { position: absolute; inset: 14% 26%; display: flex; align-items: center; justify-content: center; }
-.karte .mitte.bild { inset: 9% 25%; }
-.karte .mitte.ass { font-size: calc(var(--kw) * .62); text-shadow: 0 2px 2px rgba(0,0,0,.15); }
-.karte .mitte.augen i { position: absolute; font-style: normal; font-size: calc(var(--kw) * .19); line-height: 1;
-  left: calc((var(--x) - 1) * 50%); top: calc((var(--y) - 1) * 16.6%); transform: translate(-50%, -50%) translate(calc(var(--kw) * .0), calc(var(--kh) * .02)); }
-.karte .mitte.augen { inset: 20% 26% 22% 26%; }
-.karte .mitte.augen i.kopf { transform: translate(-50%, -50%) rotate(180deg); }
-.karte .mitte.bild .rahmen { width: 100%; height: 100%; border-radius: calc(var(--kw) * .06); display: flex; flex-direction: column; align-items: center; justify-content: center;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--fc) 14%, #fff), color-mix(in srgb, var(--fc) 30%, #fff8e6)); border: calc(var(--kw) * .025) solid color-mix(in srgb, var(--fc) 70%, #c9a43a); }
-.karte .mitte.bild b { font-size: calc(var(--kw) * .34); line-height: .9; }
-.karte .mitte.bild i { font-style: normal; font-size: calc(var(--kw) * .22); line-height: 1; }
-.karte .mitte.bild small { font-size: calc(var(--kw) * .16); color: #c9a43a; line-height: 1; }
-.karte.verdeckt { background:
-    repeating-linear-gradient(45deg, rgba(255,255,255,.16) 0 3px, transparent 3px 9px),
-    repeating-linear-gradient(-45deg, rgba(255,255,255,.16) 0 3px, transparent 3px 9px),
-    linear-gradient(160deg, #2f5fb5, #1c3c7d);
-  box-shadow: 0 0 0 calc(var(--kw) * .05) #fff inset, 0 0 0 1px rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.35); }
+.karte svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+/* Rückseite: weißer Rand wie bei echten Karten, Muster als SVG (karten.js) */
+.karte.verdeckt { background: linear-gradient(160deg, #ffffff, #eef0f4);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 3px 8px rgba(0,0,0,.35); }
 .karte.spielbar { cursor: pointer; }
 @media (hover: hover) { .karte.spielbar:hover { transform: translateY(-14%); } }
 .karte.gesperrt { filter: brightness(.62) saturate(.6); }
