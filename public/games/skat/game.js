@@ -10,7 +10,8 @@
 import { startKit } from '../shared/kit/kit.js';
 import * as R from './regeln.js';
 import * as KI from './ki.js';
-import { karteEl, SYMBOL } from './karten.js';
+import { karteEl, SYMBOL, setzeThema } from './karten.js';
+import * as W from './weihnachten.js';
 import { thomasSvg, gesichtSvg } from './figuren.js';
 import * as E from './effekte.js';
 
@@ -105,6 +106,7 @@ let handKlick = null;   // gesetzt, solange auf eine Karte gewartet wird: (karte
 let auswahl = null;     // Set beim Drücken
 function zeichneHand() {
   const el = $('hand');
+  el.classList.add('ruhig');   // neu gezeichnet: Bogen und Zoom ohne Übergang setzen (sonst federt der Fächer bei jedem Zeichnen)
   el.innerHTML = '';
   const sortiert = R.sortiere(D.hand[0], spielSortierung());
   const legal = handKlick && D.spiel ? R.erlaubt(D.hand[0], D.stich, D.spiel) : null;
@@ -113,7 +115,8 @@ function zeichneHand() {
     const c = karteEl(k);
     if (legal) c.classList.add(legal.includes(k) ? 'spielbar' : 'gesperrt');
     if (auswahl) { c.classList.add('spielbar'); if (auswahl.has(k)) c.classList.add('gewaehlt'); }
-    c.addEventListener('click', () => { if (handKlick) handKlick(k); });
+    /* Maus und Finger laufen über die Fächer-Steuerung (Zeiger-Ereignisse); hier nur die Tastatur (Enter/Leertaste) */
+    c.addEventListener('click', (ev) => { if (ev.detail === 0 && handKlick) handKlick(k); });
     el.appendChild(c);
   }
   /* Fächer: so viel Überlappung, dass alle Karten auf den Bildschirm passen */
@@ -128,6 +131,132 @@ function zeichneHand() {
     c.style.setProperty('--r', `${(off * winkel).toFixed(2)}deg`);
     c.style.setProperty('--y', `${(off * off * kw * 0.012).toFixed(1)}px`);
   });
+  /* durch Bogen und Drehung ragen die äußeren Karten nach unten: so weit anheben, dass alle ganz im Bild sind */
+  if (n) {
+    const alt = parseFloat(el.style.getPropertyValue('--hebung')) || 0;
+    const unten = Math.max(...[...el.children].map((c) => c.getBoundingClientRect().bottom));
+    const frei = innerHeight - 4;
+    el.style.setProperty('--hebung', `${Math.max(0, alt + unten - frei).toFixed(1)}px`);
+  }
+  zeigeFokus(faecher.id != null || faecher.maus ? faecher.karte : null);
+  void el.offsetWidth;
+  el.classList.remove('ruhig');
+}
+
+/* ---------- Fächer: mit dem Daumen drüberfahren, Karte wird groß; nach oben schnippen zum Werfen ----------
+   Antippen spielt die Karte wie bisher. Mit gedrücktem Finger seitlich fahren: die Karte unter dem Daumen wird groß,
+   die Nachbarn etwas (wie ein Dock). Nach oben ziehen greift die Karte, loslassen nach oben (weit oder schnell) wirft sie.
+   Mit der Maus: Überfahren vergrößert, Klick spielt, Ziehen nach oben wirft ebenso. */
+const faecher = { id: null, start: null, karte: null, tippKarte: null, bewegt: false, gegriffen: false, spur: [], maus: false };
+const fokusKarten = () => [...$('hand').children];
+/* welche Karte liegt unter x? Jede Karte liegt auf der linken: die letzte, deren linke Kante links von x ist (ohne Zoom gerechnet) */
+function karteUnter(x) {
+  const karten = fokusKarten();
+  if (!karten.length) return null;
+  const links = $('hand').getBoundingClientRect().left;
+  let wahl = karten[0];
+  for (const c of karten) if (links + c.offsetLeft <= x) wahl = c;
+  return wahl.dataset.k;
+}
+function zeigeFokus(k) {
+  const karten = fokusKarten();
+  const i = karten.findIndex((c) => c.dataset.k === k);
+  karten.forEach((c, j) => {
+    const d = i < 0 ? 99 : Math.abs(j - i);
+    const zoom = d === 0 ? 1.4 : d === 1 ? 1.13 : d === 2 ? 1.04 : 1;
+    const hebe = (d === 0 ? -34 : d === 1 ? -12 : d === 2 ? -4 : 0) + (c.classList.contains('gewaehlt') ? -22 : 0);
+    c.style.setProperty('--zoom', zoom);
+    c.style.setProperty('--hebe', `${hebe}%`);
+    c.classList.toggle('fokus', d === 0);
+  });
+}
+const kartenEl = (k) => $('hand').querySelector(`.karte[data-k="${k}"]`);
+function loslassen(el) {
+  if (!el) return;
+  el.classList.remove('gegriffen');
+  el.style.setProperty('--zieh', '0px');
+  el.style.setProperty('--kipp', '0deg');
+}
+function fingerAb(ev) {
+  if (ev.button > 0 || faecher.id != null) return;
+  const unter = document.elementFromPoint(ev.clientX, ev.clientY);
+  const ziel = unter && unter.closest('#hand .karte');
+  /* Maus: die Karte, die schon unter dem Zeiger vergrößert ist (während der Zoom-Übergang läuft, kann noch eine andere darüber liegen) */
+  const k = ev.pointerType === 'mouse' && faecher.maus && faecher.karte && kartenEl(faecher.karte) ? faecher.karte : ziel ? ziel.dataset.k : null;
+  Object.assign(faecher, { id: ev.pointerId, start: { x: ev.clientX, y: ev.clientY }, bewegt: false, gegriffen: false,
+    tippKarte: k, karte: k || karteUnter(ev.clientX), spur: [{ y: ev.clientY, t: ev.timeStamp }] });
+  try { $('hand').setPointerCapture(ev.pointerId); } catch { /* ältere Browser */ }
+  zeigeFokus(faecher.karte);
+}
+function fingerZieht(ev) {
+  if (faecher.id !== ev.pointerId) {
+    if (ev.pointerType === 'mouse' && !ev.buttons) {   // Maus ohne Taste: die Karte unter dem Zeiger vergrößern (ein Klick trifft genau sie)
+      const unter = document.elementFromPoint(ev.clientX, ev.clientY);
+      const c = unter && unter.closest('#hand .karte');
+      if (!c) return;
+      const k = c.dataset.k;
+      faecher.maus = true;
+      if (k !== faecher.karte) { faecher.karte = k; zeigeFokus(k); }
+    }
+    return;
+  }
+  const dx = ev.clientX - faecher.start.x, dy = ev.clientY - faecher.start.y;
+  if (Math.hypot(dx, dy) > 8) faecher.bewegt = true;
+  faecher.spur.push({ y: ev.clientY, t: ev.timeStamp });
+  if (faecher.spur.length > 8) faecher.spur.shift();
+  /* nach oben: die Karte greifen (nur wenn du dran bist) */
+  if (!faecher.gegriffen && handKlick && !auswahl && dy < -22 && -dy > Math.abs(dx) * 1.1) {
+    faecher.gegriffen = true;
+    if (navigator.vibrate) navigator.vibrate(8);
+  }
+  const el = kartenEl(faecher.karte);
+  if (faecher.gegriffen && el) {
+    el.classList.add('gegriffen');
+    el.style.setProperty('--zieh', `${Math.min(0, dy + 22).toFixed(0)}px`);
+    el.style.setProperty('--kipp', `${Math.max(-12, Math.min(12, dx * 0.12)).toFixed(1)}deg`);
+    return;
+  }
+  const k = karteUnter(ev.clientX);
+  if (k !== faecher.karte) {
+    faecher.karte = k;
+    zeigeFokus(k);
+    if (navigator.vibrate) navigator.vibrate(4);
+    sound.beep(1700 + Math.random() * 300, 0.012, 'triangle', 0.025);
+  }
+}
+function fingerAuf(ev, abbruch = false) {
+  if (faecher.id !== ev.pointerId) return;
+  const { gegriffen, bewegt, karte, tippKarte, spur } = faecher;
+  faecher.id = null;
+  const dy = ev.clientY - faecher.start.y;
+  const alt = spur.find((p) => ev.timeStamp - p.t < 110) || spur[0];
+  const tempo = (ev.clientY - alt.y) / Math.max(16, ev.timeStamp - alt.t);   // px/ms, negativ = nach oben
+  const el = kartenEl(karte);
+  if (!abbruch && gegriffen && handKlick && (dy < -70 || tempo < -0.55)) {
+    const legal = R.erlaubt(D.hand[0], D.stich, D.spiel);
+    if (legal.includes(karte)) {
+      if (navigator.vibrate) navigator.vibrate(14);
+      sound.beep(520, 0.08, 'sine', 0.05);
+      handKlick(karte);    // fliegt von der gezogenen Stelle in die Mitte (legen → kartenOrt)
+      return;
+    }
+    loslassen(el);
+    if (el) { el.classList.remove('wackeln'); void el.offsetWidth; el.classList.add('wackeln'); }
+    handKlick(karte);      // zeigt „Du musst … bedienen“
+  } else {
+    loslassen(el);
+    if (!abbruch && !bewegt && tippKarte && handKlick) { handKlick(tippKarte); return; }
+  }
+  if (ev.pointerType !== 'mouse') setTimeout(() => { if (faecher.id == null) { faecher.karte = null; zeigeFokus(null); } }, 260);
+}
+{
+  const h = $('hand');
+  h.addEventListener('pointerdown', fingerAb);
+  h.addEventListener('pointermove', fingerZieht);
+  h.addEventListener('pointerup', (ev) => fingerAuf(ev));
+  h.addEventListener('pointercancel', (ev) => fingerAuf(ev, true));
+  h.addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse' && faecher.id == null) { faecher.maus = false; faecher.karte = null; zeigeFokus(null); } });
+  h.addEventListener('contextmenu', (ev) => ev.preventDefault());
 }
 function zeichneSitze() {
   $('thomas').classList.toggle('am-zug', D.amZug === 0);
@@ -629,13 +758,23 @@ E.staub($('tisch'));
 $('thomas').innerHTML = thomasSvg();
 document.querySelectorAll('[data-figur]').forEach((a) => { a.innerHTML = gesichtSvg(a.dataset.figur); });
 
+/* Weihnachten: nur im Dezember (Mützen, Eiskristalle, Schnee, Lichterkette, festliche Karten) */
+function weihnachten(an) {
+  setzeThema(an ? 'weihnachten' : '');
+  E.setzeFestlich(an);
+  if (an) W.weihnachtAn($('tisch')); else W.weihnachtAus();
+  $('start-karten').innerHTML = '';
+  for (const k of ['cB', 'sB', 'hB', 'dB']) $('start-karten').appendChild(karteEl(k));
+  if (D) { zeichneHand(); zeichneSitze(); }
+}
+weihnachten(W.istDezember());
+
 /* Fächer auf dem Start-Bildschirm: die vier Buben */
-for (const k of ['cB', 'sB', 'hB', 'dB']) $('start-karten').appendChild(karteEl(k));
 
 /* ---------- Zugang für den Durchspiel-Test (tools/spieltests/skat.js) ---------- */
 window.SPIEL = {
   schnell: false, auto: false, seed: null, stopNach: null, stiche: null, naechsteHand: null,
-  regeln: R, ki: KI,
+  regeln: R, ki: KI, weihnachten,
   state: () => ({
     liste: liste && { spiele: liste.zeilen.length, summe: [...liste.summe], zeilen: liste.zeilen.map((z) => ({ ...z })) },
     spiel: D && D.spiel, allein: D ? D.allein : -1, reizwert: D ? D.reizwert : 0, hand: D ? [...D.hand[0]] : [], stich: D ? D.stich.map((s) => ({ ...s })) : [],

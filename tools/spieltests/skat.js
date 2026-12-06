@@ -13,6 +13,12 @@ export default async function (t) {
   /* Karte im (gebogenen, überlappenden) Fächer anklicken: an einer Stelle, an der wirklich diese Karte oben liegt */
   async function klickKarte(game, k) {
     const loc = game.locator(`#hand .karte[data-k="${k}"]`);
+    /* Maus vom Fächer weg, bis keine Karte mehr vergrößert ist – sonst verschiebt der Zoom die Klickstelle */
+    if (await game.evaluate(() => !!document.querySelector('#hand .karte.fokus'))) {
+      await game.page().mouse.move(2, 2);
+      await game.waitForFunction(() => !document.querySelector('#hand .karte.fokus'), null, { timeout: t.zeit(2000) }).catch(() => {});
+      await game.page().waitForTimeout(240);   // Rückfederung des Zooms
+    }
     const pos = await loc.evaluate((el) => {
       const r = el.getBoundingClientRect();
       for (let y = 0.12; y < 0.9; y += 0.08) for (let x = 0.04; x < 0.96; x += 0.04) {
@@ -29,9 +35,39 @@ export default async function (t) {
     await game.page().mouse.click(rahmen.x + r.x + pos.x, rahmen.y + r.y + pos.y);
   }
 
+  /* Mitte des sichtbaren Streifens einer Karte im Fächer (Seiten-Koordinaten) */
+  async function streifenPunkt(game, k) {
+    const r = await game.evaluate((k) => {
+      const h = document.getElementById('hand'), c = h.querySelector(`.karte[data-k="${k}"]`), n = c.nextElementSibling;
+      const hr = h.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      return { x: hr.left + c.offsetLeft + (n ? n.offsetLeft - c.offsetLeft : c.offsetWidth) / 2, y: cr.top + cr.height * 0.55 };
+    }, k);
+    const rahmen = await (await game.frameElement()).boundingBox();
+    return { x: rahmen.x + r.x, y: rahmen.y + r.y };
+  }
+  /* Daumen: auf die Karte, seitlich zur Nachbarin (die wird groß), zurück, nach oben schnippen → Karte gespielt */
+  async function schnippen(page, game, k, name) {
+    const hand = await game.evaluate(() => [...document.querySelectorAll('#hand .karte')].map((c) => c.dataset.k));
+    const nachbar = hand[hand.indexOf(k) + 1] || hand[hand.indexOf(k) - 1];
+    const a = await streifenPunkt(game, k), b = await streifenPunkt(game, nachbar);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    t.check(`${name}: Daumen auf der Karte → sie wird groß`, await game.evaluate((k) => document.querySelector('#hand .karte.fokus')?.dataset.k === k, k));
+    await page.mouse.move(b.x, b.y, { steps: 5 });
+    const fokus = await game.evaluate(() => document.querySelector('#hand .karte.fokus')?.dataset.k);
+    t.check(`${name}: seitlich fahren → die Nachbarkarte wird groß`, fokus === nachbar, `${fokus} statt ${nachbar}`);
+    await page.waitForTimeout(250);   // Federung der Vergrößerung
+    await t.shot(page, `faecher-${name}`);
+    await page.mouse.move(a.x, a.y, { steps: 5 });
+    await page.mouse.move(a.x + 4, a.y - 150, { steps: 6 });
+    await page.mouse.up();
+    await game.waitForFunction((k) => !SPIEL.state().hand.includes(k), k, { timeout: t.zeit(5000) }).catch(() => {});
+    t.check(`${name}: nach oben schnippen → Karte geworfen`, !(await game.evaluate(() => SPIEL.state().hand)).includes(k));
+  }
+
   /* Ein Spiel von Hand: auf jede Frage im Bedienfeld antworten, Karten anklicken, bis das Ergebnis kommt */
-  async function spielVonHand(page, game, { name, foto, falscheKartePruefen = false } = {}) {
-    let falschGeprueft = !falscheKartePruefen, fotos = new Set();
+  async function spielVonHand(page, game, { name, foto, falscheKartePruefen = false, mitSchnippen = false } = {}) {
+    let falschGeprueft = !falscheKartePruefen, fotos = new Set(), geschnippt = !mitSchnippen;
     for (let schritt = 0; schritt < 200; schritt++) {
       if (await sichtbar(game, '[data-screen="ergebnis"]')) return { falschGeprueft };
       const st = await game.evaluate(() => SPIEL.state());
@@ -75,6 +111,7 @@ export default async function (t) {
           }
         }
         if (foto && !fotos.has('spiel') && st.stich.length) { fotos.add('spiel'); await t.shot(page, `spiel-${name}`); }
+        if (!geschnippt && st.hand.length >= 3) { geschnippt = true; await schnippen(page, game, legal[0], name); continue; }
         await klickKarte(game, legal[0]);
         continue;
       }
@@ -201,6 +238,19 @@ export default async function (t) {
     await game.click('[data-action="regeln"]');
     t.check('computer: Kurzregeln', (await game.textContent('[data-screen="regeln"]')).includes('Seeger-Fabian'));
     await game.click('[data-action="zurueck"]');
+    /* Weihnachten (nur im Dezember): hier ein- und ausgeschaltet, unabhängig vom Datum */
+    const fest = await game.evaluate(() => {
+      SPIEL.weihnachten(true);
+      const an = { muetzen: document.querySelectorAll('.avatar .muetze').length, flocken: document.querySelectorAll('.schnee .flocke').length,
+        kristalle: document.querySelectorAll('.frost .kristall').length, lichter: document.querySelectorAll('.lichterkette i').length,
+        karte: !!document.querySelector('#start-karten use[href="#k-stechpalme"]') };
+      SPIEL.weihnachten(false);
+      const aus = document.querySelectorAll('.muetze, .schnee, .frost, .lichterkette').length + document.querySelectorAll('#start-karten use[href="#k-stechpalme"]').length;
+      SPIEL.weihnachten(true);
+      return { an, aus };
+    });
+    t.check('Weihnachten: Mützen, Schnee, Eiskristalle, Lichterkette, festliche Karten – und wieder aus', fest.an.muetzen === 2 && fest.an.flocken >= 18 && fest.an.kristalle === 4
+      && fest.an.lichter > 10 && fest.an.karte && fest.aus === 0, JSON.stringify(fest));
     t.check('computer: Start mit Schaltern „Kontra & Re“ und „Bockrunden“ (an)', await game.isChecked('#opt-kontra') && await game.isChecked('#opt-bock'));
     t.check('computer: Start zeigt die Spielstärke (Anfänger, ★☆☆☆☆)', (await game.textContent('#start-niveau')).includes('Anfänger') && (await game.textContent('#start-niveau')).includes('★☆☆☆☆'));
     await page.waitForTimeout(450);   // Fenster blendet ein
@@ -270,7 +320,7 @@ export default async function (t) {
     t.check('handy: alle 10 Karten im Bild, jede mindestens 24 px sichtbar', hand.length === 10 && hand[0].l >= 0 && hand[9].r <= 390 && hand.every((h) => h.b <= 844) && Math.min(...schritte) >= 24, `${Math.round(hand[0].l)}…${Math.round(hand[9].r)}, Schritt ${Math.round(Math.min(...schritte))}`);
     const panel = await game.locator('#aktion').boundingBox();
     t.check('handy: Bedienfeld im Bild', !panel || (panel.x >= 0 && panel.x + panel.width <= 390 && panel.y >= 0), JSON.stringify(panel));
-    await spielVonHand(page, game, { name: 'handy', foto: true });
+    await spielVonHand(page, game, { name: 'handy', foto: true, mitSchnippen: true });
     const box = await game.locator('[data-screen="ergebnis"] .gt-card').boundingBox();
     t.check('handy: Ergebnis im Bild', box && box.y >= 0 && box.y + box.height <= 844, JSON.stringify(box));
     await page.waitForTimeout(450);   // Fenster blendet ein

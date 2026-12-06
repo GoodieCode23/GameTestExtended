@@ -114,8 +114,29 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
 - Sie spielen nie Hand und schauen nicht in fremde Karten.
 - Die Tabelle oben beschreibt die volle Stärke (Stufe 5). Die niedrigeren Stufen stehen unter „Spielstärke“.
 
+## Weihnachten (nur im Dezember)
+
+`weihnachten.js` schaltet sich automatisch im Dezember ein. Alles ist zart gehalten und stört das Spiel nicht:
+
+- Lisa und Max tragen Weihnachtsmützen.
+- In den Ecken liegen Eiskristalle, der Rand ist leicht frostig.
+- Zarte, halbtransparente Schneeflocken fallen langsam von oben nach unten, hinter Karten und Figuren.
+- Am oberen Tischrand funkelt eine Lichterkette, das Lampenlicht ist etwas wärmer.
+- Die Karten (`karten.js`, `setzeThema('weihnachten')`):
+  - weinrote Rückseite mit Goldflocken und einem Tannenbaum im Medaillon;
+  - Ass im Tannenkranz mit Beeren und Schleife;
+  - Stechpalmenzweig an Bube, Dame und König;
+  - zarte Schneeflocke auf 7–10.
+- Das Konfetti enthält zusätzlich ❄ und ★.
+- Bei „Bewegung reduzieren“ fällt kein Schnee, und die Lichter funkeln nicht.
+
 ## Bedienung
 
+- **Daumen-Fächer:**
+  - Mit gedrücktem Daumen seitlich über das Blatt fahren: Die Karte unter dem Daumen wird groß, die Nachbarn etwas (wie ein Dock).
+  - Nach oben ziehen greift die Karte, sie folgt dem Daumen und kippt leicht mit. Weit genug oder schnell nach oben loslassen wirft sie in die Mitte.
+  - Eine falsche Karte wackelt und springt zurück, dazu kommt der Hinweis „Du musst … bedienen“.
+  - Auf Android vibriert es leicht beim Überstreichen und Werfen. Mit der Maus vergrößert schon das Überfahren, Ziehen nach oben wirft ebenso.
 - **Antippen oder klicken:**
   - Karten im Fächer (unten) spielen;
   - Bedienfeld: Reizen („18 sagen“ / „Ja“ / „Passe“), Skat aufnehmen oder Hand, zwei Karten zum Drücken antippen, Spiel wählen.
@@ -140,9 +161,12 @@ Sie sind nicht Teil der Turnierregeln, darum waren sie anfangs nicht dabei.
     - Die Sterne blitzen bei einer neuen Stufe.
   - Im Test-Schnellmodus und bei „Bewegung reduzieren“ sind sie aus.
 - `figuren.js`: Thomas von hinten, Lisa und Max als Brustbild (SVG, ohne Bilddateien).
-- `karten.js`: Kartenbild als HTML, ohne Bilddateien.
-  - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange.
-  - Ecken mit Wert und Symbol; Augenbilder bei 7–10, großes Symbol beim Ass, gerahmte Bildkarten bei B, D und K.
+- `karten.js`: Kartenbild als SVG, ohne Bilddateien.
+  - Französisches Turnierblatt mit vier Farben: Kreuz schwarz, Pik grün, Herz rot, Karo orange. Die Farbsymbole sind Vektorformen mit Farbverlauf.
+  - Große Ecken mit Wert und Symbol, damit sie im Fächer lesbar sind. Auf 7 bis 10 Augenbilder mit gedrehter unterer Hälfte, beim Ass ein großes Symbol im goldenen Kranz.
+  - Bube (Federhut, Hellebarde), Dame (Diadem, Blume) und König (Krone, Bart, Hermelin, Zepter) als gezeichnete Doppelfiguren, Kleidung in der Kartenfarbe.
+  - Rückseite: Rautenmuster, goldener Rahmen, Medaillon mit den vier Farben.
+  - Die gemeinsamen Teile liegen einmal als SVG-Sprite im Dokument, jede Karte setzt sie mit `<use>` zusammen.
 - `game.js`: Tisch, Ablauf, Bedienung, Liste.
 - Kein Canvas und kein 3D. Die Klänge kommen aus dem Kit (`sound.beep`).
 
@@ -153,4 +177,6 @@ Durchspiel-Test: `node tools/spieltest.js skat`. Er nutzt `window.SPIEL` mit `sc
 - die Spielstärke: Stufe 1 macht Fehler, Stufe 5 nicht, gegen Stufe 1 gibt es mehr Punkte; nach einem gewonnenen Spiel steigt die Stufe;
 - ein Spiel von Hand: Reizen, Skat, Drücken, Ansage, Kontra von Lisa und Re von dir, Bockrunde, falsche Karte;
 - 11 Spiele automatisch bis zum Ende, das gespeicherte Ergebnis und das Fortsetzen einer Liste;
-- auf Handy hoch und quer, dass alle Karten im Bild sind.
+- auf Handy hoch und quer, dass alle Karten im Bild sind;
+- den Daumen-Fächer: Karte wird groß, seitlich fahren vergrößert die Nachbarin, nach oben schnippen wirft;
+- das Weihnachts-Thema, ein- und ausgeschaltet, unabhängig vom Datum.

@@ -75,12 +75,16 @@ export function ansage(html) {
 }
 
 const KONFETTI = [['♣', '#1c1c1c'], ['♠', '#12803a'], ['♥', '#d42330'], ['♦', '#ee8400'], ['', '#f7c948'], ['', '#fff4c9'], ['', '#e0a31a']];
+let festlich = false;
+export const setzeFestlich = (an) => { festlich = !!an; };
+const FESTLICH = [['❄\uFE0E', '#e6f4ff'], ['★', '#f7c948'], ['❄\uFE0E', '#bfe3ff']];
 export function konfetti(menge = 40) {
   if (!bewegung()) return;
+  const arten = festlich ? [...KONFETTI, ...FESTLICH] : KONFETTI;
   const box = document.createElement('div');
   box.className = 'konfetti';
   for (let i = 0; i < menge; i++) {
-    const [sym, farbe] = KONFETTI[Math.floor(Math.random() * KONFETTI.length)];
+    const [sym, farbe] = arten[Math.floor(Math.random() * arten.length)];
     const s = document.createElement('span');
     s.textContent = sym;
     if (!sym) s.className = 'streifen';
