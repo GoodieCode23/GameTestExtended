@@ -88,6 +88,11 @@ Dann tippt das Kind auf die richtige Tafel, und das Einhorn galoppiert hindurch.
    - Nach dem Finale galoppiert das Einhorn etwa 10 s darauf zu und sammelt die letzten Sachen ein. Das Schloss wird immer größer.
    - Vor dem Schloss wird das Einhorn langsamer. Das Schloss bleibt stehen, das Tor leuchtet golden, und die Kamera fährt zurück, damit das ganze Schloss im Bild ist.
    - Das Einhorn trabt selbst durch das Tor hinein. Es gibt einen Glitzerregen und Feuerwerk über den Türmen.
+   - **Süßigkeiten-Regen** (Wunsch einer Spielerin):
+     - Ab der Ankunft fallen Herzen, Sterne, Cupcakes, Lollis, Glitzersteine und ab und zu Krönchen vom Himmel und hüpfen auf dem Boden.
+     - Dazu klingelt es leise.
+     - Es regnet auch hinter dem Ende-Fenster weiter.
+     - Die Süßigkeiten sind nur zum Anschauen und zählen nicht als Punkte.
    - Das Ende-Fenster zeigt Sterne: 6 gleich richtig ⭐⭐⭐, ab 4 ⭐⭐, sonst ⭐.
    - Dazu Punkte und die Liste der Tore (⭐ 4, 💜 7 …).
 

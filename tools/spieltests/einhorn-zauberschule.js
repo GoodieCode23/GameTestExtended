@@ -178,7 +178,9 @@ export default async function (t) {
     t.check('computer: nach dem Finale Ritt zum Märchenschloss (Schloss noch weit weg)', weit < -100, Math.round(weit));
     await warte(game, () => SPIEL.state().zielDurch, null, 20000);
     await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
-    await page.waitForTimeout(700);
+    await warte(game, () => SPIEL.state().regen >= 20);
+    t.check('computer: am Schloss regnet es Süßigkeiten', true, await game.evaluate(() => SPIEL.state().regen));
+    const punkteRegen = await game.evaluate(() => SPIEL.state().punkte);
     await foto(page, game, 'schloss-computer');
     t.check('computer: am Schlosstor langsamer, das Schloss bleibt stehen', await game.evaluate(() => SPIEL.state().v < 6));
     await game.evaluate(() => { SPIEL.loop.timeScale = 3; });
@@ -189,6 +191,8 @@ export default async function (t) {
     await foto(page, game, 'im-schloss-computer');
     await game.waitForSelector('[data-screen="ende"]', { state: 'visible', timeout: t.zeit(20000) });
     await game.evaluate(() => { SPIEL.loop.timeScale = 1; });
+    t.check('computer: Süßigkeiten-Regen zählt nicht als Punkte, regnet hinter dem Ende-Fenster weiter',
+      (await game.evaluate(() => SPIEL.state().punkte)) === punkteRegen && (await game.evaluate(() => SPIEL.state().regen)) > 5);
     t.check('computer: danach Ende „Geschafft!“', (await game.textContent('#ende-titel')).includes('Geschafft'));
     t.check('computer: Ende mit 2 Sternen, Liste der Tore, „Nochmal spielen“, „🏠 Alle Spiele“',
       (await game.locator('#ende-sterne .stern:not(.leer)').count()) === 2 && (await game.locator('#ende-ergebnisse span').count()) === 6

@@ -506,11 +506,42 @@ function zielErreicht() {
 }
 function durchsZiel() {
   S.zielDurch = true;
+  S.suessRegen = true; S.regenUhr = 0; S.regenKlang = 0;   // im Ziel regnet es Süßigkeiten (Wunsch einer Spielerin)
   ton.ziel(); ton.musik(false);
   banner('🏰 Angekommen!', `${S.gleich} von ${TORE} Toren gleich richtig`);
   $('steuerung-links').hidden = $('steuerung-rechts').hidden = true;
   E.spur = 0;
 }
+/* Süßigkeiten-Regen im Ziel: Herzen, Sterne, Cupcakes, Lollis, Glitzersteine und ab und zu ein Krönchen fallen vom
+   Himmel zwischen Kamera und Schloss, hüpfen auf dem Boden und verschwinden nach ein paar Sekunden.
+   Es sind die Sachen von der Strecke (dinge.js), nur zum Anschauen – sie zählen nicht als Punkte. */
+const REGEN = ['herz', 'herz', 'herz', 'stern', 'stern', 'cupcake', 'cupcake', 'lolli', 'lolli', 'diamant', 'krone'];
+function suessRegen(dt) {
+  const hoch = innerWidth < innerHeight, breit = hoch ? 6.5 : 12;
+  S.regenUhr -= dt;
+  while (S.regenUhr <= 0) {
+    S.regenUhr += hoch ? 0.065 : 0.042;   // quer ist die Fläche breiter
+    const zMin = Math.max(welt.schloss.position.z + 7, -16);
+    const o = dinge.neu(REGEN[Math.floor(Math.random() * REGEN.length)], zufall(-breit, breit), zufall(zMin, hoch ? 4 : 10), zufall(13, 22));
+    if (!o) break;
+    Object.assign(o, { regen: true, gezogen: true, vy: -zufall(1.5, 4), leben: 0, ry: Math.random() * 6.28, rx: zufall(-0.4, 0.4) });
+  }
+  S.regenKlang -= dt;
+  for (let i = dinge.liste.length - 1; i >= 0; i--) {
+    const o = dinge.liste[i];
+    if (!o.regen) continue;
+    o.leben += dt;
+    o.vy -= 8 * dt; o.y += o.vy * dt;
+    if (o.y < 0.45) {
+      o.y = 0.45;
+      if (o.vy < -2.5 && S.regenKlang <= 0 && S.phase === 'ziel') { ton.sammeln(o.art, Math.floor(Math.random() * 6)); S.regenKlang = 0.28; }
+      o.vy = o.vy < -1.5 ? -o.vy * 0.42 : 0;
+    }
+    if (o.schatten) o.schatten.s = Math.max(0.3, 1.1 - o.y * 0.08);
+    if (o.leben > 4.5) { o.alter = 0.6 * Math.max(0.01, 1 - (o.leben - 4.5) * 2); if (o.leben > 5) dinge.weg(o); }   // dinge.js blendet über alter aus
+  }
+}
+
 function insSchloss() {
   S.imSchloss = true;
   ton.turbo();
@@ -649,6 +680,7 @@ function update(dt) {
   else welt.fortschritt(S.erledigt / TORE);
   welt.turbo(Math.max(Math.min(1, Math.max(0, S.turbo) * 2), zst >= 4 ? 0.25 + (zst - 4) * 0.1 : 0) * (S.phase === 'lauf' ? 1 : 0));
   dinge.update(dt, weg, t);
+  if (S.suessRegen) suessRegen(dt);
   tor.update(dt, weg, t);
   if (laeuft()) pruefe(dt, weg);
 
@@ -704,7 +736,7 @@ function pruefe(dt, weg) {
   const koerperY = E.y + 1.0, k = 1 - Math.exp(-dt * 8);
   for (let i = dinge.liste.length - 1; i >= 0; i--) {
     const o = dinge.liste[i];
-    if (!o) continue;
+    if (!o || o.regen) continue;   // Süßigkeiten-Regen im Ziel: nur zum Anschauen
     const zAlt = o.z - weg;
     if (o.art === 'schlamm') {
       if (!o.getroffen && S.phase === 'lauf' && zAlt < 1.2 && o.z > -1.2 && Math.abs(o.x - E.x) < 1.15 && E.y < 0.4 && E.flug < 0.3) { o.getroffen = true; schlammTreffer(); }
@@ -821,7 +853,7 @@ function zeigeStart() {
   $('turbo-rand').classList.remove('an');
   ton.musik(false);
   dinge.leeren(); tor.verstecke();
-  welt.ziel.visible = false; welt.tuer(0); welt.fortschritt(0); S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.ausgang = null;
+  welt.ziel.visible = false; welt.tuer(0); welt.fortschritt(0); S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false; S.ausgang = null;
   E.spur = 0; E.y = 0; E.vy = 0; S.turbo = 0; S.schild = false; S.magnet = 0; S.tor = null;
   /* im Menü steht das Einhorn und bewegt sich nur sanft – wenige Bilder/s schonen den Akku */
   loop.setMaxFps(12);
@@ -864,7 +896,7 @@ function starten() {
   Object.assign(E, { spur: 0, y: 0, vy: 0, flug: 0, puffer: 0 });
   dinge.leeren(); funken.leeren(); matsch.leeren(); tor.verstecke();
   welt.ziel.visible = false; welt.tuer(0); welt.fortschritt(0);
-  S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0;
+  S.imSchloss = false; S.zielDurch = false; S.einhornZ = 0; S.suessRegen = false;
   for (const k in alt) delete alt[k];
   zeichneTore();
   versteckeFrage();
@@ -908,7 +940,7 @@ function zeigeEnde() {
   $('ende-rekord').innerHTML = neu ? `<span class="neu-rekord">🎉 Neuer Rekord bei ${FAECHER[stand.fach]}!</span>` : (S.rekord ? `Dein Rekord: ${S.rekord}` : '');
   if (neu) { S.rekord = S.punkte; setTimeout(() => ton.rekord(), 1500); }
   kit.show('ende');
-  loop.setMaxFps(15);
+  loop.setMaxFps(S.suessRegen ? 30 : 15);   // hinter dem Ende-Fenster regnet es weiter
   sprich(S.gleich === TORE ? 'Zauberhaft! Alles gleich richtig!' : `Geschafft! ${S.gleich} von ${TORE} gleich richtig.`);
   konfetti(innerWidth / 2, innerHeight * 0.3, { n: 40, streu: 1.6 });
   setTimeout(() => konfetti(innerWidth * 0.3, innerHeight * 0.4, { n: 24 }), 400);
@@ -942,7 +974,7 @@ window.SPIEL = {
     erledigt: S.erledigt, gleich: S.gleich, geloest: S.geloest, ergebnisse: S.ergebnisse.map((e) => ({ ...e })), wiederholung: !!S.wiederholung,
     ruhe: S.ruhe, finale: S.finale, turboWartet: S.turboWartet, musik: ton.musikArt, bisTor: S.bisTor,
     umTor: S.tor && dinge ? dinge.liste.filter((o) => Math.abs(o.z - tor.z) < 25).length : 0,
-    imSchloss: !!S.imSchloss, zielDurch: !!S.zielDurch, tuerZ: welt ? tuerZ() : 0,
+    imSchloss: !!S.imSchloss, regen: dinge ? dinge.liste.filter((o) => o.regen).length : 0, zielDurch: !!S.zielDurch, tuerZ: welt ? tuerZ() : 0,
     vorne: dinge ? dinge.liste.reduce((m, o) => (o.z < 0 ? Math.min(m, -o.z) : m), 999) : 999,
     nah: dinge ? dinge.liste.filter((o) => o.z < 0 && o.z > -55).length : 0,
   }),
