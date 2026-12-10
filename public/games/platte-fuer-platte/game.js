@@ -185,6 +185,12 @@ function linienFuer(a) {
 }
 
 /* ---------- Layout: Wand möglichst groß, frei von Anzeigen, Klaus und Werkzeug ---------- */
+/* Breite der Werkzeugleiste (Maßband + Stapel) – hängt von der Schrift ab, darum gemessen */
+let wzBreite = 0;
+function werkzeugBreite() {
+  if (!wzBreite) wzBreite = $('werkzeug').offsetWidth;
+  return Math.max(170, wzBreite);
+}
 function layout() {
   const { width: W, height: H } = view;
   const quer = W > H;
@@ -193,7 +199,7 @@ function layout() {
   const unten = flach ? 70 : Math.max(150, H * 0.27);
   const links = flach ? Math.min(150, H * 0.4) : 16;
   /* quer liegt das Zuschnitt-Fenster rechts neben der Wand – sonst verdeckt es Maße, die man nehmen muss */
-  const rechts = S.schritt === 'zuschnitt' && quer ? (flach ? 350 : 410) : flach ? 100 : 16;
+  const rechts = S.schritt === 'zuschnitt' && quer ? (flach ? 350 : 410) : flach ? werkzeugBreite() + 12 : 16;
   const w = S.wand;
   const s = Math.max(0.2, Math.min((W - links - rechts) / w.breite, (H - oben - unten) / w.hoehe));
   const ox = links + (W - links - rechts - w.breite * s) / 2;
@@ -1332,7 +1338,7 @@ $('auftraege').addEventListener('click', (ev) => {
 document.querySelector('[data-action="nochmal"]').addEventListener('click', () => starten(S.auftrag));
 document.querySelector('[data-action="menue"]').addEventListener('click', zeigeMenue);
 
-kit.viewport.onResize(() => { view = fitCanvas(canvas); layout(); loop.renderOnce(); });
+kit.viewport.onResize(() => { wzBreite = 0; view = fitCanvas(canvas); layout(); loop.renderOnce(); });
 
 /* ---------- Zugang für den Durchspiel-Test (tools/spieltests/platte-fuer-platte.js) ---------- */
 const client = (x, y) => { const r = canvas.getBoundingClientRect(); return { x: r.left + x, y: r.top + y }; };
