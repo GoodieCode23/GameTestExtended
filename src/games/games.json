@@ -509,7 +509,7 @@
     "key": "platte-fuer-platte",
     "type": "html",
     "title": "Platte für Platte – by Klaus Oster",
-    "description": "Baumeister Klaus verkleidet sein Eifelhaus mit Gipsplatten: messen, sägen, schrauben, spachteln.",
+    "description": "Baumeister Klaus verkleidet Wände in der Eifel mit Gipsplatten: messen, sägen, schrauben, spachteln – und keine Leitung anbohren.",
     "age": "ab 16 Jahren",
     "zielgruppe": "erwachsene",
     "orientation": "any",
@@ -527,6 +527,18 @@
         {
           "id": "flur",
           "label": "Klaus: Flur"
+        },
+        {
+          "id": "wohnzimmer",
+          "label": "Klaus: Wohnzimmer"
+        },
+        {
+          "id": "partykeller",
+          "label": "Schützenverein: Partykeller"
+        },
+        {
+          "id": "ferienwohnung",
+          "label": "Frau Weber: Ferienwohnung"
         }
       ]
     }

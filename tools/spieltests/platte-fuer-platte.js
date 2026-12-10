@@ -3,6 +3,8 @@
    nadel (Drehmoment-Nadel fest einstellen), schnell (Animationen aus).
    Computer: der ganze Flur mit echter Maus – Platte auf die Wand ziehen, Maßband, falsches und richtiges Maß,
    Sägen entlang der Linien, Schrauben (einmal zu fest), Schaf rausscheuchen, Spachteln, Abnahme, gespeichertes Ergebnis.
+   Danach Wohnzimmer (Fenster über zwei Platten, Stromkabel), Partykeller (Durchreiche + Tür, Abfluss) und
+   Ferienwohnung (Dachschräge, Wasserleitung) im Schnellgang – je Auftrag die Panne fotografiert und gelöst.
    Handy hoch und quer: laufende Szene, Zuschnitt-Fenster und Sägen fotografieren, alles im Bild. */
 export default async function (t) {
   const warte = (game, fn, arg, ms = 10000) => game.waitForFunction(fn, arg, { timeout: t.zeit(ms) });
@@ -27,11 +29,11 @@ export default async function (t) {
       await page.mouse.click(p.x, p.y);
     }
   }
-  async function saegen(page, game) {
+  async function saegen(page, game, steps = 30) {
     const n = await game.evaluate(() => SPIEL.state().linien);
     for (let i = 0; i < n; i++) {
       const [a, b] = await game.evaluate(() => SPIEL.linie());
-      await ziehen(page, await seite(game, a), await seite(game, b), 30);
+      await ziehen(page, await seite(game, a), await seite(game, b), steps);
     }
   }
   async function eintragen(game, werte) {
@@ -47,7 +49,8 @@ export default async function (t) {
     const game = await t.frame(page);
     await game.waitForFunction(() => window.SPIEL);
     t.check('Start: Auftrag Flur, weitere Aufträge „bald“, 🏠 Alle Spiele', await game.locator('[data-auftrag="flur"]').isVisible()
-      && (await game.locator('.auftrag:disabled').count()) >= 3 && await game.locator('[data-screen="start"] a[href="../../#/"][target="_top"]').isVisible());
+      && (await game.locator('[data-auftrag]').count()) === 4 && await game.locator('[data-screen="start"] a[href="../../#/"][target="_top"]').isVisible());
+    await page.waitForTimeout(600);
     await t.shot(page, 'start-computer');
     await game.click('[data-auftrag="flur"]');
     await schritt(game, 'setzen');
@@ -131,6 +134,72 @@ export default async function (t) {
     await t.shot(page, 'ende-computer');
     await game.click('[data-action="nochmal"]');
     t.check('„Nochmal spielen“ startet den Auftrag neu', await game.evaluate(() => SPIEL.state().phase === 'play' && SPIEL.state().platten === 0));
+
+    /* ---------- weitere Aufträge im Schnellgang: Öffnungen, Schräge, Leitungen ---------- */
+    const erwartet = {
+      wohnzimmer: { art: 'strom', felder: [null, { l: 35, b: 90, u: 90, h: 120 }, { b: 20, u: 90, h: 120 }, { breite: 95 }] },
+      partykeller: { art: 'abfluss', felder: [null, { l: 25, b: 80, u: 100, h: 60 }, null, { l: 25, b: 88, h: 201 }, { breite: 60 }] },
+      ferienwohnung: { art: 'wasser', felder: [null, { hr: 190 }, { hl: 190, hr: 130 }] },
+    };
+    for (const [id, e] of Object.entries(erwartet)) {
+      await game.evaluate(() => { SPIEL.schnell = true; });
+      await game.evaluate(() => document.querySelector('[data-action="menue"]').click());
+      await game.click(`[data-auftrag="${id}"]`);
+      await schritt(game, 'setzen');
+      let panneGesehen = false;
+      for (let i = 0; i < e.felder.length; i++) {
+        await game.click('#stapel');
+        await warte(game, () => ['zuschnitt', 'schrauben'].includes(SPIEL.state().schritt));
+        if (e.felder[i]) {
+          const s = await soll(game);
+          t.check(`${id}: Platte ${i + 1} verlangt ${JSON.stringify(e.felder[i])}`, JSON.stringify(s) === JSON.stringify(e.felder[i]), JSON.stringify(s));
+          if (id === 'wohnzimmer' && i === 1) await t.shot(page, 'zuschnitt-fenster-computer');
+          if (id === 'ferienwohnung' && i === 2) {
+            await ziehen(page, await seite(game, await game.evaluate(() => SPIEL.wandPunkt(250, 64))), await seite(game, await game.evaluate(() => SPIEL.wandPunkt(250, 249))));
+            t.check('Ferienwohnung: Maßband rastet an der Schräge ein: 190 cm', (await game.evaluate(() => SPIEL.state().massband)) === 190, String(await game.evaluate(() => SPIEL.state().massband)));
+          }
+          await eintragen(game, s);
+          await schritt(game, 'saegen');
+          if (id === 'ferienwohnung' && i === 2) await t.shot(page, 'saegen-schraege-computer');
+          await saegen(page, game, 22);
+          await schritt(game, 'schrauben');
+        }
+        await game.evaluate(() => { SPIEL.nadel = 0.5; });
+        const n = (await game.evaluate(() => SPIEL.state().spalten)).length;
+        const ls = await game.evaluate(() => SPIEL.leitungSpalte());
+        for (let k = 0; k < n; k++) {
+          if (await game.evaluate((k) => SPIEL.state().spalten[k], k)) continue;
+          const pk = await seite(game, await game.evaluate((k) => SPIEL.spalte(k), k));
+          await page.mouse.click(pk.x, pk.y);
+          if (k === ls && !panneGesehen) {
+            panneGesehen = true;
+            await warte(game, () => SPIEL.state().schritt === 'panne');
+            t.check(`${id}: Schraube trifft die Leitung → Panne „${e.art}“`, (await game.evaluate(() => SPIEL.state().panne.art)) === e.art);
+            await game.evaluate(() => { SPIEL.schnell = false; });
+            await page.waitForTimeout(450);
+            await t.shot(page, `panne-${e.art}-computer`);
+            for (let j = 0; j < 5 && (await game.evaluate(() => SPIEL.state().panne && !SPIEL.state().panne.fertig)); j++) {
+              if (e.art === 'abfluss') { const w = await seite(game, await game.evaluate(() => SPIEL.wolke())); await page.mouse.click(w.x, w.y); }
+              else await game.click('#panne-knopf');
+            }
+            await game.evaluate(() => { SPIEL.schnell = true; });
+            await warte(game, () => !SPIEL.state().panne);
+            t.check(`${id}: Panne gelöst → +50`, (await game.evaluate(() => SPIEL.state().teil.extra)) === 50);
+          }
+        }
+        await warte(game, () => ['setzen', 'spachteln'].includes(SPIEL.state().schritt));
+      }
+      t.check(`${id}: Leitung angebohrt und repariert`, panneGesehen);
+      if (id === 'wohnzimmer') await t.shot(page, 'spachteln-fenster-computer');
+      const fugen = await game.evaluate(() => SPIEL.state().fugen.length);
+      for (let k = 0; k < fugen; k++) {
+        const x = (k + 1) * 125;
+        await ziehen(page, await seite(game, await game.evaluate((x) => SPIEL.wandPunkt(x, 2), x)), await seite(game, await game.evaluate((x) => SPIEL.wandPunkt(x, 238), x)), 16);
+      }
+      await game.waitForSelector('[data-screen="ende"]', { state: 'visible', timeout: t.zeit(8000) });
+      const st = await game.evaluate(() => SPIEL.state());
+      t.check(`${id}: Abnahme, Ergebnis mit eigener Bestenliste`, page.scores.some((sc) => sc.variant === id && sc.points === st.punkte) && st.teil.spachteln === fugen * 20, JSON.stringify(st.teil));
+    }
   }
 
   /* ---------- Handy hoch und quer: laufende Szene, Zuschnitt, Sägen ---------- */

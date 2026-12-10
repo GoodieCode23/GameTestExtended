@@ -61,6 +61,12 @@
 #stapel .platten i:nth-child(3)::after { content: 'GKB 12,5'; position: absolute; left: 6px; top: 6px; font: 700 9px var(--gt-font); color: #2f63b0; letter-spacing: .5px; }
 #stapel .text { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; }
 #stapel.lockt { animation: locken 1.2s ease-in-out infinite; }
+#panne-knopf { position: fixed; z-index: 55; right: var(--gt-right); bottom: var(--gt-bottom); width: 112px; height: 100px;
+  font-size: 15px; animation: locken 0.9s ease-in-out infinite; }
+#panne-knopf .sym { font-size: 34px; }
+#panne-knopf.strom { background: #2b2f36; color: #ffd43b; border-color: #ffd43b; box-shadow: 0 0 28px rgba(255,212,59,.75); }
+#panne-knopf.wasser { background: #eef7ff; border-color: #3a8de0; color: #1d4f86; box-shadow: 0 0 22px rgba(58,141,224,.6); }
+#panne-knopf .rad { width: 44px; height: 44px; display: block; margin: 0 auto 2px; transition: transform .25s ease-out; }
 @keyframes locken { 0%, 100% { box-shadow: var(--gt-shadow), 0 0 0 0 rgba(255,154,46,.7); } 50% { box-shadow: var(--gt-shadow), 0 0 0 10px rgba(255,154,46,0); } }
 
 /* Drehmoment-Anzeige beim Schrauben */
@@ -85,6 +91,10 @@
 #zuschnitt .gt-btn { font-size: 18px; padding: 8px 22px; margin-top: 4px; }
 #zuschnitt .gt-feedback { min-height: 22px; font-size: 15px; margin: 2px 0 0; }
 #zuschnitt .gt-small { font-size: 13px; color: #5d6b7a; margin: 2px 0 6px; }
+@media (orientation: landscape) {
+  #zuschnitt { left: auto; right: var(--gt-right); transform: none; top: calc(var(--gt-top) + 64px); bottom: auto; width: 380px;
+    max-height: calc(var(--gt-vh) - var(--gt-top) - 76px); overflow-y: auto; }
+}
 @media (orientation: landscape) and (max-height: 520px) {
   #zuschnitt { left: auto; right: var(--gt-right); transform: none; top: calc(var(--gt-top) + 58px); bottom: auto; width: 330px; padding: 10px 12px 6px;
     max-height: calc(var(--gt-vh) - var(--gt-top) - 70px); overflow-y: auto; }
@@ -136,6 +146,7 @@
 <div id="aufgabe" aria-live="polite"></div>
 <div id="drehmoment" hidden><i id="nadel"></i></div>
 
+<button type="button" class="wz" id="panne-knopf" hidden></button>
 <div id="werkzeug" hidden>
   <button type="button" class="wz" id="massband" aria-pressed="false" title="Maßband: auf der Wand von Kante zu Kante ziehen"><span class="sym">📏</span>Maßband</button>
   <button type="button" class="wz" id="stapel" title="Platte nehmen: auf die Wand ziehen oder antippen"><span class="platten"><i></i><i></i><i></i></span><span class="text">Platte</span></button>
@@ -153,7 +164,7 @@
   <div class="gt-card">
     <div class="start-kopf"><div class="start-klaus" id="start-klaus" aria-hidden="true"></div>
     <h1 class="titel">Platte für Platte<small>by Klaus Oster</small></h1></div>
-    <p>Baumeister Klaus baut sich ein Haus in der Eifel. Verkleide die Wände mit Gipsplatten: messen, zuschneiden, sägen, schrauben, spachteln.</p>
+    <p>Baumeister Klaus baut sein Haus in der Eifel und hilft im Dorf aus. Verkleide die Wände mit Gipsplatten: messen, zuschneiden, sägen, schrauben, spachteln.</p>
     <div class="auftraege" id="auftraege"></div>
     <div class="gt-row"><a class="gt-btn gt-alt" href="../../#/" target="_top">🏠 Alle Spiele</a></div>
   </div>

@@ -3,8 +3,10 @@
    Ablauf eines Auftrags (erster Auftrag: Flur in Klaus' Haus in der Eifel, eine Wand mit Tür):
      Platte vom Stapel auf die Wand ziehen → passt sie nicht ganz (Wandende, Tür), Maße mit dem Maßband
      nachmessen und eintragen → entlang der Linien sägen → Platte sitzt → an jedem Ständer schrauben
-     (Drehmoment-Nadel im grünen Bereich treffen) → … → zwischendurch eine Überraschung (das Schaf vom Nachbarn)
-     → Fugen spachteln → Abnahme mit Punkten und Sternen.
+     (Drehmoment-Nadel im grünen Bereich treffen) → … → zwischendurch eine Überraschung (Schaf vom Nachbarn oder
+     eine angebohrte Leitung: Strom, Wasser, Abfluss) → Fugen spachteln → Abnahme mit Punkten und Sternen.
+   Eine Wand hat Öffnungen (Tür, Fenster, Durchreiche: x, b, unten, h) und optional eine Dachschräge (ab x fällt die
+   Oberkante bis zur Höhe hoehe2 am rechten Ende).
 
    Maße in cm. Die Wand liegt in Wand-Koordinaten (x von links, y von oben, 0 … hoehe); layout() rechnet sie in
    Bildschirm-Pixel um. Gezeichnet wird mit Canvas 2D (fitCanvas, scharf auf Retina), Bewegungen mit dt. */
@@ -21,21 +23,54 @@ const ctx = canvas.getContext('2d');
 const AUFTRAEGE = [
   {
     id: 'flur', name: 'Flur', ort: 'Klaus’ Haus in der Eifel', sym: '🏠', text: 'Eine Wand mit Tür – zum Warmwerden.',
-    wand: { breite: 410, hoehe: 250, tuer: { x: 150, b: 88, h: 201 } }, ueberraschung: 'schaf',
+    start: 'Moin! Heute machen wir den Flur. Erst messen, dann sägen – nicht andersrum.',
+    wand: { breite: 410, hoehe: 250, oeffnungen: [{ art: 'tuer', x: 150, b: 88, unten: 0, h: 201 }] }, ueberraschung: 'schaf',
+  },
+  {
+    id: 'wohnzimmer', name: 'Wohnzimmer', ort: 'Klaus’ Haus in der Eifel', sym: '🛋️', text: 'Ein Fenster über zwei Platten.',
+    start: 'Das Wohnzimmer! Das Fenster geht über zwei Platten – sauber messen.',
+    wand: { breite: 470, hoehe: 250, oeffnungen: [{ art: 'fenster', x: 160, b: 110, unten: 90, h: 120 }] },
+    ueberraschung: 'strom', leitung: { x: 312.5, y: 125, pfad: [[272, 125], [452, 125], [452, 0]] },
+  },
+  {
+    id: 'partykeller', name: 'Partykeller', ort: 'Schützenverein im Dorf', sym: '🎯', text: 'Lange Wand, Durchreiche und Tür.',
+    start: 'Der Schützenverein will feiern. Durchreiche zur Theke, Tür, lange Wand – auf geht’s!',
+    wand: {
+      breite: 560, hoehe: 240,
+      oeffnungen: [{ art: 'durchreiche', x: 150, b: 80, unten: 100, h: 60 }, { art: 'tuer', x: 400, b: 88, unten: 0, h: 201 }],
+    },
+    ueberraschung: 'abfluss', leitung: { x: 312.5, y: 180, pfad: [[253, 177], [372, 183], [372, 240]] },
+  },
+  {
+    id: 'ferienwohnung', name: 'Ferienwohnung', ort: 'Frau Weber im Dorf', sym: '🏡', text: 'Dachschräge – schräg sägen!',
+    start: 'Frau Webers Ferienwohnung. Dachschräge! Da wird schräg gesägt.',
+    wand: { breite: 375, hoehe: 250, schraege: { ab: 125, hoehe2: 130 }, oeffnungen: [] },
+    ueberraschung: 'wasser', leitung: { x: 187.5, y: 180, pfad: [[128, 180], [247, 180], [247, 250]] },
   },
 ];
 const DEMNAECHST = [
-  ['🛋️', 'Wohnzimmer', 'Klaus’ Haus · Fenster und Steckdosen'],
-  ['🎯', 'Partykeller', 'Schützenverein · lange Wand mit Theke'],
-  ['🏡', 'Ferienwohnung', 'Frau Weber · Dachschräge'],
   ['🚒', 'Umkleide', 'Feuerwehrhaus'],
 ];
+const OEFFNUNG = {
+  tuer: { sym: '🚪', name: 'Tür', titel: '🚪 Türausschnitt anzeichnen' },
+  fenster: { sym: '🪟', name: 'Fenster', titel: '🪟 Fensterausschnitt anzeichnen' },
+  durchreiche: { sym: '🍺', name: 'Durchreiche', titel: '🍺 Durchreiche anzeichnen' },
+};
+/* Leitung angebohrt: was zu tun ist, wie oft, und was in der Abnahme steht */
+const PANNE = {
+  strom: { schritte: 1, hilfe: '⚡ Licht aus! Schnell die Sicherung rein', knopf: '<span class="sym">⚡</span>Sicherung', abnahme: '⚡ Sicherung wieder drin' },
+  wasser: {
+    schritte: 4, hilfe: '🚰 Wasser marsch! Haupthahn zudrehen (4×)', abnahme: '🚰 Haupthahn zugedreht',
+    knopf: '<svg class="rad" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="15" fill="none" stroke="#d63a2f" stroke-width="5"/><path d="M20 5v30M5 20h30" stroke="#d63a2f" stroke-width="4"/><circle cx="20" cy="20" r="5" fill="#9e2418"/></svg>Haupthahn',
+  },
+  abfluss: { schritte: 5, hilfe: '💨 Puh! Die Stinkwolken wegwedeln – antippen', abnahme: '💨 Gestank weggewedelt' },
+  schaf: { abnahme: '🐑 Schaf verscheucht' },
+};
 const PLATTE = 125;      // Plattenbreite in cm (Höhe = Raumhöhe)
 const RASTER = 62.5;     // Abstand der Ständer
 const SCHRAUB_Y = [20, 70, 125, 180, 230];
 
 const SPRUCH = {
-  start: ['Moin! Heute machen wir den Flur. Erst messen, dann sägen – nicht andersrum.'],
   falsch: ['Das wird so nix.', 'Einmal messen, zweimal fluchen.', 'Stimmt nicht. Nochmal mit dem Maßband ran!', 'Nee. Da klemmt’s oder klafft’s.'],
   vomRand: ['Vom Plattenrand messen, nicht vom Anfang der Wand!'],
   richtig: ['Passt!', 'Genau so.', 'Maß stimmt – ab an die Säge.'],
@@ -48,6 +83,12 @@ const SPRUCH = {
   schafKommt: ['Wo kommst DU denn her?!', 'Nachbars Schaf. Schon wieder.'],
   schafGeht: ['Ab, zurück auf die Weide!', 'Und tschüss, Wolle!'],
   spachteln: ['Jetzt noch spachteln. Schön glatt, wie ’n Kinderpopo.'],
+  strom: ['Zack – Licht aus! Da war ’n Kabel.', 'Funkt’s? Es funkt.'],
+  stromWeg: ['Licht an! Hat keiner gesehen, oder?', 'Wer hat DA ’n Kabel verlegt? Ach so – ich.'],
+  wasser: ['Wasser marsch! Schnell, der Haupthahn!', 'Frau Weber kriegt ’nen Springbrunnen. Gratis.'],
+  wasserWeg: ['Zu! Frau Weber erzählen wir nix.', 'Trocken. Fast.'],
+  abfluss: ['Oben hat einer gespült … puh!', 'Wer war DAS?!'],
+  abflussWeg: ['Lüften hilft. Weiter geht’s.', 'Wieder Luft. Die Schützen merken nix.'],
 };
 const zufall = (liste) => liste[Math.floor(Math.random() * liste.length)];
 
@@ -68,8 +109,9 @@ const stand = (() => {
 /* ---------- Zustand ---------- */
 const S = {
   phase: 'menu', auftrag: AUFTRAEGE[0], wand: AUFTRAEGE[0].wand,
-  schritt: 'setzen',      // setzen | zuschnitt | saegen | fliegen | schrauben | schaf | spachteln | fertig
+  schritt: 'setzen',      // setzen | zuschnitt | saegen | fliegen | schrauben | schaf | panne | spachteln | fertig
   platten: [], x0: 0, aktuell: null, felder: [], saege: null, fugen: [], schaf: null, schafGewesen: false,
+  panne: null, panneGewesen: false,
   punkte: { zuschnitt: 0, saegen: 0, schrauben: 0, spachteln: 0, extra: 0, zeit: 0 }, fehler: 0,
   start: 0, pausiertSeit: 0, zeit: 0, nadel: 0.5,
   massband: { an: false, a: null, b: null, wert: null, zieht: false },
@@ -78,13 +120,68 @@ const S = {
 let view = { width: 1, height: 1, dpr: 1 };
 let L = { s: 1, ox: 0, oy: 0 };   // Wand: Pixel je cm und linke obere Ecke
 
-/* Ständer: alle 62,5 cm, am Wandende und an den Türkanten; im Türloch keiner */
+const oeff = (w = S.wand) => w.oeffnungen || [];
+const oeffOben = (o, w = S.wand) => w.hoehe - o.unten - o.h;   // y der Oberkante einer Öffnung
+/* Oberkante der Wand bei x (y von oben); unter der Dachschräge tiefer */
+function oben(x, w = S.wand) {
+  const sc = w.schraege;
+  if (!sc || x <= sc.ab) return 0;
+  return ((Math.min(x, w.breite) - sc.ab) / (w.breite - sc.ab)) * (w.hoehe - sc.hoehe2);
+}
+
+/* Ständer: alle 62,5 cm, am Wandende und an den Kanten der Öffnungen; im Türloch keiner (unter und über Fenstern schon) */
 function staender(w) {
   const xs = new Set();
   for (let x = 0; x <= w.breite + 0.01; x += RASTER) xs.add(+x.toFixed(2));
   xs.add(w.breite);
-  if (w.tuer) { xs.add(w.tuer.x); xs.add(w.tuer.x + w.tuer.b); }
-  return [...xs].filter((x) => !(w.tuer && x > w.tuer.x + 0.01 && x < w.tuer.x + w.tuer.b - 0.01)).sort((a, b) => a - b);
+  for (const o of oeff(w)) { xs.add(o.x); xs.add(o.x + o.b); }
+  return [...xs].filter((x) => !oeff(w).some((o) => o.unten === 0 && x > o.x + 0.01 && x < o.x + o.b - 0.01)).sort((a, b) => a - b);
+}
+
+/* Plan aller Platten einer Wand: Lage, Ausschnitte (relativ zur Platte), Schräge */
+function plattenPlan(w = S.wand) {
+  const plan = [];
+  for (let x0 = 0; x0 < w.breite - 0.5; x0 += PLATTE) {
+    const breite = Math.min(PLATTE, w.breite - x0), x1 = x0 + breite;
+    const schnitte = oeff(w).filter((o) => o.x < x1 - 0.01 && o.x + o.b > x0 + 0.01).map((o) => ({
+      art: o.art, wandX: o.x, l: Math.max(0, o.x - x0), b: Math.min(x1, o.x + o.b) - Math.max(x0, o.x), unten: o.unten, h: o.h,
+    }));
+    const hl = Math.round(w.hoehe - oben(x0, w)), hr = Math.round(w.hoehe - oben(x1, w));
+    plan.push({ x0, x1, breite, schnitte, schraeg: hl < w.hoehe || hr < w.hoehe ? { hl, hr } : null });
+  }
+  return plan;
+}
+/* Maße, die beim Zuschnitt eingetragen werden */
+function felderFuer(a) {
+  const f = [];
+  if (a.breite < PLATTE) f.push({ key: 'breite', label: '↔ Breite der Platte', soll: a.breite });
+  if (a.schraeg) {
+    if (a.schraeg.hl < S.wand.hoehe) f.push({ key: 'hl', label: '↕ Höhe links', soll: a.schraeg.hl });
+    f.push({ key: 'hr', label: '↕ Höhe rechts', soll: a.schraeg.hr });
+  }
+  a.schnitte.forEach((sn, i) => {
+    const n = i ? String(i + 1) : '', o = OEFFNUNG[sn.art], vor = a.schnitte.length > 1 ? `${o.sym} ` : '';
+    if (sn.l > 0) f.push({ key: `l${n}`, label: `${vor}↔ Plattenrand bis ${o.name}`, soll: sn.l, wandX: sn.wandX });
+    f.push({ key: `b${n}`, label: `${vor}↔ Breite`, soll: sn.b });
+    if (sn.unten > 0) f.push({ key: `u${n}`, label: `${vor}↕ Boden bis ${o.name}`, soll: sn.unten });
+    f.push({ key: `h${n}`, label: `${vor}↕ Höhe`, soll: sn.h });
+  });
+  return f;
+}
+/* Sägelinien in Platten-Koordinaten (0 … 125 breit, 0 … hoehe von oben); Ausschnitte als zusammenhängender Zug */
+function linienFuer(a) {
+  const H = S.wand.hoehe, li = [];
+  const linie = (ax, ay, bx, by) => li.push({ a: { x: ax, y: ay }, b: { x: bx, y: by } });
+  if (a.schraeg) linie(0, H - a.schraeg.hl, a.breite, H - a.schraeg.hr);
+  for (const sn of a.schnitte) {
+    const yo = H - sn.unten - sn.h, yu = H - sn.unten, r = sn.l + sn.b;
+    if (sn.l > 0) linie(sn.l, yu, sn.l, yo);
+    linie(sn.l, yo, r, yo);
+    if (r < a.breite - 0.01) linie(r, yo, r, yu);
+    if (sn.unten > 0) linie(r, yu, sn.l, yu);
+  }
+  if (a.breite < PLATTE) linie(a.breite, 0, a.breite, H);
+  return li;
 }
 
 /* ---------- Layout: Wand möglichst groß, frei von Anzeigen, Klaus und Werkzeug ---------- */
@@ -95,7 +192,8 @@ function layout() {
   const oben = flach ? 62 : 112;
   const unten = flach ? 70 : Math.max(150, H * 0.27);
   const links = flach ? Math.min(150, H * 0.4) : 16;
-  const rechts = flach ? (S.schritt === 'zuschnitt' ? 350 : 100) : 16;
+  /* quer liegt das Zuschnitt-Fenster rechts neben der Wand – sonst verdeckt es Maße, die man nehmen muss */
+  const rechts = S.schritt === 'zuschnitt' && quer ? (flach ? 350 : 410) : flach ? 100 : 16;
   const w = S.wand;
   const s = Math.max(0.2, Math.min((W - links - rechts) / w.breite, (H - oben - unten) / w.hoehe));
   const ox = links + (W - links - rechts - w.breite * s) / 2;
@@ -193,6 +291,14 @@ function render() {
   deckeSchatten.addColorStop(0, 'rgba(0,0,0,0)'); deckeSchatten.addColorStop(1, 'rgba(0,0,0,.45)');
   ctx.fillStyle = deckeSchatten; ctx.fillRect(0, y0 - 30, W, 30);
   decke(W, y0);
+  if (w.schraege) {
+    /* Dachschräge: holzverkleidete Schräge über der Wand, nach rechts tiefer */
+    const ax = px(w.schraege.ab), ex = px(w.breite), ey = py(oben(w.breite)), steig = (ey - y0) / Math.max(1, ex - ax);
+    ctx.save(); ctx.beginPath(); ctx.moveTo(ax, y0); ctx.lineTo(W, y0 + (W - ax) * steig); ctx.lineTo(W, y0); ctx.closePath();
+    ctx.fillStyle = muster('holz'); ctx.fill(); ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(ax, y0); ctx.lineTo(W, y0 + (W - ax) * steig); ctx.stroke();
+    ctx.restore();
+  }
   /* Estrich-Boden */
   const boden = ctx.createLinearGradient(0, y1, 0, H);
   boden.addColorStop(0, '#8f8a82'); boden.addColorStop(1, '#5e5a54');
@@ -202,35 +308,46 @@ function render() {
   requisiten(W, H, x0, x1, y1);
   aufgabePlatzieren(x0, x1, y1);
 
-  /* Ständerwerk: Dämmwolle, Profile, Türöffnung */
-  ctx.fillStyle = muster('wolle'); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-  if (w.tuer) {
-    const t = w.tuer, tx0 = px(t.x), tx1 = px(t.x + t.b), ty = py(w.hoehe - t.h);
-    const flur = ctx.createLinearGradient(tx0, ty, tx1, y1);
-    flur.addColorStop(0, '#2c2722'); flur.addColorStop(1, '#14110f');
-    ctx.fillStyle = flur; ctx.fillRect(tx0, ty, tx1 - tx0, y1 - ty);
-    /* Licht aus dem Nachbarraum */
-    const licht = ctx.createRadialGradient(tx0 + (tx1 - tx0) * 0.7, ty + (y1 - ty) * 0.35, 2, tx0 + (tx1 - tx0) * 0.7, ty + (y1 - ty) * 0.35, (tx1 - tx0));
-    licht.addColorStop(0, 'rgba(255,220,160,.35)'); licht.addColorStop(1, 'rgba(255,220,160,0)');
-    ctx.fillStyle = licht; ctx.fillRect(tx0, ty, tx1 - tx0, y1 - ty);
-    profil(tx0 - 2 * L.s, ty - 5 * L.s, tx1 - tx0 + 4 * L.s, 5 * L.s);   // Sturz
+  /* Ständerwerk: Dämmwolle, Öffnungen, Leitungen, Profile */
+  wandPfad(); ctx.fillStyle = muster('wolle'); ctx.fill();
+  for (const o of oeff(w)) oeffnungZeichnen(o);
+  if (S.auftrag.leitung) leitungZeichnen(S.auftrag.ueberraschung, S.auftrag.leitung);
+  for (const x of staender(w)) {
+    /* Ständer, an Fenstern und Durchreichen unterbrochen */
+    let von = oben(x);
+    const loecher = oeff(w).filter((o) => o.unten > 0 && x > o.x + 0.01 && x < o.x + o.b - 0.01).sort((a, b) => oeffOben(a) - oeffOben(b));
+    for (const o of loecher) { if (oeffOben(o) > von) profil(px(x) - 2.5 * L.s, py(von), 5 * L.s, (oeffOben(o) - von) * L.s); von = w.hoehe - o.unten; }
+    profil(px(x) - 2.5 * L.s, py(von), 5 * L.s, (w.hoehe - von) * L.s);
   }
-  for (const x of staender(w)) profil(px(x) - 2.5 * L.s, y0, 5 * L.s, y1 - y0);
-  profil(x0, y0, x1 - x0, 5 * L.s); profil(x0, y1 - 5 * L.s, x1 - x0, 5 * L.s);
+  for (const o of oeff(w)) {
+    profil(px(o.x) - 2 * L.s, py(oeffOben(o)) - 5 * L.s, (o.b + 4) * L.s, 5 * L.s);            // Sturz
+    if (o.unten > 0) profil(px(o.x) - 2 * L.s, py(w.hoehe - o.unten), (o.b + 4) * L.s, 5 * L.s);   // Brüstung
+  }
+  /* Rahmen oben (mit Schräge) und unten */
+  const ab = w.schraege ? w.schraege.ab : w.breite;
+  profil(x0, y0, px(ab) - x0, 5 * L.s);
+  if (w.schraege) {
+    const ax = px(ab), ex = x1, ey = py(oben(w.breite));
+    ctx.save(); ctx.translate(ax, y0); ctx.rotate(Math.atan2(ey - y0, ex - ax));
+    profil(0, 0, Math.hypot(ex - ax, ey - y0), 5 * L.s); ctx.restore();
+  }
+  profil(x0, y1 - 5 * L.s, x1 - x0, 5 * L.s);
 
   /* Maß der Wand oben */
   if (S.phase !== 'menu') massLinie(x0, x1, y0 - Math.max(14, 9 * L.s), `${(w.breite / 100).toFixed(2).replace('.', ',')} m`);
 
   /* Platten */
   for (const p of S.platten) plattenZeichnen(p);
+  /* Spuren der angebohrten Leitung */
+  if (S.panne) panneSpur(S.panne);
   /* Ziel der nächsten Platte */
   if (S.schritt === 'setzen' && !S.schaf && S.x0 < w.breite - 0.5) {
-    const breite = Math.min(PLATTE, w.breite - S.x0);
+    const ziel = plattenPlan()[S.platten.length];
     const a = 0.45 + 0.25 * Math.sin(S.zeit * 4);
     ctx.save(); ctx.setLineDash([8, 6]); ctx.lineDashOffset = -S.zeit * 20;
     ctx.strokeStyle = `rgba(255,154,46,${a + 0.3})`; ctx.lineWidth = 3;
     ctx.fillStyle = `rgba(255,154,46,${a * 0.25})`;
-    ctx.fillRect(px(S.x0), y0, breite * L.s, y1 - y0); ctx.strokeRect(px(S.x0) + 1.5, y0 + 1.5, breite * L.s - 3, y1 - y0 - 3);
+    plattenPfad(ziel); ctx.fill('evenodd'); ctx.stroke();
     ctx.restore();
   }
   /* Platte im Flug */
@@ -249,6 +366,7 @@ function render() {
   ctx.fillStyle = lampe; ctx.fillRect(0, 0, W, H);
 
   if (S.schaf) schafZeichnen(S.schaf);
+  if (S.panne) panneZeichnen(S.panne);
   massbandZeichnen();
   if (S.ziehen) {
     const b = PLATTE * L.s * 0.55, h = w.hoehe * L.s * 0.55;
@@ -352,6 +470,78 @@ function requisiten(W, H, x0, x1, y1) {
   ctx.restore();
 }
 
+/* Umriss der Wand (mit Dachschräge) */
+function wandPfad() {
+  const w = S.wand;
+  ctx.beginPath(); ctx.moveTo(px(0), py(0));
+  if (w.schraege) ctx.lineTo(px(w.schraege.ab), py(0));
+  ctx.lineTo(px(w.breite), py(oben(w.breite))); ctx.lineTo(px(w.breite), py(w.hoehe)); ctx.lineTo(px(0), py(w.hoehe)); ctx.closePath();
+}
+
+/* Blick durch eine Öffnung: Tür in den dunklen Flur, Fenster auf die Eifel, Durchreiche zur Theke */
+function oeffnungZeichnen(o) {
+  const x0 = px(o.x), x1 = px(o.x + o.b), y0 = py(oeffOben(o)), y1 = py(S.wand.hoehe - o.unten), bw = x1 - x0, bh = y1 - y0;
+  ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, bw, bh); ctx.clip();
+  if (o.art === 'tuer') {
+    const flur = ctx.createLinearGradient(x0, y0, x1, y1);
+    flur.addColorStop(0, '#2c2722'); flur.addColorStop(1, '#14110f');
+    ctx.fillStyle = flur; ctx.fillRect(x0, y0, bw, bh);
+    const licht = ctx.createRadialGradient(x0 + bw * 0.7, y0 + bh * 0.35, 2, x0 + bw * 0.7, y0 + bh * 0.35, bw);
+    licht.addColorStop(0, 'rgba(255,220,160,.35)'); licht.addColorStop(1, 'rgba(255,220,160,0)');
+    ctx.fillStyle = licht; ctx.fillRect(x0, y0, bw, bh);
+  } else if (o.art === 'fenster') {
+    const himmel = ctx.createLinearGradient(0, y0, 0, y1);
+    himmel.addColorStop(0, '#6fb2e8'); himmel.addColorStop(1, '#d8ecf7');
+    ctx.fillStyle = himmel; ctx.fillRect(x0, y0, bw, bh);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (const [cx, cy, r] of [[0.25, 0.22, 0.07], [0.33, 0.2, 0.09], [0.42, 0.23, 0.06]]) { ctx.beginPath(); ctx.arc(x0 + bw * cx, y0 + bh * cy, bw * r, 0, Math.PI * 2); ctx.fill(); }
+    /* Eifel-Hügel und ein Maar */
+    const huegel = (hoehe, farbe, phase) => {
+      ctx.fillStyle = farbe; ctx.beginPath(); ctx.moveTo(x0, y1);
+      for (let i = 0; i <= 20; i++) ctx.lineTo(x0 + (bw * i) / 20, y0 + bh * (hoehe - 0.1 * Math.sin(i / 3 + phase)));
+      ctx.lineTo(x1, y1); ctx.closePath(); ctx.fill();
+    };
+    huegel(0.58, '#7fa86a', 0.5); huegel(0.72, '#5d8b4c', 2.2);
+    ctx.fillStyle = '#4f86b8'; ctx.beginPath(); ctx.ellipse(x0 + bw * 0.62, y0 + bh * 0.86, bw * 0.16, bh * 0.04, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    const raum = ctx.createLinearGradient(0, y0, 0, y1);
+    raum.addColorStop(0, '#3a2414'); raum.addColorStop(1, '#1d120a');
+    ctx.fillStyle = raum; ctx.fillRect(x0, y0, bw, bh);
+    const licht = ctx.createRadialGradient(x0 + bw * 0.5, y0, 2, x0 + bw * 0.5, y0, bw * 0.8);
+    licht.addColorStop(0, 'rgba(255,190,90,.55)'); licht.addColorStop(1, 'rgba(255,190,90,0)');
+    ctx.fillStyle = licht; ctx.fillRect(x0, y0, bw, bh);
+    /* Flaschenregal hinter der Theke */
+    ctx.fillStyle = '#5a3a20'; ctx.fillRect(x0, y0 + bh * 0.62, bw, bh * 0.06);
+    const farben = ['#2f6b3a', '#7a4a1c', '#2f6b3a', '#a33a2a', '#7a4a1c', '#2f6b3a'];
+    farben.forEach((f, i) => {
+      const fx = x0 + bw * (0.1 + i * 0.15), fb = bw * 0.07, fh = bh * 0.32;
+      ctx.fillStyle = f; rundRect(fx, y0 + bh * 0.62 - fh, fb, fh, fb * 0.3); ctx.fill();
+      ctx.fillRect(fx + fb * 0.32, y0 + bh * 0.62 - fh - fh * 0.3, fb * 0.36, fh * 0.32);
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(fx + fb * 0.2, y0 + bh * 0.62 - fh * 0.85, fb * 0.15, fh * 0.6);
+    });
+  }
+  ctx.restore();
+}
+
+/* Leitung im offenen Ständerwerk – wer aufpasst, sieht sie, bevor die Platte drauf ist */
+function leitungZeichnen(art, l) {
+  ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const pfad = () => { ctx.beginPath(); l.pfad.forEach(([x, y], i) => (i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)))); };
+  if (art === 'strom') {
+    pfad(); ctx.strokeStyle = '#4b4f56'; ctx.lineWidth = Math.max(3, 1.6 * L.s); ctx.stroke();
+    pfad(); ctx.strokeStyle = '#9aa0a8'; ctx.lineWidth = Math.max(1, 0.5 * L.s); ctx.stroke();
+    const [ex, ey] = l.pfad[0];
+    ctx.fillStyle = '#e9e5dc'; rundRect(px(ex) - 4 * L.s, py(ey) - 4 * L.s, 8 * L.s, 8 * L.s, 4 * L.s); ctx.fill();   // Dose
+  } else if (art === 'wasser') {
+    pfad(); ctx.strokeStyle = '#8a4b22'; ctx.lineWidth = Math.max(4, 2.4 * L.s); ctx.stroke();
+    pfad(); ctx.strokeStyle = '#e0955a'; ctx.lineWidth = Math.max(1.5, 0.9 * L.s); ctx.stroke();
+  } else {
+    pfad(); ctx.strokeStyle = '#6f767e'; ctx.lineWidth = Math.max(7, 5.5 * L.s); ctx.stroke();
+    pfad(); ctx.strokeStyle = '#a9b0b8'; ctx.lineWidth = Math.max(3, 2.6 * L.s); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function profil(x, y, w, h) {
   const g = w > h ? ctx.createLinearGradient(x, y, x, y + h) : ctx.createLinearGradient(x, y, x + w, y);
   g.addColorStop(0, '#d9dde2'); g.addColorStop(0.45, '#f3f5f7'); g.addColorStop(0.55, '#aeb4bb'); g.addColorStop(1, '#8a9098');
@@ -374,11 +564,10 @@ function rundRect(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect ? ctx.roundRec
 function plattenPfad(p) {
   const w = S.wand;
   ctx.beginPath();
-  ctx.rect(px(p.x0), py(0), (p.x1 - p.x0) * L.s, w.hoehe * L.s);
-  if (p.ausschnitt) {
-    const a = p.ausschnitt;
-    ctx.rect(px(p.x0 + a.l), py(w.hoehe - a.h), a.b * L.s, a.h * L.s + 1);
-  }
+  ctx.moveTo(px(p.x0), py(oben(p.x0)));
+  if (w.schraege && w.schraege.ab > p.x0 + 0.01 && w.schraege.ab < p.x1 - 0.01) ctx.lineTo(px(w.schraege.ab), py(0));
+  ctx.lineTo(px(p.x1), py(oben(p.x1))); ctx.lineTo(px(p.x1), py(w.hoehe)); ctx.lineTo(px(p.x0), py(w.hoehe)); ctx.closePath();
+  for (const a of p.schnitte) ctx.rect(px(p.x0 + a.l), py(w.hoehe - a.unten - a.h), a.b * L.s, a.h * L.s + (a.unten ? 0 : 1));
 }
 function plattenZeichnen(p, fliegt = false) {
   const w = S.wand;
@@ -390,11 +579,12 @@ function plattenZeichnen(p, fliegt = false) {
   const g = ctx.createLinearGradient(px(p.x0), py(0), px(p.x1), py(w.hoehe));
   g.addColorStop(0, 'rgba(255,255,255,.25)'); g.addColorStop(1, 'rgba(0,0,0,.08)');
   ctx.fillStyle = g; ctx.fill('evenodd');
-  ctx.strokeStyle = '#b9b2a6'; ctx.lineWidth = 1.2; ctx.stroke();
+  /* Kontur nur innerhalb der Platte – sonst liefe die Plattenkante als Strich durch ein Fenster */
   ctx.clip('evenodd');
+  ctx.strokeStyle = '#b9b2a6'; ctx.lineWidth = 2.4; ctx.stroke();
   /* Aufdruck */
   ctx.fillStyle = 'rgba(47,99,176,.75)'; ctx.font = `700 ${Math.max(7, 5 * L.s)}px system-ui, sans-serif`; ctx.textBaseline = 'top';
-  ctx.fillText('GKB · 12,5 mm', px(p.x0) + 5 * L.s, py(6));
+  ctx.fillText('GKB · 12,5 mm', px(p.x0) + 5 * L.s, py(oben(p.x0 + 40) + 6));
   /* Schrauben */
   if (!fliegt) {
     for (const sp of p.spalten) {
@@ -416,11 +606,11 @@ function schraube(x, y, q) {
   if (q === 'durch') { ctx.strokeStyle = 'rgba(120,40,40,.6)'; ctx.beginPath(); ctx.arc(x, y, r * 1.8, 0, Math.PI * 2); ctx.stroke(); }
 }
 function fugeZeichnen(f) {
-  const n = f.bins.length, h = S.wand.hoehe / n;
+  const n = f.bins.length, h = (S.wand.hoehe - f.y0) / n;
   ctx.fillStyle = '#f7f5f0';
   for (let i = 0; i < n; i++) {
-    if (!f.bins[i]) continue;
-    rundRect(px(f.x - 4), py(i * h) - 0.5, 8 * L.s, h * L.s + 1, 3 * L.s); ctx.fill();
+    if (!f.bins[i] || f.leer[i]) continue;
+    rundRect(px(f.x - 4), py(f.y0 + i * h) - 0.5, 8 * L.s, h * L.s + 1, 3 * L.s); ctx.fill();
   }
 }
 
@@ -498,7 +688,11 @@ function saegeZeichnen() {
   const a = S.aktuell;
   ctx.save(); ctx.fillStyle = 'rgba(228,90,90,.18)';
   if (a.breite < PLATTE) ctx.fillRect(X(a.breite), Y(0), (PLATTE - a.breite) * g.s, w.hoehe * g.s);
-  if (a.ausschnitt) ctx.fillRect(X(a.ausschnitt.l), Y(w.hoehe - a.ausschnitt.h), a.ausschnitt.b * g.s, a.ausschnitt.h * g.s);
+  for (const sn of a.schnitte) ctx.fillRect(X(sn.l), Y(w.hoehe - sn.unten - sn.h), sn.b * g.s, sn.h * g.s);
+  if (a.schraeg) {
+    ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(a.breite), Y(0));
+    ctx.lineTo(X(a.breite), Y(w.hoehe - a.schraeg.hr)); ctx.lineTo(X(0), Y(w.hoehe - a.schraeg.hl)); ctx.closePath(); ctx.fill();
+  }
   ctx.restore();
   /* Linien */
   sg.linien.forEach((li, i) => {
@@ -563,6 +757,26 @@ function update(dt) {
       if (sf.x > S.wand.breite + 140) { S.schaf = null; schafWeg(); }
     }
   }
+  /* Angebohrte Leitung */
+  const pn = S.panne;
+  if (pn) {
+    pn.t += dt;
+    const hx = px(pn.x), hy = py(pn.y);
+    if (!schnell()) {
+      if (pn.art === 'strom' && !pn.fertig && pn.t < 1.6 && Math.random() < 0.6) {
+        for (let i = 0; i < 4; i++) S.partikel.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 420, vy: -Math.random() * 300, r: 1 + Math.random() * 1.8, leben: 0.4 + Math.random() * 0.4, farbe: Math.random() < 0.5 ? '#ffd43b' : '#fff6c0' });
+      }
+      if (pn.art === 'wasser' && pn.rest > 0) {
+        const st = pn.rest / PANNE.wasser.schritte;
+        for (let i = 0; i < 4; i++) if (Math.random() < st) S.partikel.push({ x: hx, y: hy, vx: (Math.random() < 0.5 ? -1 : 1) * (60 + Math.random() * 180) * st, vy: -(120 + Math.random() * 220) * st, r: 1.6 + Math.random() * 2, leben: 0.7 + Math.random() * 0.4, farbe: Math.random() < 0.5 ? '#6fb6ff' : '#cfe8ff' });
+        if (S.zeit - S.saegeTon > 0.07) { S.saegeTon = S.zeit; sound.beep(1400 + Math.random() * 600, 0.04, 'square', 0.015); }
+      }
+    }
+    if (pn.art === 'wasser') pn.pfuetze = Math.min(1, pn.pfuetze + dt * 0.18 * (pn.rest / PANNE.wasser.schritte));
+    if (pn.art === 'strom') pn.dunkel = pn.fertig ? Math.max(0, pn.dunkel - dt * 2) : Math.min(1, pn.dunkel + dt * 6);
+    for (const wo of pn.wolken) wo.t += dt;
+    if (pn.fertig) { pn.ende -= dt; if (pn.ende <= 0 || schnell()) panneVorbei(); }
+  }
   /* Partikel: Sägestaub, Gipsstaub */
   for (const t of S.partikel) { t.x += t.vx * dt; t.y += t.vy * dt; t.vy += 260 * dt; t.leben -= dt * 1.4; }
   S.partikel = S.partikel.filter((t) => t.leben > 0);
@@ -578,13 +792,14 @@ function setPhase(phase) {
   kit.setState(phase === 'menu' ? 'menu' : phase === 'ende' ? 'end' : 'play');
   loop.setMaxFps(phase === 'play' ? 0 : 15);
   $('hud').hidden = $('werkzeug').hidden = phase !== 'play';
-  if (phase !== 'play') { $('aufgabe').textContent = ''; $('drehmoment').hidden = true; $('zuschnitt').hidden = true; }
+  if (phase !== 'play') { $('aufgabe').textContent = ''; $('drehmoment').hidden = true; $('zuschnitt').hidden = true; $('panne-knopf').hidden = true; }
 }
 
 function starten(auftrag = S.auftrag) {
   Object.assign(S, {
     auftrag, wand: auftrag.wand, schritt: 'setzen', platten: [], x0: 0, aktuell: null, felder: [], saege: null,
-    fugen: [], schaf: null, schafGewesen: false, punkte: { zuschnitt: 0, saegen: 0, schrauben: 0, spachteln: 0, extra: 0, zeit: 0 },
+    fugen: [], schaf: null, schafGewesen: false, panne: null, panneGewesen: false,
+    punkte: { zuschnitt: 0, saegen: 0, schrauben: 0, spachteln: 0, extra: 0, zeit: 0 },
     fehler: 0, start: performance.now(), flug: null, ziehen: null, partikel: [],
   });
   S.massband = { an: false, a: null, b: null, wert: null, zieht: false };
@@ -592,11 +807,12 @@ function starten(auftrag = S.auftrag) {
   kit.show(null);
   setPhase('play');
   schritt('setzen');
-  sage(SPRUCH.start[0], 4200);
+  $('panne-knopf').hidden = true;
+  sage(auftrag.start, 4200);
   anzeigen();
 }
 
-const ANZAHL = () => Math.ceil(S.wand.breite / PLATTE);
+const ANZAHL = () => plattenPlan().length;
 function anzeigen() {
   $('status').innerHTML = `${S.auftrag.sym} ${S.auftrag.name} · <b>${summe()} P</b> · 🧱 ${S.platten.length}/${ANZAHL()}`;
 }
@@ -609,7 +825,7 @@ function schritt(neu) {
   $('drehmoment').hidden = neu !== 'schrauben';
   $('zuschnitt').hidden = neu !== 'zuschnitt';
   $('aufgabe').hidden = neu === 'zuschnitt';
-  $('werkzeug').hidden = S.phase !== 'play' || neu === 'zuschnitt' || neu === 'saegen' || neu === 'spachteln' || neu === 'fertig';
+  $('werkzeug').hidden = S.phase !== 'play' || neu === 'zuschnitt' || neu === 'panne' || neu === 'saegen' || neu === 'spachteln' || neu === 'fertig';
   const text = {
     setzen: '🧱 Platte vom Stapel auf die Wand ziehen',
     zuschnitt: '📏 Messen: auf der Wand von Kante zu Kante ziehen',
@@ -617,6 +833,7 @@ function schritt(neu) {
     fliegen: '',
     schrauben: '🔩 Ständer antippen, wenn die Nadel im Grünen steht',
     schaf: '🐑 Das Schaf muss raus – antippen!',
+    panne: S.panne ? PANNE[S.panne.art].hilfe : '',
     spachteln: '🧽 Mit dem Finger die Fugen entlang spachteln',
     fertig: '',
   }[neu];
@@ -626,30 +843,19 @@ function schritt(neu) {
 /* Platte nehmen: passt sie ganz, fliegt sie direkt an die Wand, sonst erst Zuschnitt */
 function platteNehmen(von) {
   if (S.schritt !== 'setzen' || S.schaf) return;
-  const w = S.wand, R = w.breite - S.x0;
-  if (R < 0.5) return;
-  const breite = Math.min(PLATTE, R), x1 = S.x0 + breite, t = w.tuer;
-  const ausschnitt = t && t.x < x1 - 0.01 && t.x + t.b > S.x0 + 0.01
-    ? { l: Math.max(0, t.x - S.x0), b: Math.min(x1, t.x + t.b) - Math.max(S.x0, t.x), h: t.h } : null;
-  S.aktuell = { x0: S.x0, x1, breite, ausschnitt, von };
-  if (breite < PLATTE || ausschnitt) zuschnittOeffnen();
+  const a = plattenPlan()[S.platten.length];
+  if (!a) return;
+  S.aktuell = { ...a, von };
+  if (felderFuer(a).length) zuschnittOeffnen();
   else platteFliegt();
 }
 
 /* ---------- Zuschnitt: Maße eintragen ---------- */
 function zuschnittOeffnen() {
   const a = S.aktuell;
-  S.felder = [];
-  if (a.breite < PLATTE) S.felder.push({ key: 'breite', label: '↔ Breite der Platte', soll: a.breite });
-  if (a.ausschnitt) {
-    S.felder.push(
-      { key: 'l', label: '↔ Plattenrand bis Tür', soll: a.ausschnitt.l },
-      { key: 'b', label: '↔ Breite', soll: a.ausschnitt.b },
-      { key: 'h', label: '↕ Höhe', soll: a.ausschnitt.h },
-    );
-  }
+  S.felder = felderFuer(a);
   S.felder.forEach((f) => { f.versuche = 0; f.ok = false; f.verraten = false; });
-  $('zuschnitt-titel').textContent = a.ausschnitt ? '🚪 Türausschnitt anzeichnen' : '✏️ Letzte Platte zuschneiden';
+  $('zuschnitt-titel').textContent = a.schnitte.length ? OEFFNUNG[a.schnitte[0].art].titel : a.schraeg ? '📐 Schräge anzeichnen' : '✏️ Letzte Platte zuschneiden';
   $('zuschnitt-hilfe').textContent = '📏 Messen: auf der Wand von Kante zu Kante ziehen';
   $('felder').innerHTML = S.felder.map((f) => `<div class="feld" data-feld="${f.key}"><label for="f-${f.key}">${f.label}</label>
     <span class="eingabe"><button type="button" class="pm" data-pm="-1" aria-label="weniger">−</button>
@@ -680,7 +886,7 @@ $('zuschnitt').addEventListener('submit', (ev) => {
       if (!f.verraten) S.punkte.zuschnitt += f.versuche === 0 ? 25 : f.versuche === 1 ? 10 : 0;
     } else {
       alleOk = false; f.versuche++; feld.classList.add('falsch');
-      if (f.key === 'l' && S.wand.tuer && Math.abs(wert - S.wand.tuer.x) < 0.5) vomRand = true;
+      if (f.wandX != null && Math.abs(wert - f.wandX) < 0.5) vomRand = true;
       if (f.versuche >= 3) {
         f.verraten = true; feld.querySelector('input').value = f.soll;
         sage(`Komm, ich sag’s dir: ${f.soll} cm.`, 3500);
@@ -704,15 +910,7 @@ $('zuschnitt').addEventListener('submit', (ev) => {
 
 /* ---------- Sägen: Finger an der Linie entlang ---------- */
 function saegenStarten() {
-  const a = S.aktuell, h = S.wand.hoehe, linien = [];
-  const linie = (ax, ay, bx, by) => linien.push({ a: { x: ax, y: ay }, b: { x: bx, y: by }, bins: Array(20).fill(false), abw: [] });
-  if (a.ausschnitt) {
-    const { l, b, h: th } = a.ausschnitt;
-    if (l > 0) linie(l, h, l, h - th);
-    linie(l, h - th, l + b, h - th);
-    if (l + b < a.breite - 0.01) linie(l + b, h - th, l + b, h);
-  }
-  if (a.breite < PLATTE) linie(a.breite, 0, a.breite, h);
+  const linien = linienFuer(S.aktuell).map((li) => ({ ...li, bins: Array(20).fill(false), abw: [] }));
   S.saege = { linien, i: 0, finger: null, zieht: false };
   schritt('saegen');
 }
@@ -754,10 +952,11 @@ function plattenDaten(a) {
   const w = S.wand;
   const spalten = staender(w).filter((x) => x >= a.x0 - 0.01 && x <= a.x1 + 0.01).map((x) => {
     const xr = Math.min(a.x1 - 1.5, Math.max(a.x0 + 1.5, x));   // an der Plattenkante etwas nach innen
-    const ys = SCHRAUB_Y.filter((y) => !(a.ausschnitt && xr > a.x0 + a.ausschnitt.l - 0.5 && xr < a.x0 + a.ausschnitt.l + a.ausschnitt.b + 0.5 && y > w.hoehe - a.ausschnitt.h));
+    const ys = SCHRAUB_Y.filter((y) => y > oben(xr) + 8 && y < w.hoehe - 5 && !a.schnitte.some((sn) => xr > a.x0 + sn.l - 0.5 && xr < a.x0 + sn.l + sn.b + 0.5
+      && y > w.hoehe - sn.unten - sn.h - 4 && y < w.hoehe - sn.unten + 4));
     return { x, xr, ys, q: null, fortschritt: 0 };
   }).filter((sp) => sp.ys.length);
-  return { x0: a.x0, x1: a.x1, ausschnitt: a.ausschnitt, spalten };
+  return { x0: a.x0, x1: a.x1, schnitte: a.schnitte, spalten };
 }
 function platteFliegt(von) {
   const a = S.aktuell, p = plattenDaten(a);
@@ -784,6 +983,8 @@ function schraubeSpalte(sp) {
   S.punkte.schrauben += sp.q === 'perfekt' ? 15 : sp.q === 'gut' ? 8 : 0;
   anzeigen();
   for (let i = 0; i < sp.ys.length; i++) setTimeout(() => sound.beep(sp.q === 'durch' ? 180 : 240 + i * 8, 0.05, 'sawtooth', 0.05), schnell() ? 0 : i * 70);
+  const l = S.auftrag.leitung;
+  if (l && !S.panneGewesen && Math.abs(sp.x - l.x) < 0.1) return panneStarten();
   if (sp.q === 'durch') { klausAergert(); sage(zufall(SPRUCH.durch), 2600); }
   else if (Math.random() < 0.35) sage(zufall(sp.q === 'perfekt' ? SPRUCH.perfekt : SPRUCH.gut), 1800);
   const p = S.platten[S.platten.length - 1];
@@ -818,9 +1019,108 @@ function schafTippen() {
 }
 function schafWeg() { if (S.x0 < S.wand.breite - 0.5) schritt('setzen'); else spachtelnStarten(); }
 
+/* ---------- Überraschung: Leitung angebohrt ---------- */
+function panneStarten() {
+  const l = S.auftrag.leitung, art = S.auftrag.ueberraschung;
+  S.panneGewesen = true;
+  S.panne = { art, x: l.x, y: l.y, rest: PANNE[art].schritte, t: 0, fertig: false, ende: 0, dunkel: 0, pfuetze: 0, wolken: [] };
+  if (art === 'abfluss') {
+    S.panne.wolken = [[-50, -45], [-15, -80], [25, -50], [55, -95], [5, -125]].map(([dx, dy], i) => ({ x: l.x + dx, y: Math.max(25, l.y + dy), t: i * 1.3, weg: false }));
+  }
+  const k = $('panne-knopf');
+  k.hidden = !PANNE[art].knopf;
+  if (!k.hidden) { k.innerHTML = PANNE[art].knopf; k.className = `wz ${art}`; }
+  schritt('panne');
+  klausAergert(); sage(zufall(SPRUCH[art]), 3200);
+  if (art === 'strom') for (let i = 0; i < 6; i++) setTimeout(() => sound.beep(60 + Math.random() * 240, 0.06, 'sawtooth', 0.12), schnell() ? 0 : i * 45);
+  else if (art === 'abfluss') sound.melody([[130, 0.1], [95, 0.12], [150, 0.08], [80, 0.22], [110, 0.12]]);
+}
+function panneSchritt(wolke) {
+  const pn = S.panne;
+  if (!pn || pn.fertig) return;
+  if (pn.art === 'abfluss') {
+    const wo = wolke || pn.wolken.find((v) => !v.weg);
+    if (!wo || wo.weg) return;
+    wo.weg = true; staub(px(wo.x), py(wo.y), 10, '#b7c47a');
+    sound.beep(380 + (PANNE.abfluss.schritte - pn.rest) * 70, 0.08, 'triangle', 0.08);
+  } else if (pn.art === 'wasser') {
+    const rad = $('panne-knopf').querySelector('.rad');
+    if (rad) rad.style.transform = `rotate(${(PANNE.wasser.schritte - pn.rest + 1) * 90}deg)`;
+    sound.beep(220, 0.08, 'triangle', 0.1);
+  } else {
+    sound.beep(150, 0.05, 'square', 0.12); setTimeout(() => sound.beep(880, 0.08, 'sine', 0.08), 60);
+  }
+  pn.rest--;
+  if (pn.rest > 0) return;
+  pn.fertig = true; pn.ende = 1.2;
+  S.punkte.extra += 50; anzeigen();
+  $('panne-knopf').hidden = true;
+  sound.richtig(); klausFreut(); sage(zufall(SPRUCH[`${pn.art}Weg`]), 2800);
+  $('aufgabe').textContent = '';
+}
+function panneVorbei() {
+  S.panne = null;
+  schritt('schrauben');
+  const p = S.platten[S.platten.length - 1];
+  if (p.spalten.every((sp) => sp.q)) platteFertig();
+}
+const wolkePos = (wo) => ({ x: wo.x + Math.sin(wo.t * 1.3) * 5, y: wo.y + Math.cos(wo.t) * 4 - Math.min(10, wo.t * 2) });
+/* Schaden an der Platte: Brandfleck, nasser Fleck, Pfütze */
+function panneSpur(pn) {
+  const hx = px(pn.x), hy = py(pn.y), s = L.s;
+  ctx.save();
+  if (pn.art === 'strom') {
+    const g = ctx.createRadialGradient(hx, hy, 1, hx, hy, 9 * s);
+    g.addColorStop(0, 'rgba(20,14,8,.85)'); g.addColorStop(1, 'rgba(20,14,8,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(hx, hy, 9 * s, 0, Math.PI * 2); ctx.fill();
+  } else if (pn.art === 'wasser') {
+    ctx.fillStyle = 'rgba(70,90,110,.25)';
+    ctx.beginPath(); ctx.ellipse(hx, hy + 14 * s, 9 * s, 20 * s, 0, 0, Math.PI * 2); ctx.fill();
+    const boden = py(S.wand.hoehe) + 6;
+    ctx.fillStyle = 'rgba(111,182,255,.45)';
+    ctx.beginPath(); ctx.ellipse(hx, boden, 70 * s * pn.pfuetze + 4, 7 * s * pn.pfuetze + 2, 0, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.fillStyle = 'rgba(90,100,40,.25)'; ctx.beginPath(); ctx.arc(hx, hy, 7 * s, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+/* über allem: Dunkelheit (Strom) oder Stinkwolken (Abfluss) */
+function panneZeichnen(pn) {
+  const { width: W, height: H } = view;
+  if (pn.art === 'strom' && pn.dunkel > 0) {
+    ctx.fillStyle = `rgba(4,6,14,${0.84 * pn.dunkel})`; ctx.fillRect(0, 0, W, H);
+  }
+  if (pn.art === 'abfluss') {
+    const s = Math.max(0.6, L.s);
+    for (const wo of pn.wolken) {
+      if (wo.weg) continue;
+      const q = wolkePos(wo), x = px(q.x), y = py(q.y);
+      ctx.save(); ctx.globalAlpha = 0.85;
+      for (const [dx, dy, r] of [[-12, 2, 12], [0, -6, 14], [13, 1, 11], [2, 8, 12]]) {
+        const g = ctx.createRadialGradient(x + dx * s, y + dy * s, 2, x + dx * s, y + dy * s, r * s);
+        g.addColorStop(0, '#c9d27a'); g.addColorStop(1, 'rgba(120,140,50,.1)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = '#5e6b1f'; ctx.lineWidth = 2;
+      for (const dx of [-8, 2, 12]) {
+        ctx.beginPath();
+        for (let i = 0; i <= 8; i++) ctx.lineTo(x + dx * s + Math.sin(i + wo.t * 6) * 2.5, y - 16 * s - i * 2.2 * s);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+}
+
 /* ---------- Spachteln ---------- */
 function spachtelnStarten() {
-  S.fugen = S.platten.slice(0, -1).map((p) => ({ x: p.x1, bins: Array(12).fill(false), fertig: false }));
+  const H = S.wand.hoehe, n = 12;
+  S.fugen = S.platten.slice(0, -1).map((p) => {
+    const x = p.x1, y0 = oben(x), h = (H - y0) / n;
+    /* Stücke im Fenster oder in der Durchreiche gibt es nicht */
+    const leer = Array.from({ length: n }, (_, k) => oeff().some((o) => x > o.x && x < o.x + o.b && y0 + (k + 0.5) * h > oeffOben(o) && y0 + (k + 0.5) * h < H - o.unten));
+    return { x, y0, leer, bins: leer.slice(), fertig: false };
+  });
   schritt('spachteln');
   sage(SPRUCH.spachteln[0], 3200);
 }
@@ -828,7 +1128,7 @@ function spachteln(p) {
   let neu = false;
   for (const f of S.fugen) {
     if (f.fertig || Math.abs(p.x - f.x) > 9) continue;
-    const k = Math.floor((p.y / S.wand.hoehe) * f.bins.length);
+    const k = Math.floor(((p.y - f.y0) / (S.wand.hoehe - f.y0)) * f.bins.length);
     if (k < 0 || k >= f.bins.length || f.bins[k]) continue;
     f.bins[k] = true; neu = true;
     if (f.bins.filter(Boolean).length >= f.bins.length - 1) {
@@ -844,13 +1144,7 @@ function spachteln(p) {
 const MAX = () => {
   /* größte erreichbare Punktzahl ohne Zeitbonus – für die Sterne */
   let felder = 0, linien = 0, spalten = 0;
-  for (let x0 = 0; x0 < S.wand.breite - 0.5; x0 += PLATTE) {
-    const breite = Math.min(PLATTE, S.wand.breite - x0), x1 = x0 + breite, t = S.wand.tuer;
-    const aus = t && t.x < x1 && t.x + t.b > x0;
-    if (breite < PLATTE) { felder++; linien++; }
-    if (aus) { felder += 3; linien += 3; }
-    spalten += plattenDaten({ x0, x1, ausschnitt: aus ? { l: Math.max(0, t.x - x0), b: Math.min(x1, t.x + t.b) - Math.max(x0, t.x), h: t.h } : null }).spalten.length;
-  }
+  for (const a of plattenPlan()) { felder += felderFuer(a).length; linien += linienFuer(a).length; spalten += plattenDaten(a).spalten.length; }
   return felder * 25 + linien * 30 + spalten * 15 + (ANZAHL() - 1) * 20 + (S.auftrag.ueberraschung ? 50 : 0);
 };
 function fertig() {
@@ -872,7 +1166,7 @@ function fertig() {
   $('ende-urteil').textContent = `„${['', 'Hält. Und mehr sag ich dazu nicht.', 'Ordentlich. Da kann man drauf aufbauen.', 'Meisterlich! Da würd ich selbst drin wohnen. Tu ich ja auch.'][sterne]}“ – Klaus`;
   const zeilen = [
     ['✏️ Zuschnitt (Maße)', S.punkte.zuschnitt], ['🪚 Sägen', S.punkte.saegen], ['🔩 Schrauben', S.punkte.schrauben],
-    ['🧽 Spachteln', S.punkte.spachteln], ['🐑 Überraschung', S.punkte.extra], [`⏱️ Zeitbonus (${zeitText(sekunden)})`, S.punkte.zeit],
+    ['🧽 Spachteln', S.punkte.spachteln], [PANNE[S.auftrag.ueberraschung].abnahme, S.punkte.extra], [`⏱️ Zeitbonus (${zeitText(sekunden)})`, S.punkte.zeit],
   ];
   $('abrechnung').innerHTML = zeilen.map(([t, p]) => `<tr><td>${t}</td><td>${p}</td></tr>`).join('')
     + `<tr><td>❌ Fehlversuche beim Messen</td><td>${S.fehler}</td></tr><tr class="summe"><td>Gesamt</td><td>${punkte} P</td></tr>`;
@@ -902,12 +1196,14 @@ function massbandSchalten(an) {
 }
 function kanten() {
   const w = S.wand, xs = [0, w.breite, ...staender(w)], ys = [0, w.hoehe];
-  if (w.tuer) { xs.push(w.tuer.x, w.tuer.x + w.tuer.b); ys.push(w.hoehe - w.tuer.h); }
+  for (const o of oeff(w)) { xs.push(o.x, o.x + o.b); ys.push(oeffOben(o)); if (o.unten > 0) ys.push(w.hoehe - o.unten); }
+  if (w.schraege) xs.push(w.schraege.ab);
   for (const p of S.platten) xs.push(p.x0, p.x1);
   return { xs, ys };
 }
 function einrasten(p) {
   const { xs, ys } = kanten();
+  ys.push(oben(p.x));   // Dachschräge an dieser Stelle
   const nah = (v, liste) => liste.reduce((best, k) => (Math.abs(k - v) < Math.abs(best - v) ? k : best), Infinity);
   const x = nah(p.x, xs), y = nah(p.y, ys);
   return { x: Math.abs(x - p.x) < 7 ? x : Math.round(p.x), y: Math.abs(y - p.y) < 7 ? y : Math.round(p.y) };
@@ -915,7 +1211,7 @@ function einrasten(p) {
 function messen(a, b) {
   const m = S.massband;
   const quer = Math.abs(b.x - a.x) >= Math.abs(b.y - a.y);
-  const e = einrasten(b);
+  const e = einrasten(quer ? b : { x: a.x, y: b.y });
   m.a = a; m.b = quer ? { x: Math.max(0, Math.min(S.wand.breite, e.x)), y: a.y } : { x: a.x, y: Math.max(0, Math.min(S.wand.hoehe, e.y)) };
   m.wert = Math.round(quer ? Math.abs(m.b.x - a.x) : Math.abs(m.b.y - a.y));
 }
@@ -929,6 +1225,14 @@ canvas.addEventListener('pointerdown', (ev) => {
   if (S.schaf) {
     const sf = S.schaf;
     if (Math.abs(p.x - sf.x) < 60 && p.y > S.wand.hoehe - 110) schafTippen();
+    return;
+  }
+  if (S.panne) {
+    if (S.panne.art === 'abfluss') {
+      const r = Math.max(22, 34 / L.s);
+      const wo = S.panne.wolken.filter((v) => !v.weg).map((v) => ({ v, d: Math.hypot(wolkePos(v).x - p.x, wolkePos(v).y - p.y) })).sort((a, b) => a.d - b.d)[0];
+      if (wo && wo.d < r) panneSchritt(wo.v);
+    }
     return;
   }
   if (S.schritt === 'saegen') { S.saege.zieht = true; saegenBewegen(c.x, c.y); return; }
@@ -1005,7 +1309,9 @@ input.on('aktion', () => {
   if (S.phase !== 'play') return;
   if (S.schritt === 'schrauben') { const pl = S.platten[S.platten.length - 1]; const sp = pl && pl.spalten.find((s) => !s.q); if (sp) schraubeSpalte(sp); }
   else if (S.schaf) schafTippen();
+  else if (S.panne) panneSchritt();
 });
+$('panne-knopf').addEventListener('click', () => panneSchritt());
 
 /* ---------- Start-Bildschirm ---------- */
 function zeigeMenue() {
@@ -1035,14 +1341,17 @@ window.SPIEL = {
   state: () => ({
     phase: S.phase, schritt: S.schritt, x0: S.x0, platten: S.platten.length, punkte: summe(), teil: { ...S.punkte }, fehler: S.fehler,
     felder: S.felder.map((f) => ({ key: f.key, soll: f.soll, ok: f.ok })), linie: S.saege ? S.saege.i : -1, linien: S.saege ? S.saege.linien.length : 0,
-    schaf: S.schaf ? S.schaf.zustand : null, fugen: S.fugen.map((f) => f.fertig), massband: S.massband.wert,
+    schaf: S.schaf ? S.schaf.zustand : null, panne: S.panne ? { art: S.panne.art, rest: S.panne.rest, fertig: S.panne.fertig } : null, fugen: S.fugen.map((f) => f.fertig), massband: S.massband.wert,
     spalten: S.platten.length ? S.platten[S.platten.length - 1].spalten.map((s) => s.q) : [],
   }),
-  wandPunkt: (x, y) => client(px(x), py(y)),
+  wandPunkt: (x, y) => { layout(); return client(px(x), py(y)); },
   /* Punkte der aktiven Sägelinie (Anfang, Ende) */
   linie: () => { const g = saegeLayout(), li = S.saege.linien[S.saege.i]; return [client(g.ox + li.a.x * g.s, g.oy + li.a.y * g.s), client(g.ox + li.b.x * g.s, g.oy + li.b.y * g.s)]; },
   spalte: (i) => { const sp = S.platten[S.platten.length - 1].spalten[i]; return client(px(sp.xr), py(S.wand.hoehe / 2)); },
   schaf: () => client(px(S.schaf.x), py(S.wand.hoehe - 30)),
+  wolke: () => { const v = S.panne.wolken.find((w) => !w.weg); const q = wolkePos(v); return client(px(q.x), py(q.y)); },
+  /* Ständer der Platte, an denen die Leitung liegt (Index in spalten) */
+  leitungSpalte: () => { const l = S.auftrag.leitung, pl = S.platten[S.platten.length - 1]; return l && pl ? pl.spalten.findIndex((sp) => Math.abs(sp.x - l.x) < 0.1) : -1; },
 };
 
 zeigeMenue();
