@@ -504,5 +504,43 @@
       "rule": "Summe einer Liste mit 12 Spielen nach Seeger-Fabian (gewonnen: Wert + 50, verloren: −2 × Wert − 50, Gegner je +40). Mehr ist besser, eine Liste im Minus zählt als 0."
     },
     "saveKey": "skat_v1"
+  },
+  {
+    "key": "platte-fuer-platte",
+    "type": "html",
+    "title": "Platte für Platte – by Klaus Oster",
+    "description": "Baumeister Klaus verkleidet Wände in der Eifel mit Gipsplatten: messen, sägen, schrauben, spachteln – und keine Leitung anbohren.",
+    "age": "ab 16 Jahren",
+    "zielgruppe": "erwachsene",
+    "orientation": "any",
+    "status": "live",
+    "saveKey": "platte_fuer_platte_v1",
+    "emoji": "🧱",
+    "color": "linear-gradient(135deg, #ffb23e, #8a5a32)",
+    "highscore": {
+      "better": "high",
+      "pointsLabel": "Punkte",
+      "pointsIcon": "🧱",
+      "showTime": true,
+      "rule": "Punkte für genaue Maße, saubere Schnitte, gut gesetzte Schrauben, glatte Fugen und Tempo. Je Auftrag eine Bestenliste; bei Gleichstand zählt die kürzere Zeit.",
+      "variants": [
+        {
+          "id": "flur",
+          "label": "Klaus: Flur"
+        },
+        {
+          "id": "wohnzimmer",
+          "label": "Klaus: Wohnzimmer"
+        },
+        {
+          "id": "partykeller",
+          "label": "Schützenverein: Partykeller"
+        },
+        {
+          "id": "ferienwohnung",
+          "label": "Frau Weber: Ferienwohnung"
+        }
+      ]
+    }
   }
 ]
